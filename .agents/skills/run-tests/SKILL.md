@@ -14,7 +14,7 @@ per-app spans and logs under `E2E_OBSERVABILITY_DIR` (default
 `${XDG_DATA_HOME:-$HOME/.local/share}/ubuntu-workstation/observability/<run-id>/`).
 The harness prints `records:` and `log:` paths; watch a live transcript with
 `tail -f <log path>`. To browse traces, correlated logs and metrics, start the
-local stack once (see `AGENTS.md`):
+local stack once:
 
 ```sh
 docker compose -f tests/observability/compose.yml up -d
