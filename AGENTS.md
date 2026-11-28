@@ -30,12 +30,8 @@ wins on conflict.
   [Infrastructure as code](docs/infrastructure-as-code.md).
 - Never commit secrets. Keep the root `.gitignore` (commit deny-list) and
   `dotfiles/.chezmoiignore` (deploy deny-list) in sync when adding dotfiles.
-- Setup scripts stay rerun-safe and source-only. `tests/test.sh` and
-  `reports/versions.sh` source library scripts: run them only on trusted
-  checkouts; for untrusted changes use
-  `docker compose -f tests/compose.yml run --rm test`. The Multipass loop runs
-  host-side checks first, so it is trusted-checkout-only too. `bash -n`,
-  shellcheck, the grep-based contract checks and `reports/gaps.sh` are host-safe.
+- Setup scripts stay rerun-safe and source-only. Run checks only on trusted
+  checkouts; use Docker for untrusted changes.
 - Never run system-mutating `setup/` scripts on the host: use Docker or Multipass.
 
 ## Verification

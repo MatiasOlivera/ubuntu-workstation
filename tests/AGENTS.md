@@ -15,4 +15,9 @@ Tests cover this repository's Bash setup and release scripts. `tests/test.sh` au
 
 ## Commands
 
-See the root `AGENTS.md` for trusted-checkout restrictions and Multipass verification.
+Run checks only on trusted checkouts: `tests/test.sh` and `reports/versions.sh`
+source library scripts. For untrusted changes use
+`docker compose -f tests/compose.yml run --rm test`. The Multipass e2e loop runs
+host-side checks before entering the VM. `bash -n`, shellcheck, the grep-based
+contract checks and `reports/gaps.sh` do not execute repo code and are host-safe
+on any checkout.
