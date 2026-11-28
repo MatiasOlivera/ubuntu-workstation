@@ -1,8 +1,7 @@
 # Ubuntu Workstation
 
 A versioned definition of the owner's workstation, rebuilt from a fresh Ubuntu
-install. The [Constitution](specs/constitution.md) is the authority for what is
-in scope and which constraints apply.
+install.
 
 ## Architecture
 
@@ -19,12 +18,10 @@ for filing and verification.
 
 ## Constitution
 
-[The Constitution](specs/constitution.md) is the binding authority for this
-repository. It outranks this file and `.agents/skills/`; everything else in this
-file is operational detail that implements it, and the charter wins on conflict.
-
-The shared workflow above governs cross-repo process. The Constitution governs
-decisions inside this repository.
+[The Constitution](specs/constitution.md) is the authority for scope and
+constraints in this repository. It outranks this file and `.agents/skills/`;
+everything else here is operational detail that implements it, and the charter
+wins on conflict.
 
 ## Decisions
 
