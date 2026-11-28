@@ -19,7 +19,7 @@ Shared conventions: MatiasOlivera/standards — repo conventions defer to it; fi
 
 [`specs/constitution.md`](specs/constitution.md) is the binding charter for this
 repository: it takes precedence over this file and `.agents/skills/`, and the
-rules below are concrete operational detail that must honor its axioms.
+rules below are concrete operational detail that must honor its constraints.
 The shared workflow above governs cross-repo process; the constitution
 governs this repository.
 
