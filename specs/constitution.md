@@ -1,4 +1,4 @@
-# constitution.md
+# Constitution
 
 ## Goal
 
