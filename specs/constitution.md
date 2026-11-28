@@ -4,36 +4,59 @@
 > and every spec, plan, and task inherit it. When `AGENTS.md`, skills, or any
 > other file conflicts with this constitution, this constitution wins and the
 > conflicting file is corrected; when they merely disagree on specifics, the
-> more concrete operational rule applies as long as it honors the axioms below.
+> more concrete operational rule applies as long as it honors the constraints
+> below.
 
-## Identity — what this project is
+## Goal
 
-`ubuntu-workstation` is one person's development environment expressed as code:
-bash scripts that turn a fresh Ubuntu machine into that person's working
-workstation (`setup/`), and chezmoi dotfiles that declaratively own its
-configuration (`dotfiles/`). The beneficiary is the machines the author owns;
-general portability to other people's environments is a non-goal. The
-repository is public, so it must never contain secrets.
+Rebuild a fresh Ubuntu machine into the owner's workstation from a defined
+source. A reinstall has so far meant rebuilding the workstation by hand, so the
+outcome depends on what the owner remembers to do. This project makes the
+rebuild deliberate: the source can be reviewed before it is trusted, and the
+result is repeatable rather than improvised.
 
-## Goals
+The owner has reinstalled Ubuntu several times over the years and rebuilt the
+workstation from scratch each time. This is not a frequent event: the point is
+to be prepared for the next reinstall with an automated, reproducible and
+faster rebuild instead of doing it by hand. A reinstall is uncertain in timing
+but certain in effort, so the work is done now while there is no pressure.
 
-- Reproducibility: one clone and two commands rebuild the environment.
-- Safety: every step is rerun-safe; running the setup never damages an
-  already-configured machine.
-- Trust: the setup executes only what it can hold accountable; it degrades to
-  loud failure, never to silent partial action.
-- Verifiability: changes are provable hermetically — without touching the host
-  or the network — before they are trusted.
+Here, the defined source means a reviewable description of the apps, tools and
+configuration the owner wants on the machine.
 
-## Axioms
+## Constraints
 
-1. **Reproduce, don't mutate.** Declarative state and imperative action each
-   have exactly one owner; no environment fact is configured twice by
-   different layers.
-2. **Least surprise.** Reruns converge; failures stop loudly and leave the
-   machine inspectable.
-3. **No unverifiable execution.** The setup path never runs code it cannot
-   hold to a publisher's integrity material.
-4. **Decisions are durable artifacts.** Non-trivial trade-offs become decision
-   records; issue work becomes a spec before it becomes code when SDD triage
-   requires it.
+### Hard
+
+- Rerun-safe convergence: an already-set-up machine is left alone on rerun.
+- One source of truth per environment fact.
+
+### Preferred
+
+- A downloaded package or app artifact has its integrity checked before
+  installation proceeds.
+
+### Out of scope
+
+- Other people's environments.
+- Upgrading existing machines (fresh install is the target).
+
+## Team
+
+Owner and sole decider: **Matías Olivera**. No team.
+
+## Definition of done
+
+- A fresh machine ends up in the defined workstation state, observable through
+  reports.
+
+## High-level design
+
+- **What it does:** defines the desired workstation and applies that definition
+  to a fresh machine.
+- **For whom:** the owner's fresh machines.
+- **Boundary:** the out-of-scope list above.
+
+## Trade-offs
+
+None found.
