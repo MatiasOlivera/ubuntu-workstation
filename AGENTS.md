@@ -23,14 +23,6 @@ constraints in this repository. It outranks this file and `.agents/skills/`;
 everything else here is operational detail that implements it, and the charter
 wins on conflict.
 
-## Decisions
-
-Non-trivial choices (stack, protocol, workflow) MUST be recorded as MADR records
-in `docs/decisions/` (`NNNN-slug.md`); overturns note "supersedes `NNNN-…`" in
-prose. Policy-type decisions that must stay current — notably language
-package-manager picks — live in `docs/language-package-managers.md`, which is
-authoritative; update it when a pick changes.
-
 ## Safety and execution
 
 - Declarative configuration belongs in chezmoi (`dotfiles/`); imperative actions
@@ -44,10 +36,7 @@ authoritative; update it when a pick changes.
   `docker compose -f tests/compose.yml run --rm test`. The Multipass loop runs
   host-side checks first, so it is trusted-checkout-only too. `bash -n`,
   shellcheck, the grep-based contract checks and `reports/gaps.sh` are host-safe.
-- Never run system-mutating `setup/` scripts (`install.sh`, `post-install.sh`, app
-  install/config scripts) on the host: use Docker or Multipass. Denials in root
-  `opencode.json` (`sudo`, `apt`, `apt-get`, `snap`, `chsh`, setup scripts) are a
-  command filter, not an OS sandbox.
+- Never run system-mutating `setup/` scripts on the host: use Docker or Multipass.
 
 ## Verification
 
@@ -69,5 +58,3 @@ authoritative; update it when a pick changes.
   → `-`, ~5 words / 60 chars); branch `<type>` and pull-request title `<type>`
   follow Conventional Branch, not the commit type.
 - Never commit without explicit approval.
-- Releases are automated; never cut tags or releases by hand. See
-  `docs/runbooks/release-runbook.md`.
