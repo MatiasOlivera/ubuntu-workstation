@@ -1,12 +1,5 @@
 # constitution.md
 
-> Binding charter for coding agents working in this repository. The SDD flow
-> and every spec, plan, and task inherit it. When `AGENTS.md`, skills, or any
-> other file conflicts with this constitution, this constitution wins and the
-> conflicting file is corrected; when they merely disagree on specifics, the
-> more concrete operational rule applies as long as it honors the constraints
-> below.
-
 ## Goal
 
 Rebuild a fresh Ubuntu machine into the owner's workstation from a defined
