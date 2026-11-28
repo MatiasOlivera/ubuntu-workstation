@@ -132,7 +132,7 @@ for f in "${ALL_SCRIPTS[@]}"; do
 	fi
 done
 
-# 4. every *config*.sh works standalone (BASH_SOURCE guard per AGENTS.md)
+# 4. every *config*.sh works standalone (BASH_SOURCE guard via tests/contract-check.sh)
 while IFS= read -r f; do
 	if reason="$(bash "$ROOT/tests/contract-check.sh" guard "$f" 2>&1)"; then
 		pass "standalone guard $f"
