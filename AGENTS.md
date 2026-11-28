@@ -26,8 +26,7 @@ wins on conflict.
 ## Safety and execution
 
 - Declarative configuration belongs in chezmoi (`dotfiles/`); imperative actions
-  (`chsh`, `gsettings`, clones) stay in bash. See
-  [Infrastructure as code](docs/infrastructure-as-code.md).
+  stay in bash. See [Infrastructure as code](docs/infrastructure-as-code.md).
 - Never commit secrets. Keep the root `.gitignore` (commit deny-list) and
   `dotfiles/.chezmoiignore` (deploy deny-list) in sync when adding dotfiles.
 - Setup scripts stay rerun-safe and source-only. Run checks only on trusted
@@ -39,18 +38,13 @@ wins on conflict.
 - Run focused checks on changed files while implementing.
 - Run the full gate before the first local review, stopping at the first failure;
   rerun it before the pull request only when review feedback changed code.
-- When a change invalidates agent-facing docs (`AGENTS.md`, `.agents/skills/`),
-  update them in the same PR.
+- When a change invalidates documentation, update it in the same PR.
 
 ## Version control
 
-- Use atomic Conventional Commits, split by semantic concern so each is
-  independently revertable; group only what cannot land separately.
-- Explain the why in the body when a commit needs justification (bug fixes:
-  symptom + root cause + why this fix; refactors, renames, sequencing changes):
-  2–4 sentences, omitting the how.
-- Branch off `develop` using Git flow: `<type>/<[issue-]slug>`; release only
-  `develop` → `main`. `slug` is a kebab-case title (lowercase, non-alphanumerics
-  → `-`, ~5 words / 60 chars); branch `<type>` and pull-request title `<type>`
-  follow Conventional Branch, not the commit type.
-- Never commit without explicit approval.
+- **Commits:** atomic Conventional Commits, split by semantic concern so each is
+  revertable; explain the why in the body when needed (2–4 sentences, no how).
+  Never commit without explicit approval.
+- **Branches:** Git flow off `develop`; releases only `develop` → `main`. Name
+  branches `<type>/<[issue-]slug>` (kebab-case slug, ~5 words / 60 chars); branch
+  and PR types follow Conventional Branch, not the commit type.
