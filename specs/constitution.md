@@ -17,7 +17,7 @@ repository is public, so it must never contain secrets.
 
 ## Goals
 
-- Reproducibility: one clone and one command rebuild the environment.
+- Reproducibility: one clone and two commands rebuild the environment.
 - Safety: every step is rerun-safe; running the setup never damages an
   already-configured machine.
 - Trust: the setup executes only what it can hold accountable; it degrades to
