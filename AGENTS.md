@@ -29,15 +29,15 @@ wins on conflict.
   stay in bash. See [Infrastructure as code](docs/infrastructure-as-code.md).
 - Never commit secrets. Keep the root `.gitignore` (commit deny-list) and
   `dotfiles/.chezmoiignore` (deploy deny-list) in sync when adding dotfiles.
-- Setup scripts stay rerun-safe and source-only. Run checks only on trusted
-  checkouts; use Docker for untrusted changes.
+- Install/config scripts stay source-only; setup is rerun-safe. Run checks only
+  on trusted checkouts; use Docker for untrusted changes.
 - Never run system-mutating `setup/` scripts on the host: use Docker or Multipass.
 
 ## Verification
 
 - Run focused checks on changed files while implementing.
-- Run the full gate before the first local review, stopping at the first failure;
-  rerun it before the pull request only when review feedback changed code.
+- Run the full gate before the first local review, stopping at the first failing
+  tier; rerun it before the pull request only when review feedback changed code.
 - When a change invalidates documentation, update it in the same PR.
 
 ## Version control
