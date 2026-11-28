@@ -2,18 +2,16 @@
 
 ## Description
 
-I used to install and configure each application by hand on a new machine. This is
-my Ubuntu workstation as code: a clone and two commands rebuild it, and a re-run
-leaves an already-set-up machine alone. Everything lives in git, so a change can be
-reviewed and reverted before it reaches a machine.
+This is a versioned definition of my Ubuntu workstation. When I reinstall Ubuntu,
+a clone and the setup commands put my apps, tools and configuration back.
 
-Under the hood, `setup/` is rerun-safe bash scripts for packages and tools;
-`dotfiles/` is chezmoi source state for my shell, Git, editor and coding-agent
-configuration.
+It is for my own computers and a fresh install, not for other people's
+environments or upgrading an existing one. Everything is in git, so a change can
+be reviewed and reverted before it reaches a computer.
 
-The four principles behind that design — versioned source of truth, declarative
-configuration, rerun-safe setup and reproducibility from a fresh clone — are
-explained in [Infrastructure as code](docs/infrastructure-as-code.md).
+The [Constitution](specs/constitution.md) records the goal, boundaries and
+constraints; [Infrastructure as code](docs/infrastructure-as-code.md) explains
+the principles behind the setup.
 
 ## Installation
 

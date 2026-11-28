@@ -1,6 +1,8 @@
 # ubuntu-workstation
 
-Infrastructure-as-code setup for a fresh Ubuntu workstation: versioned bash scripts in `setup/` install `apt` packages, Flatpak/Snap apps and dev tools; declarative chezmoi dotfiles in `dotfiles/` own the configuration. Scripts assume Ubuntu with `apt` + `sudo`. Humans: see `README.md` (introduction) and `docs/` (reference and runbooks).
+A versioned definition of the owner's workstation, rebuilt from a fresh Ubuntu
+install. The [Constitution](specs/constitution.md) is the authority for what is
+in scope and which constraints apply.
 
 ## Architecture
 
@@ -17,11 +19,12 @@ Shared conventions: MatiasOlivera/standards — repo conventions defer to it; fi
 
 ## Constitution
 
-[`specs/constitution.md`](specs/constitution.md) is the binding charter for this
-repository: it takes precedence over this file and `.agents/skills/`, and the
-rules below are concrete operational detail that must honor its axioms.
-The shared workflow above governs cross-repo process; the constitution
-governs this repository.
+[The Constitution](specs/constitution.md) is the binding authority for this
+repository. It outranks this file and `.agents/skills/`; everything else in this
+file is operational detail that implements it, and the charter wins on conflict.
+
+The shared workflow above governs cross-repo process. The Constitution governs
+decisions inside this repository.
 
 ## Commands
 
