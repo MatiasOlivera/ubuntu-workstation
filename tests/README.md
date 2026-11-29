@@ -2,7 +2,7 @@
 
 The tiers are cumulative: each adds isolation and runs only after the one below
 it is green. `tests/test.sh` (Facade) is the single entry point for the static
-and e2e tiers, and it also discovers every `*-test.sh` file under `tests/`.
+and e2e tiers, and it also discovers every `*.bats` file under `tests/`.
 
 The host static tier needs `bats` installed locally. The isolated tier supplies
 it in the test image, so a machine with only Docker can run the full suite with
@@ -12,7 +12,7 @@ it in the test image, so a machine with only Docker can run the full suite with
 
 ```mermaid
 flowchart TD
-    Change(["Change to setup or reports"]) --> Scoped["Scoped check: one test, bash -n, shellcheck"]
+    Change(["Change to setup or reports"]) --> Scoped["Scoped check: one bats file, bash -n, shellcheck"]
     Scoped -->|before review| Static["Static host checks: test.sh (Facade)"]
     Static --> Docker["Docker-isolated static: compose run"]
     Docker --> VM["Multipass e2e: test.sh --vm"]
