@@ -7,7 +7,7 @@
 | 3   | [x]  | Implement `Application` with the six properties, `Install` guard, `Version` sentinel and staged replacement | 2 | Automated | `go test ./internal/app` passes and covers skip, missing version and stage-before-replace. |
 | 4   | [x]  | Implement the `Setup step` sibling model with `Name`, `Target`, `Guard` and `Apply` | 2 | Automated | `go test ./internal/setup` passes. |
 | 5   | [x]  | Implement `Artifact`, `Integrity`, `Checksums file`, digest resolution and verification | 2 | Automated | `go test ./internal/artifact ./internal/integrity` passes with tampered-input cases. |
-| 6   | [ ]  | Implement `Metadata` with GitHub release, Homebrew formula and publisher-manifest forms | 5 | Automated | `go test ./internal/metadata` passes on the existing fixtures. |
+| 6   | [x]  | Implement `Metadata` with GitHub release, Homebrew formula and publisher-manifest forms | 5 | Automated | `go test ./internal/metadata` passes on the existing fixtures. |
 | 7   | [ ]  | Implement `internal/resolve` from scratch to select an artifact and integrity material or fail closed | 6 | Automated | `go test ./internal/resolve` proves behavior parity with fixture outcomes. |
 | 8   | [ ]  | Add `tests/go-test.sh` and wire Go checks into the local gate and CI | 7 | Automated | `bash tests/go-test.sh` and the static CI job pass after the full gate. |
 | 9   | [ ]  | Add `internal/command` handlers and the `artifact resolve` command; `cmd/` imports no domain package | 3, 4, 7 | Automated | Extended `cmd/ubuntu-workstation/main_test.go` passes and a grep check finds no domain import in `cmd/`. |
