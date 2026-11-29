@@ -1,16 +1,18 @@
-#!/usr/bin/env bash
+#!/usr/bin/env bats
 #
-# context7-mcp-config-test.sh — hermetic contract checks for the declarative
+# context7-mcp-config.bats — hermetic contract checks for the declarative
 # Context7 MCP entries. Reads committed files only; no network or system changes.
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-FAILURES=0
+ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 URL="https://mcp.context7.com/mcp/oauth"
 
-fail() { printf 'FAIL: %s\n' "$1" >&2; FAILURES=$((FAILURES + 1)); }
-pass() { printf 'ok: %s\n' "$1"; }
+diagnose() {
+	printf 'FAIL: %s\n' "$1" >&2
+	return 1
+}
 
-output=$(python3 - "$ROOT" "$URL" 2>&1 <<'PY'
+context7_contracts() {
+	python3 - "$ROOT" "$URL" 2>&1 <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -79,21 +81,20 @@ for relative in (opencode_path, copilot_path):
 
 sys.exit(1 if failures else 0)
 PY
-)
-status=$?
-printf '%s\n' "$output"
-if [[ $status -eq 0 ]]; then pass "Context7 MCP config contracts"; else fail "Context7 MCP config contracts ($status)"; fi
+}
 
-for file in setup/install.sh setup/post-install.sh; do
-	if grep -qEi 'context7|CONTEXT7_API_KEY|ctx7' "$ROOT/$file"; then
-		fail "$file must not wire the docs MCP"
-	else
-		pass "$file has no Context7 wiring"
-	fi
-done
+@test 'committed MCP configs use Context7 OAuth without API keys' {
+	run context7_contracts
+	[[ $status -eq 0 ]] ||
+		diagnose "Context7 MCP config contracts (status=$status): $output"
+}
 
-if [[ $FAILURES -gt 0 ]]; then
-	printf '%d check(s) failed\n' "$FAILURES" >&2
-	exit 1
-fi
-printf 'all Context7 MCP config checks passed\n'
+@test 'install.sh has no Context7 wiring' {
+	! grep -qEi 'context7|CONTEXT7_API_KEY|ctx7' "$ROOT/setup/install.sh" ||
+		diagnose 'setup/install.sh must not wire the docs MCP'
+}
+
+@test 'post-install.sh has no Context7 wiring' {
+	! grep -qEi 'context7|CONTEXT7_API_KEY|ctx7' "$ROOT/setup/post-install.sh" ||
+		diagnose 'setup/post-install.sh must not wire the docs MCP'
+}

@@ -1,17 +1,19 @@
-#!/usr/bin/env bash
+#!/usr/bin/env bats
 #
-# grafana-mcp-config-test.sh — hermetic contract checks for the development-only
+# grafana-mcp-config.bats — hermetic contract checks for the development-only
 # Grafana MCP configs. Reads committed files only; no network or system changes.
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-FAILURES=0
+ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 VERSION="mcp-grafana==2.2.0"
 TOOLS="search,datasource,prometheus,loki,alerting,dashboard,tempo"
 
-fail() { printf 'FAIL: %s\n' "$1" >&2; FAILURES=$((FAILURES + 1)); }
-pass() { printf 'ok: %s\n' "$1"; }
+diagnose() {
+	printf 'FAIL: %s\n' "$1" >&2
+	return 1
+}
 
-output=$(python3 - "$ROOT" "$VERSION" "$TOOLS" 2>&1 <<'PY'
+grafana_contracts() {
+	python3 - "$ROOT" "$VERSION" "$TOOLS" 2>&1 <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -101,32 +103,35 @@ for relative in ("opencode.json", ".github/mcp.json", ".kilocode/mcp.json"):
 
 sys.exit(1 if failures else 0)
 PY
-)
-status=$?
-printf '%s\n' "$output"
-if [[ $status -eq 0 ]]; then pass "grafana MCP config contracts"; else fail "grafana MCP config contracts ($status)"; fi
+}
 
-for file in setup/install.sh setup/post-install.sh dotfiles/dot_zshrc; do
-	if grep -qE 'mcp-grafana|GRAFANA_SERVICE_ACCOUNT_TOKEN|GRAFANA_URL' "$ROOT/$file"; then
-		fail "$file must not wire the development MCP"
-	else
-		pass "$file has no Grafana MCP wiring"
-	fi
-done
+@test 'committed MCP configs pin Grafana with explicit tools and env references' {
+	run grafana_contracts
+	[[ $status -eq 0 ]] ||
+		diagnose "grafana MCP config contracts (status=$status): $output"
+}
 
-if grep -qF 'dotfiles/dot_gemini/config/mcp_config.json' "$ROOT/.gitignore"; then
-	pass "commit deny-list still excludes agy MCP config"
-else
-	fail "commit deny-list lost the agy MCP config entry"
-fi
-if grep -qF '.gemini/config/mcp_config.json' "$ROOT/dotfiles/.chezmoiignore"; then
-	pass "deploy deny-list still excludes agy MCP config"
-else
-	fail "deploy deny-list lost the agy MCP config entry"
-fi
+@test 'install.sh has no Grafana MCP wiring' {
+	! grep -qE 'mcp-grafana|GRAFANA_SERVICE_ACCOUNT_TOKEN|GRAFANA_URL' "$ROOT/setup/install.sh" ||
+		diagnose 'setup/install.sh must not wire the development MCP'
+}
 
-if [[ $FAILURES -gt 0 ]]; then
-	printf '%d check(s) failed\n' "$FAILURES" >&2
-	exit 1
-fi
-printf 'all grafana MCP config checks passed\n'
+@test 'post-install.sh has no Grafana MCP wiring' {
+	! grep -qE 'mcp-grafana|GRAFANA_SERVICE_ACCOUNT_TOKEN|GRAFANA_URL' "$ROOT/setup/post-install.sh" ||
+		diagnose 'setup/post-install.sh must not wire the development MCP'
+}
+
+@test 'zshrc has no Grafana MCP wiring' {
+	! grep -qE 'mcp-grafana|GRAFANA_SERVICE_ACCOUNT_TOKEN|GRAFANA_URL' "$ROOT/dotfiles/dot_zshrc" ||
+		diagnose 'dotfiles/dot_zshrc must not wire the development MCP'
+}
+
+@test 'the commit deny-list still excludes the Gemini MCP config' {
+	grep -qF 'dotfiles/dot_gemini/config/mcp_config.json' "$ROOT/.gitignore" ||
+		diagnose 'commit deny-list lost the agy MCP config entry'
+}
+
+@test 'the deploy deny-list still excludes the Gemini MCP config' {
+	grep -qF '.gemini/config/mcp_config.json' "$ROOT/dotfiles/.chezmoiignore" ||
+		diagnose 'deploy deny-list lost the agy MCP config entry'
+}

@@ -1,23 +1,24 @@
-#!/usr/bin/env bash
-# app-paths-test.sh — regression for declared install paths (issue #168).
+#!/usr/bin/env bats
+# app-paths.bats — regression for declared install paths (issue #168).
 # The drift check lives here; disk-byte reporting and the manifest are untouched.
 # Stub filesystem only: no installs, no network, no du or dpkg-query.
 # shellcheck disable=SC2016 # declared $HOME paths are literal fixture text
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 MANIFEST="$ROOT/tests/observability/app-paths.tsv"
-FAILURES=0
 
-fail() { printf 'FAIL: %s\n' "$1" >&2; FAILURES=$((FAILURES + 1)); }
-pass() { printf 'ok: %s\n' "$1"; }
+diagnose() {
+	printf 'FAIL: %s\n' "$1" >&2
+	return 1
+}
 
-if [[ ! -f $MANIFEST ]]; then
-	printf 'FAIL: app-paths.tsv missing (red state)\n' >&2
-	exit 1
-fi
+setup() {
+	T="$(mktemp -d)"
+}
 
-T="$(mktemp -d)" || { printf 'error: mktemp failed\n' >&2; exit 1; }
-trap 'rm -rf "$T"' EXIT
+teardown() {
+	rm -rf "$T"
+}
 
 # Map a declared path into a stub state: $HOME under <root>/home, absolute
 # paths under <root>/root. Pure bash, no path-resolution commands.
@@ -62,31 +63,27 @@ build_stubs() {
 	done < "$manifest"
 }
 
-# Every declared path in the shipped manifest resolves in the stub state.
-build_stubs "$T/state" "$MANIFEST"
-if out=$(check_declared_paths "$T/state" "$MANIFEST" 2>&1); then
-	pass "shipped manifest: all declared paths resolve"
-else
-	fail "shipped manifest: $out"
-fi
+missing_path_fixture() {
+	printf 'install_uv\t$HOME/.local/bin/uv $HOME/.local/bin/uvx\n' > "$T/fixture.tsv"
+	build_stubs "$T/fixture-state" "$T/fixture.tsv"
+	rm -f "$T/fixture-state/home/.local/bin/uvx"
+	run check_declared_paths "$T/fixture-state" "$T/fixture.tsv"
+}
 
-# A declared path missing after a step must fail the check and name the path.
-printf 'install_uv\t$HOME/.local/bin/uv $HOME/.local/bin/uvx\n' > "$T/fixture.tsv"
-build_stubs "$T/fixture-state" "$T/fixture.tsv"
-rm -f "$T/fixture-state/home/.local/bin/uvx"
-if out=$(check_declared_paths "$T/fixture-state" "$T/fixture.tsv" 2>&1); then
-	fail "missing declared path was not reported"
-else
-	pass "missing declared path fails the check"
-fi
-if [[ $out == *'missing declared path for install_uv: $HOME/.local/bin/uvx'* ]]; then
-	pass "diagnostic names label and missing path"
-else
-	fail "missing path diagnostic: $out"
-fi
+@test 'every declared path in the shipped manifest resolves in the stub state' {
+	[[ -f $MANIFEST ]] || diagnose 'app-paths.tsv missing (red state)'
+	build_stubs "$T/state" "$MANIFEST"
+	run check_declared_paths "$T/state" "$MANIFEST"
+	[[ $status -eq 0 ]] || diagnose "shipped manifest: $output"
+}
 
-if [[ $FAILURES -gt 0 ]]; then
-	printf '%d check(s) failed\n' "$FAILURES" >&2
-	exit 1
-fi
-printf 'all app-paths checks passed\n'
+@test 'a declared path missing after a step fails the check' {
+	missing_path_fixture
+	[[ $status -ne 0 ]] || diagnose 'missing declared path was not reported'
+}
+
+@test 'the missing path diagnostic names the label and the path' {
+	missing_path_fixture
+	[[ $output == *'missing declared path for install_uv: $HOME/.local/bin/uvx'* ]] ||
+		diagnose "missing path diagnostic: $output"
+}
