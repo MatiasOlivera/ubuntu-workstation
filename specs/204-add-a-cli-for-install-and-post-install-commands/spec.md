@@ -86,7 +86,7 @@ Scenario: fresh-machine instructions remain truthful
   Given a fresh clone and no released CLI binary
   When I read the installation instructions
   Then they still show the setup commands that work from a fresh clone today
-  And the CLI and how to build it are documented for developers
+  And the CLI's help lists its own commands without a second doc restating them
 
 Scenario: the installed workstation gains no Go dependency
   Given a fresh install performed through the CLI
@@ -114,8 +114,9 @@ Scenario: the full gate stays green
       directory; a missing phase fails with a clear message.
 - [ ] No Go toolchain is installed on the target workstation (ADR 0020 and
       `docs/development-direction.md`); the e2e VM receives a host-built binary.
-- [ ] `README.md` keeps the script-based fresh-clone commands; developer-facing
-      docs explain the CLI's purpose without restating commands the CLI declares.
+- [ ] `README.md` keeps the script-based fresh-clone commands; the CLI's help is
+      the source of truth for its commands and ADR 0021 records why delivery is
+      deferred. No new doc restates what the code already declares.
 - [ ] Documentation invalidated by the change lands in the same PR.
 - [ ] Changes follow the repo's tests-first contract: red check before the code,
       green via the smallest change, full gate before review.

@@ -43,7 +43,6 @@ Why the development toolchain is pinned is recorded in
 
 - A typed application contract, completing the partial Plugin boundary, and
   migration of the existing Python parsers.
-- A CLI wrapping the install and post-install entry points.
 - Explicit dependency manifests replacing implicit global tools.
 - Durable, resumable install steps — in scope as a follow-up issue, not
   implemented here.

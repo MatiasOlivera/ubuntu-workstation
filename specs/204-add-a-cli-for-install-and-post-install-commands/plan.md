@@ -11,7 +11,7 @@ dispatch and process forwarding; the phases keep all install behavior.
 | `setup/` | Unchanged Template Method phases | No files changed; existing contract checks keep guarding them (`tests/test.sh:96-142`) |
 | Go tier in `tests/test.sh` | Run Go unit tests inside the existing gate | New explicit tier beside the other tiers; no auto-discovered shim |
 | `tests/test.sh` | Build the CLI on the host, transfer it into the VM, invoke the phases through it | Extend the e2e section (`tests/test.sh:223-266`); no facade change |
-| `docs/`, ADR | Record why the surface is source-only and where delivery went | New ADR 0021; update `docs/development-direction.md:46`; add a short developer-facing CLI note; `README.md` untouched |
+| `docs/`, ADR | Record why the surface is source-only and where delivery went | New ADR 0021; remove the CLI item from `docs/development-direction.md`; no second doc restates the CLI's help; `README.md` untouched |
 
 Sequence:
 
@@ -24,9 +24,10 @@ Sequence:
 4. Wire the Go tier into `tests/test.sh` and verify it fails red in the static suite.
 5. Extend the Multipass e2e to build and transfer the host-built binary and run
    both phases through it, leaving environment and observability untouched.
-6. Update docs in the same change: ADR 0021, development direction, developer CLI
-   note. Leave `README.md` and `DIAGRAMS.md` alone: a fresh clone still runs the
-   documented phase scripts, so both remain accurate.
+6. Update docs in the same change: ADR 0021 and the deferred-work item in the
+   development direction. Leave `README.md` and `DIAGRAMS.md` alone: a fresh
+   clone still runs the documented phase scripts, so both remain accurate. The
+   CLI's help and ADR 0021 already carry its commands and delivery status.
 7. Run the full gate before the first local review: `./tests/test.sh`,
    `docker compose -f tests/compose.yml run --rm test`, then `./tests/test.sh --vm`
    (or `--vm --reuse` after a kept seed VM), per the `run-tests` skill.
@@ -103,8 +104,8 @@ holds.
 ## Risks
 
 - **No runnable binary on a fresh clone until #210.** Mitigation: `README.md`
-  keeps the working commands; the developer note and ADR state the delivery
-  status explicitly. Accepted by the owner as a staged migration.
+  keeps the working commands and ADR 0021 records the delivery status. Accepted
+  by the owner as a staged migration.
 - **Forwarding drift.** A missed stream, environment or status would change
   observable phase behavior. Mitigation: fake-script unit tests assert bytes and
   status; e2e exercises the real phases through the CLI.
