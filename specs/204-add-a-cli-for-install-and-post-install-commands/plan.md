@@ -9,7 +9,7 @@ dispatch and process forwarding; the phases keep all install behavior.
 | --- | --- | --- |
 | `cmd/ubuntu-workstation/` | Parse subcommands, locate the phase script, forward argv/environment/streams, propagate exit status | New `main.go` and `main_test.go`; standard library only |
 | `setup/` | Unchanged Template Method phases | No files changed; existing contract checks keep guarding them (`tests/test.sh:96-142`) |
-| `tests/go-cli-test.sh` | Run Go unit tests inside the existing gate | New; auto-discovered by `tests/test.sh:156-164` |
+| Go tier in `tests/test.sh` | Run Go unit tests inside the existing gate | New explicit tier beside the other tiers; no auto-discovered shim |
 | `tests/test.sh` | Build the CLI on the host, transfer it into the VM, invoke the phases through it | Extend the e2e section (`tests/test.sh:223-266`); no facade change |
 | `docs/`, ADR | Record why the surface is source-only and where delivery went | New ADR 0021; update `docs/development-direction.md:46`; add a short developer-facing CLI note; `README.md` untouched |
 
@@ -18,10 +18,10 @@ Sequence:
 1. Rename the working branch to `feat/204-add-a-cli-for-install-and-post-install-commands`
    per `AGENTS.md:54-56`. No commit without explicit approval (`AGENTS.md:49-53`).
 2. **Red:** add table-driven tests in `cmd/ubuntu-workstation/main_test.go` before
-   `main.go`, plus the gate wrapper. Confirm both fail because the command surface
-   is absent, not because of a broken harness.
+   `main.go`, plus the explicit Go tier in `tests/test.sh`. Confirm both fail
+   because the command surface is absent, not because of a broken harness.
 3. **Green:** add the smallest `main.go` that makes those tests pass.
-4. Wire the wrapper into the gate and verify it runs in the static suite.
+4. Wire the Go tier into `tests/test.sh` and verify it fails red in the static suite.
 5. Extend the Multipass e2e to build and transfer the host-built binary and run
    both phases through it, leaving environment and observability untouched.
 6. Update docs in the same change: ADR 0021, development direction, developer CLI
@@ -74,13 +74,16 @@ buffers, so it never runs a real setup phase:
 - a fake script exiting 7 makes `run` return 7.
 - a missing script produces an error naming the expected path and returns 1.
 
-`tests/go-cli-test.sh` sets `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off` and runs
-`go test ./...` from the repository root, failing closed. `go test ./...` covers
-every package (Context7 `/golang/website`, `doc/articles/go_command.html`,
-queried 2026-11-29). The isolated image already carries the pinned toolchain
-(`tests/Dockerfile:5,9,13-16`), and CI provisions it via `actions/setup-go`
-(`.github/workflows/test.yml:17-22`), so no workflow change is needed for the
-unit tests.
+`tests/test.sh` runs `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test ./...` as
+an explicit tier from the repository root, failing closed. `go test ./...`
+covers every package (Context7 `/golang/website`, `doc/articles/go_command.html`,
+queried 2026-11-29). This keeps the gate as the single place that knows about
+test types; a shim under `tests/` would make a test runner look like a functional
+test and add a second indirection. `tests/test.sh` auto-discovers `*-test.sh`
+only as functional tests. The isolated image already carries the
+pinned toolchain (`tests/Dockerfile:5,9,13-16`), and CI provisions it via
+`actions/setup-go` (`.github/workflows/test.yml:17-22`), so no workflow change is
+needed for the unit tests.
 
 For e2e, extend `tests/test.sh` after the checkout tarball is built: run
 `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go build -o <tempdir>/ubuntu-workstation ./cmd/ubuntu-workstation`,

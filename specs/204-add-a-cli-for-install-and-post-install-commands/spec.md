@@ -124,8 +124,8 @@ Scenario: the full gate stays green
 ## Assumptions
 
 - `go1.27.4` is installed and pinned in `go.mod`; source: `go version` on
-  2026-11-29 and `go.mod:3`; verification: `tests/go-cli-test.sh` runs it with
-  `GOTOOLCHAIN=local GOPROXY=off` and fails when it is absent or wrong.
+  2026-11-29 and `go.mod:3`; verification: the Go tier in `tests/test.sh` runs it
+  with `GOTOOLCHAIN=local GOPROXY=off` and fails when it is absent or wrong.
 - `cmd/<name>/main.go` is the Go layout for a single executable; source: Context7
   `/websites/go_dev_doc` (`go.dev/doc/modules/layout`) queried 2026-11-29;
   verification: `go build ./cmd/ubuntu-workstation` succeeds.
@@ -137,13 +137,14 @@ Scenario: the full gate stays green
   reach the caller unchanged.
 - `go test ./...` runs every package in the module; source: Context7
   `/golang/website` (`doc/articles/go_command.html`) queried 2026-11-29;
-  verification: the new test wrapper runs it inside the existing gate.
+  verification: the Go tier in `tests/test.sh` runs it inside the existing gate.
 - The isolated test image already has the pinned Go toolchain on `PATH`; source:
   `tests/Dockerfile:5,9,13-16`; verification: the Docker-isolated gate runs the
-  new Go test wrapper without installing anything at test time.
-- `tests/test.sh:156-164` auto-discovers every `*-test.sh`, so a Go test wrapper
-  needs no facade change; source: `tests/test.sh`, read 2026-11-29; verification:
-  the wrapper appears in a local gate run.
+  Go tier without installing anything at test time.
+- `tests/test.sh` declares test tiers explicitly and auto-discovers `*-test.sh`
+  only as functional tests; the Go check belongs in the facade rather than in a
+  shell shim that only calls `go test`; source: `tests/test.sh`, read 2026-11-29;
+  verification: a local gate run reports `ok: go test ./...`.
 - The Multipass e2e transfers the checkout to
   `/home/ubuntu/ubuntu-workstation`; source: `tests/test.sh:224-233`;
   verification: the harness transfers a host-built binary next to the checkout
