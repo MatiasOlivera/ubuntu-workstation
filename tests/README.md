@@ -4,6 +4,10 @@ The tiers are cumulative: each adds isolation and runs only after the one below
 it is green. `tests/test.sh` (Facade) is the single entry point for the static
 and e2e tiers, and it also discovers every `*-test.sh` file under `tests/`.
 
+The host static tier needs `bats` installed locally. The isolated tier supplies
+it in the test image, so a machine with only Docker can run the full suite with
+`docker compose -f tests/compose.yml run --rm test`.
+
 ## Test strategy
 
 ```mermaid
