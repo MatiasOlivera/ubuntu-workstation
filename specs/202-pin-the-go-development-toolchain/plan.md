@@ -9,7 +9,7 @@ exact pin; nothing else records a Go version.
 | --- | --- | --- |
 | Developer machines | `GOTOOLCHAIN=auto` (Go default) reads `toolchain` from `go.mod` and fetches it; documented in `README.md` | No Go reference in `README.md` or `AGENTS.md` |
 | CI static job | `actions/setup-go` with `go-version-file: go.mod` reads the `toolchain` directive | `.github/workflows/test.yml:17-22` has no Go step |
-| Isolated image | `COPY go.mod` at build time; a `RUN` extracts the `toolchain` line, downloads that tarball and verifies a recorded SHA-256 before installing | `tests/Dockerfile:1-15` has no Go; chezmoi is the analogue at lines 2-13 |
+| Isolated image | `COPY go.mod` at build time; container-only helpers in `tests/docker/` extract the `toolchain` line, download that tarball and verify a recorded SHA-256 before installing | `tests/Dockerfile:1-15` has no Go; chezmoi is the analogue at lines 2-13 |
 
 Sequence:
 
@@ -25,12 +25,19 @@ Sequence:
    naming the pin and the install location and exits 1. No network request and
    no host mutation. `tests/test.sh:156-164` discovers every `*-test.sh`, so no
    change to the facade is needed.
-3. Extend `tests/Dockerfile`: add `ARG GO_SHA256` with the published linux-amd64
-   digest, `COPY go.mod /tmp/go.mod`, then a `RUN` that extracts the version
-   with `sed -n 's/^toolchain //p'`, downloads `https://go.dev/dl/${GO_VERSION}.linux-amd64.tar.gz`,
-   checks `sha256sum -c -`, extracts into `/usr/local`, verifies `go version`,
-   and removes the tarball. Put `/usr/local/go/bin` on `PATH` with `ENV`.
-   Add a `shortcut:` comment: linux/amd64 only; upgrade when CI runs on arm64.
+3. Extend `tests/Dockerfile` with `ARG GO_SHA256`, `COPY go.mod` and calls to
+   container-only helpers. `tests/docker/install-go.sh` extracts the version
+   with `sed -n 's/^toolchain //p'`, downloads
+   `https://go.dev/dl/${GO_VERSION}.linux-amd64.tar.gz`, checks `sha256sum -c -`,
+   extracts into `/usr/local` and verifies `go version`. The existing inline
+   chezmoi steps move to `tests/docker/install-chezmoi.sh` unchanged in behavior.
+   The shared download/verify and extract steps live in functions in
+   `tests/docker/install-tool.sh`; each helper defines its own named function
+   (`install_go`, `install_chezmoi`) behind a standalone guard. Env overrides
+   for install dirs let `tests/docker/image-tools-test.sh` source those
+   functions, stub download/digest/extraction and run them in temp dirs.
+   `ENV` puts `/usr/local/go/bin` on `PATH`; the amd64 `shortcut:` comment lives
+   in the Go helper.
 4. Add a `setup-go` step to the `static` job in `.github/workflows/test.yml`
    before `./tests/test.sh`, using major-tag pinning like the other actions:
    `actions/setup-go@v7`, `go-version-file: go.mod`, `cache: false` (no module
