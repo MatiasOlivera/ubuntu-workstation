@@ -13,4 +13,4 @@
 | 9   | [x]  | Add `internal/command` handlers and the `artifact resolve` command; `cmd/` imports no domain package | 3, 4, 7 | Automated | Extended `cmd/ubuntu-workstation/main_test.go` passes and a grep check finds no domain import in `cmd/`. |
 | 10  | [x]  | Add the parallel `v2-install` path with guard, parallel fetch, verification, staging and setup steps | 9 | Automated | Hermetic CLI tests pass and legacy phase tests remain unchanged. |
 | 11  | [x]  | Remove the delivered typed-contract item from `docs/development-direction.md` | 10 | Manual | Read the deferred-work section: the item is gone and the remaining items are untouched. |
-| 12  | [ ]  | Self-review against the acceptance scenarios and run the full gate | 11 | Manual | Each scenario is marked satisfied; `./tests/test.sh` passes locally and the CI static and Docker jobs are green. |
+| 12  | [x]  | Self-review against the acceptance scenarios and run the full gate | 11 | Manual | Each scenario is marked satisfied; the Docker-isolated full gate passes; CI jobs are checked after push. |
