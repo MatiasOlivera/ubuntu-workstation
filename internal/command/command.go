@@ -6,11 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
+	"github.com/MatiasOlivera/ubuntu-workstation/internal/app"
 	"github.com/MatiasOlivera/ubuntu-workstation/internal/resolve"
+	"github.com/MatiasOlivera/ubuntu-workstation/internal/setup"
 )
 
 const usage = `Usage: ubuntu-workstation <command>
@@ -19,14 +23,17 @@ Commands:
   install          Run the install phase
   post-install     Run the post-install phase
   artifact resolve Show the artifact selected from metadata
+  v2-install       Run the install phase through the new contract path
   help             Show this help
 `
 
 type Context struct {
-	Exe    string
-	Stdin  io.Reader
-	Stdout io.Writer
-	Stderr io.Writer
+	Exe        string
+	Stdin      io.Reader
+	Stdout     io.Writer
+	Stderr     io.Writer
+	Fetch      func(context.Context, string) ([]byte, error)
+	SetupSteps []setup.SetupStep
 }
 
 type resolved struct {
@@ -60,6 +67,12 @@ func Dispatch(ctx context.Context, c Context, args []string) int {
 			return 2
 		}
 		return artifactResolve(c, args[2], args[3])
+	case "v2-install":
+		if len(args) != 5 {
+			fmt.Fprint(c.Stderr, usage)
+			return 2
+		}
+		return v2Install(ctx, c, args[1], args[2], args[3], args[4])
 	default:
 		fmt.Fprint(c.Stderr, usage)
 		return 2
@@ -116,4 +129,115 @@ func artifactResolve(c Context, path, asset string) int {
 		return 1
 	}
 	return 0
+}
+
+func v2Install(ctx context.Context, c Context, metaPath, asset, location, versionCommand string) int {
+	raw, err := os.ReadFile(metaPath)
+	if err != nil {
+		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
+		return 1
+	}
+	a, i, err := resolve.FromGitHubRelease(raw, asset)
+	if err != nil {
+		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
+		return 1
+	}
+
+	application := app.Application{
+		Name:            a.FileName,
+		Method:          app.MethodVerifiedArtifact,
+		TargetVersion:   a.Version,
+		InstallLocation: location,
+		VersionCommand:  versionCommand,
+	}.WithRunner(func(ctx context.Context, name string, args ...string) (string, error) {
+		switch name {
+		case "version":
+			out, err := exec.CommandContext(ctx, "sh", "-c", versionCommand).Output()
+			return strings.TrimSpace(string(out)), err
+		case "stage":
+			return "", os.WriteFile(location+".stage", []byte(args[0]), 0o755)
+		case "replace":
+			return "", os.Rename(location+".stage", location)
+		default:
+			return "", fmt.Errorf("unknown operation %s", name)
+		}
+	})
+	if version, err := application.Version(ctx); err == nil {
+		fmt.Fprintf(c.Stdout, "skip: %s already installed (%s)\n", a.FileName, version)
+		return 0
+	}
+
+	artifactBytes, material, err := fetchBoth(ctx, c, a.DownloadURL, i.MaterialURL)
+	if err != nil {
+		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
+		return 1
+	}
+	if err := i.Verify(artifactBytes, material); err != nil {
+		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
+		return 1
+	}
+	if err := application.Install(ctx, artifactBytes); err != nil {
+		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
+		return 1
+	}
+	for _, step := range c.SetupSteps {
+		if err := step.Apply(ctx); err != nil {
+			fmt.Fprintf(c.Stderr, "error: v2-install: setup step: %v\n", err)
+			return 1
+		}
+	}
+	fmt.Fprintf(c.Stdout, "installed: %s %s\n", a.FileName, a.Version)
+	return 0
+}
+
+type fetched struct {
+	url  string
+	data []byte
+	err  error
+}
+
+func fetchBoth(ctx context.Context, c Context, artifactURL, materialURL string) ([]byte, []byte, error) {
+	urls := []string{artifactURL}
+	if materialURL != "" {
+		urls = append(urls, materialURL)
+	}
+	results := make(chan fetched, len(urls))
+	for _, url := range urls {
+		go func(url string) {
+			data, err := fetch(ctx, c, url)
+			results <- fetched{url: url, data: data, err: err}
+		}(url)
+	}
+	var artifactBytes, material []byte
+	for range urls {
+		got := <-results
+		if got.err != nil {
+			return nil, nil, got.err
+		}
+		if got.url == artifactURL {
+			artifactBytes = got.data
+		} else {
+			material = got.data
+		}
+	}
+	return artifactBytes, material, nil
+}
+
+func fetch(ctx context.Context, c Context, url string) ([]byte, error) {
+	if c.Fetch != nil {
+		return c.Fetch(ctx, url)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("fetch %s: status %d", url, resp.StatusCode)
+	}
+	return io.ReadAll(resp.Body)
 }
