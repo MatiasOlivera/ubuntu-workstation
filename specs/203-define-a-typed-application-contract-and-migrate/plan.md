@@ -6,7 +6,7 @@ Source-only Go, split by domain, with the CLI as a thin adapter.
 
 | Package | Responsibility |
 | --- | --- |
-| `workstation/cmd/ubuntu-workstation` | Parse arguments, dispatch to command handlers, report version and final outcome. Imports no domain package. |
+| `workstation/cmd/uw` | Parse arguments, dispatch to command handlers, report version and final outcome. Imports no domain package. |
 | `workstation/internal/command` | One handler per command: phase wrappers, `artifact resolve`, `v2-install`. Delegates to `workstation/internal/resolve` or the phase scripts. |
 | `workstation/internal/resolve` | Fetch a metadata description from a source, select the artifact and integrity material, return domain values. No CLI imports. |
 | `workstation/internal/app` | `Application` struct with install/version capabilities. |

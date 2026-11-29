@@ -10,7 +10,7 @@
 | 6   | [x]  | Implement `Metadata` with GitHub release, Homebrew formula and publisher-manifest forms | 5 | Automated | `go test ./internal/metadata` passes on the existing fixtures. |
 | 7   | [x]  | Implement `workstation/internal/resolve` from scratch to select an artifact and integrity material or fail closed | 6 | Automated | `go test ./internal/resolve` proves behavior parity with fixture outcomes. |
 | 8   | [x]  | Add `tests/go-test.sh` and wire Go checks into the local gate and CI | 7 | Automated | `bash tests/go-test.sh` and the static CI job pass after the full gate. |
-| 9   | [x]  | Add `workstation/internal/command` handlers and the `artifact resolve` command; `workstation/cmd/` imports no domain package | 3, 4, 7 | Automated | Extended `cmd/ubuntu-workstation/main_test.go` passes and a grep check finds no domain import in `workstation/cmd/`. |
+| 9   | [x]  | Add `workstation/internal/command` handlers and the `artifact resolve` command; `workstation/cmd/` imports no domain package | 3, 4, 7 | Automated | Extended `workstation/cmd/uw/main_test.go` passes and a grep check finds no domain import in `workstation/cmd/`. |
 | 10  | [x]  | Add the parallel `v2-install` path with guard, parallel fetch, verification, staging and setup steps | 9 | Automated | Hermetic CLI tests pass and legacy phase tests remain unchanged. |
 | 11  | [x]  | Remove the delivered typed-contract item from `docs/development-direction.md` | 10 | Manual | Read the deferred-work section: the item is gone and the remaining items are untouched. |
 | 12  | [x]  | Self-review against the acceptance scenarios and run the full gate | 11 | Manual | Each scenario is marked satisfied; the Docker-isolated full gate passes; CI jobs are checked after push. |

@@ -241,7 +241,7 @@ if [[ $RUN_VM -eq 1 && $FAILURES -eq 0 ]]; then
 		cli_dir="$(mktemp -d "$HOME/ubuntu-workstation-cli.XXXXXX")"
 		phase_begin
 		if (cd "$ROOT" && GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \
-			go build -o "$cli_dir/ubuntu-workstation" ./workstation/cmd/ubuntu-workstation); then
+			go build -o "$cli_dir/uw" ./workstation/cmd/uw); then
 			pass "build CLI for VM"
 		else
 			fail "build CLI for VM"
@@ -262,9 +262,9 @@ if [[ $RUN_VM -eq 1 && $FAILURES -eq 0 ]]; then
 		phase_end "transfer repo to VM"
 
 		phase_begin
-		if multipass transfer "$cli_dir/ubuntu-workstation" \
-			"$VM_NAME:/home/ubuntu/ubuntu-workstation/ubuntu-workstation" &&
-			multipass exec "$VM_NAME" -- chmod +x /home/ubuntu/ubuntu-workstation/ubuntu-workstation; then
+		if multipass transfer "$cli_dir/uw" \
+			"$VM_NAME:/home/ubuntu/ubuntu-workstation/uw" &&
+			multipass exec "$VM_NAME" -- chmod +x /home/ubuntu/ubuntu-workstation/uw; then
 			pass "transfer CLI to VM"
 		else
 			fail "transfer CLI to VM"
@@ -281,7 +281,7 @@ if [[ $RUN_VM -eq 1 && $FAILURES -eq 0 ]]; then
 			OBSERVABILITY_RUN_ID="$OBSERVABILITY_RUN_ID" OBSERVABILITY_PHASE=install \
 			OBSERVABILITY_COLLECTOR="$OBSERVABILITY_COLLECTOR" OBSERVABILITY_GIT_SHA="$OBSERVABILITY_GIT_SHA" \
 			OBSERVABILITY_GIT_BRANCH="$OBSERVABILITY_GIT_BRANCH" OBSERVABILITY_VM_NAME="$VM_NAME" OBSERVABILITY_IMAGE="$OBSERVABILITY_IMAGE" \
-			/home/ubuntu/ubuntu-workstation/ubuntu-workstation install; then
+			/home/ubuntu/ubuntu-workstation/uw install; then
 			pass "install phase via CLI in VM"
 		else
 			fail "install phase via CLI in VM"
@@ -297,7 +297,7 @@ if [[ $RUN_VM -eq 1 && $FAILURES -eq 0 ]]; then
 			OBSERVABILITY_RUN_ID="$OBSERVABILITY_RUN_ID" OBSERVABILITY_PHASE=post-install \
 			OBSERVABILITY_COLLECTOR="$OBSERVABILITY_COLLECTOR" OBSERVABILITY_GIT_SHA="$OBSERVABILITY_GIT_SHA" \
 			OBSERVABILITY_GIT_BRANCH="$OBSERVABILITY_GIT_BRANCH" OBSERVABILITY_VM_NAME="$VM_NAME" OBSERVABILITY_IMAGE="$OBSERVABILITY_IMAGE" \
-			/home/ubuntu/ubuntu-workstation/ubuntu-workstation post-install; then
+			/home/ubuntu/ubuntu-workstation/uw post-install; then
 			pass "post-install phase via CLI in VM"
 		else
 			fail "post-install phase via CLI in VM"

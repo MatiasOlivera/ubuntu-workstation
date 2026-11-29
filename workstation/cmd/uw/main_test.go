@@ -22,7 +22,7 @@ func cliAt(t *testing.T) (exe, setupDir string) {
 	if err := os.Mkdir(setupDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return filepath.Join(dir, "ubuntu-workstation"), setupDir
+	return filepath.Join(dir, "uw"), setupDir
 }
 
 func writePhase(t *testing.T, setupDir, name, body string) {
@@ -274,7 +274,7 @@ func dispatchWith(c command.Context, args []string) (int, string, string) {
 func TestV2InstallSkipsAnInstalledApplication(t *testing.T) {
 	meta := writeMetadata(t, `{"tag_name":"bun-v9.9.9","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip","digest":"sha256:`+testDigest+`"}]}`)
 	location := filepath.Join(t.TempDir(), "bun")
-	c := command.Context{Exe: "ubuntu-workstation", Fetch: func(context.Context, string) ([]byte, error) {
+	c := command.Context{Exe: "uw", Fetch: func(context.Context, string) ([]byte, error) {
 		t.Error("installed application triggered a fetch")
 		return nil, nil
 	}}
@@ -294,7 +294,7 @@ func TestV2InstallFetchesInParallelThenInstallsAndRunsSetupStep(t *testing.T) {
 	meta := writeMetadata(t, fmt.Sprintf(`{"tag_name":"bun-v9.9.9","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip"},{"name":"SHASUMS256.txt","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/SHASUMS256.txt"}]}`))
 	started := make(chan string, 2)
 	release := make(chan struct{})
-	c := command.Context{Exe: "ubuntu-workstation", Fetch: func(_ context.Context, url string) ([]byte, error) {
+	c := command.Context{Exe: "uw", Fetch: func(_ context.Context, url string) ([]byte, error) {
 		started <- url
 		<-release
 		if strings.HasSuffix(url, "SHASUMS256.txt") {
@@ -342,7 +342,7 @@ func TestV2InstallFetchesInParallelThenInstallsAndRunsSetupStep(t *testing.T) {
 func TestV2InstallRejectsTamperedArtifact(t *testing.T) {
 	meta := writeMetadata(t, `{"tag_name":"bun-v9.9.9","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip","digest":"sha256:`+testDigest+`"}]}`)
 	location := filepath.Join(t.TempDir(), "bun")
-	c := command.Context{Exe: "ubuntu-workstation", Fetch: func(context.Context, string) ([]byte, error) {
+	c := command.Context{Exe: "uw", Fetch: func(context.Context, string) ([]byte, error) {
 		return []byte("tampered"), nil
 	}}
 	code, _, stderr := dispatchWith(c, []string{"v2-install", meta, "bun-linux-x64.zip", location, "false"})

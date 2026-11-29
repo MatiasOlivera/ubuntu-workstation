@@ -17,7 +17,7 @@ import (
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/setup"
 )
 
-const usage = `Usage: ubuntu-workstation <command>
+const usage = `Usage: uw <command>
 
 Commands:
   install          Run the install phase

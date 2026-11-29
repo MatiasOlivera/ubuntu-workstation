@@ -44,7 +44,7 @@ func TestBunApplicationWithMockedDownloads(t *testing.T) {
 	location := filepath.Join(t.TempDir(), "bun")
 	var fetches int
 	var out, errOut bytes.Buffer
-	c := Context{Exe: "ubuntu-workstation", Stdout: &out, Stderr: &errOut, Fetch: func(_ context.Context, url string) ([]byte, error) {
+	c := Context{Exe: "uw", Stdout: &out, Stderr: &errOut, Fetch: func(_ context.Context, url string) ([]byte, error) {
 		fetches++
 		if strings.HasSuffix(url, "SHASUMS256.txt") {
 			return []byte(digest + "  bun-linux-x64.zip\n"), nil
