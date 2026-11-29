@@ -73,6 +73,31 @@ func TestMissingAndUnknownCommandsFailWithUsage(t *testing.T) {
 	}
 }
 
+func TestPhaseDoesNotUseBashFromPATH(t *testing.T) {
+	exe, setupDir := cliAt(t)
+	writePhase(t, setupDir, "install", "printf 'real-shell'\n")
+
+	binDir := t.TempDir()
+	marker := filepath.Join(t.TempDir(), "hijacked")
+	fakeBash := []byte("#!/bin/bash\nprintf hijacked > \"$HIJACK_MARKER\"\n")
+	if err := os.WriteFile(filepath.Join(binDir, "bash"), fakeBash, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", binDir)
+	t.Setenv("HIJACK_MARKER", marker)
+
+	code, stdout, _ := invoke([]string{"install"}, exe, "")
+	if code != 0 {
+		t.Fatalf("exit = %d, want 0", code)
+	}
+	if stdout != "real-shell" {
+		t.Errorf("stdout = %q, want real-shell", stdout)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Error("fake bash from PATH was used")
+	}
+}
+
 func TestPhasesForwardArgsEnvironmentAndStreams(t *testing.T) {
 	exe, setupDir := cliAt(t)
 	t.Setenv("CLI_TEST_VALUE", "from-test")

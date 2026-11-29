@@ -56,8 +56,9 @@ executable's directory with `setup/<phase>.sh`, sets `Cmd.Stdin/Stdout/Stderr`
 to the provided streams, leaves the environment inherited, and uses
 `errors.As(..., *exec.ExitError)` with `ExitCode()` to forward a phase's status;
 a signal death has no exit code and maps to status 1. Phases are invoked through
-`bash`, so a checkout that carries them without the executable bit still works,
-matching how the scripts were called before. A missing script is reported before
+`/bin/bash`, so a checkout that carries them without the executable bit still
+works, matching how the scripts were called before, and PATH cannot swap the
+shell. A missing script is reported before
 `Run`. No flags, config or path overrides.
 
 `cmd/<name>/main.go` is the Go layout for one executable (Context7
