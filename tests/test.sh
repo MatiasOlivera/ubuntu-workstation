@@ -227,6 +227,17 @@ if [[ $RUN_VM -eq 1 && $FAILURES -eq 0 ]]; then
 		fi
 		export OBSERVABILITY_COLLECTOR
 
+		# Multipass is snap-confined: staging must be a plain home path, not /tmp.
+		cli_dir="$(mktemp -d "$HOME/ubuntu-workstation-cli.XXXXXX")"
+		phase_begin
+		if (cd "$ROOT" && GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \
+			go build -o "$cli_dir/ubuntu-workstation" ./cmd/ubuntu-workstation); then
+			pass "build CLI for VM"
+		else
+			fail "build CLI for VM"
+		fi
+		phase_end "build CLI for VM"
+
 		phase_begin
 		tarball="$(mktemp "$HOME/ubuntu-workstation-test.XXXXXX.tar.gz")"
 		if tar -czf "$tarball" --exclude=.git -C "$ROOT" . &&
@@ -241,6 +252,17 @@ if [[ $RUN_VM -eq 1 && $FAILURES -eq 0 ]]; then
 		phase_end "transfer repo to VM"
 
 		phase_begin
+		if multipass transfer "$cli_dir/ubuntu-workstation" \
+			"$VM_NAME:/home/ubuntu/ubuntu-workstation/ubuntu-workstation" &&
+			multipass exec "$VM_NAME" -- chmod +x /home/ubuntu/ubuntu-workstation/ubuntu-workstation; then
+			pass "transfer CLI to VM"
+		else
+			fail "transfer CLI to VM"
+		fi
+		rm -rf "$cli_dir"
+		phase_end "transfer CLI to VM"
+
+		phase_begin
 		if bash "$ROOT/tests/e2e-observability.sh" install \
 			multipass exec "$VM_NAME" -- env \
 			CHEZMOI_NAME="Test" CHEZMOI_EMAIL="test@example.com" \
@@ -249,12 +271,12 @@ if [[ $RUN_VM -eq 1 && $FAILURES -eq 0 ]]; then
 			OBSERVABILITY_RUN_ID="$OBSERVABILITY_RUN_ID" OBSERVABILITY_PHASE=install \
 			OBSERVABILITY_COLLECTOR="$OBSERVABILITY_COLLECTOR" OBSERVABILITY_GIT_SHA="$OBSERVABILITY_GIT_SHA" \
 			OBSERVABILITY_GIT_BRANCH="$OBSERVABILITY_GIT_BRANCH" OBSERVABILITY_VM_NAME="$VM_NAME" OBSERVABILITY_IMAGE="$OBSERVABILITY_IMAGE" \
-			bash /home/ubuntu/ubuntu-workstation/setup/install.sh; then
-			pass "install.sh in VM"
+			/home/ubuntu/ubuntu-workstation/ubuntu-workstation install; then
+			pass "install phase via CLI in VM"
 		else
-			fail "install.sh in VM"
+			fail "install phase via CLI in VM"
 		fi
-		phase_end "install.sh in VM"
+		phase_end "install phase via CLI in VM"
 
 		phase_begin
 		if bash "$ROOT/tests/e2e-observability.sh" post-install \
@@ -265,12 +287,12 @@ if [[ $RUN_VM -eq 1 && $FAILURES -eq 0 ]]; then
 			OBSERVABILITY_RUN_ID="$OBSERVABILITY_RUN_ID" OBSERVABILITY_PHASE=post-install \
 			OBSERVABILITY_COLLECTOR="$OBSERVABILITY_COLLECTOR" OBSERVABILITY_GIT_SHA="$OBSERVABILITY_GIT_SHA" \
 			OBSERVABILITY_GIT_BRANCH="$OBSERVABILITY_GIT_BRANCH" OBSERVABILITY_VM_NAME="$VM_NAME" OBSERVABILITY_IMAGE="$OBSERVABILITY_IMAGE" \
-			bash /home/ubuntu/ubuntu-workstation/setup/post-install.sh; then
-			pass "post-install.sh in VM"
+			/home/ubuntu/ubuntu-workstation/ubuntu-workstation post-install; then
+			pass "post-install phase via CLI in VM"
 		else
-			fail "post-install.sh in VM"
+			fail "post-install phase via CLI in VM"
 		fi
-		phase_end "post-install.sh in VM"
+		phase_end "post-install phase via CLI in VM"
 
 		phase_begin
 		if multipass exec "$VM_NAME" -- which git docker zsh curl; then

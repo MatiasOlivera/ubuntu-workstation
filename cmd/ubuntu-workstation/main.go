@@ -49,7 +49,8 @@ func run(args []string, exe string, stdin io.Reader, stdout, stderr io.Writer) i
 		return 1
 	}
 
-	cmd := exec.Command(script, args[1:]...)
+	// The scripts are sourced by bash in normal use and need not be executable.
+	cmd := exec.Command("bash", append([]string{script}, args[1:]...)...)
 	cmd.Stdin = stdin
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr

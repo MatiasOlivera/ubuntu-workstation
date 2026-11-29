@@ -107,6 +107,22 @@ cat
 	}
 }
 
+func TestPhaseRunsWithoutExecutableBit(t *testing.T) {
+	exe, setupDir := cliAt(t)
+	path := filepath.Join(setupDir, "install.sh")
+	if err := os.WriteFile(path, []byte("printf 'no-exec-bit'\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	code, stdout, stderr := invoke([]string{"install"}, exe, "")
+	if code != 0 {
+		t.Fatalf("exit = %d, want 0; stderr = %q", code, stderr)
+	}
+	if stdout != "no-exec-bit" {
+		t.Errorf("stdout = %q, want no-exec-bit", stdout)
+	}
+}
+
 func TestPhaseExitStatusIsForwarded(t *testing.T) {
 	exe, setupDir := cliAt(t)
 	writePhase(t, setupDir, "install", "exit 7\n")
