@@ -22,6 +22,13 @@ file cross-project issues there and project issues here. Read the standards from
 the local checkout at `~/Documents/Projects/standards`; use the GitHub remote only
 for filing and verification.
 
+## Migration
+
+New general-purpose tooling is written in Go. Bash and Python are legacy
+implementation languages: Bash remains install-time authoring and Python is
+limited to the grandfathered parsers pending migration
+([development direction](docs/development-direction.md)).
+
 ## Constitution
 
 [The Constitution](specs/constitution.md) is the authority for scope and
