@@ -186,3 +186,61 @@ func TestMissingPhaseReportsItsPath(t *testing.T) {
 		t.Errorf("stderr = %q, want path %q", stderr, expected)
 	}
 }
+
+func TestArtifactResolveReportsTheSelectionWithoutInstalling(t *testing.T) {
+	exe, setupDir := cliAt(t)
+	path := filepath.Join(t.TempDir(), "release.json")
+	const digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	raw := `{"tag_name":"bun-v9.9.9","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip","digest":"sha256:` + digest + `"}]}`
+	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writePhase(t, setupDir, "install", "printf installed\n")
+
+	code, stdout, stderr := invoke([]string{"artifact", "resolve", path, "bun-linux-x64.zip"}, exe, "")
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	for _, want := range []string{"bun-linux-x64.zip", "bun-v9.9.9", digest} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("stdout = %q, missing %q", stdout, want)
+		}
+	}
+	if strings.Contains(stdout, "installed") {
+		t.Error("artifact resolve ran a phase script")
+	}
+}
+
+func TestArtifactResolveFailsClosedOnMalformedMetadata(t *testing.T) {
+	exe, _ := cliAt(t)
+	path := filepath.Join(t.TempDir(), "release.json")
+	if err := os.WriteFile(path, []byte("not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	code, stdout, stderr := invoke([]string{"artifact", "resolve", path, "bun-linux-x64.zip"}, exe, "")
+	if code != 1 {
+		t.Fatalf("exit = %d, want 1", code)
+	}
+	if stdout != "" {
+		t.Errorf("stdout = %q, want empty", stdout)
+	}
+	if !strings.Contains(stderr, "artifact resolve") {
+		t.Errorf("stderr = %q, want named failure", stderr)
+	}
+}
+
+func TestCmdDelegatesThroughTheCommandLayer(t *testing.T) {
+	raw, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "internal/command") {
+		t.Error("cmd does not import the command layer")
+	}
+	for _, domain := range []string{"internal/app", "internal/artifact", "internal/resolve", "internal/metadata"} {
+		if strings.Contains(string(raw), domain) {
+			t.Errorf("cmd imports domain package %s", domain)
+		}
+	}
+}
