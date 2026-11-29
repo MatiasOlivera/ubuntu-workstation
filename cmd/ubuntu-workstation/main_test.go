@@ -1,0 +1,134 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func cliAt(t *testing.T) (exe, setupDir string) {
+	t.Helper()
+	dir := t.TempDir()
+	setupDir = filepath.Join(dir, "setup")
+	if err := os.Mkdir(setupDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(dir, "ubuntu-workstation"), setupDir
+}
+
+func writePhase(t *testing.T, setupDir, name, body string) string {
+	t.Helper()
+	path := filepath.Join(setupDir, name+".sh")
+	if err := os.WriteFile(path, []byte("#!/usr/bin/env bash\n"+body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func invoke(args []string, exe, stdin string) (code int, stdout, stderr string) {
+	var out, errOut bytes.Buffer
+	code = run(args, exe, strings.NewReader(stdin), &out, &errOut)
+	return code, out.String(), errOut.String()
+}
+
+func TestHelpListsCommands(t *testing.T) {
+	exe, _ := cliAt(t)
+
+	code, stdout, stderr := invoke([]string{"help"}, exe, "")
+	if code != 0 {
+		t.Fatalf("help exit = %d, want 0", code)
+	}
+	if stderr != "" {
+		t.Errorf("help stderr = %q, want empty", stderr)
+	}
+	for _, command := range []string{"install", "post-install", "help"} {
+		if !strings.Contains(stdout, command) {
+			t.Errorf("help output missing %q: %q", command, stdout)
+		}
+	}
+}
+
+func TestMissingAndUnknownCommandsFailWithUsage(t *testing.T) {
+	exe, _ := cliAt(t)
+
+	for _, name := range []string{"no command", "unknown command"} {
+		t.Run(name, func(t *testing.T) {
+			var args []string
+			if name == "unknown command" {
+				args = []string{"bogus"}
+			}
+			code, stdout, stderr := invoke(args, exe, "")
+			if code != 2 {
+				t.Fatalf("exit = %d, want 2", code)
+			}
+			if stdout != "" {
+				t.Errorf("stdout = %q, want empty", stdout)
+			}
+			if !strings.Contains(stderr, "Usage:") || !strings.Contains(stderr, "post-install") {
+				t.Errorf("stderr = %q, want usage", stderr)
+			}
+		})
+	}
+}
+
+func TestPhasesForwardArgsEnvironmentAndStreams(t *testing.T) {
+	exe, setupDir := cliAt(t)
+	t.Setenv("CLI_TEST_VALUE", "from-test")
+
+	body := `printf 'phase:__PHASE__\n'
+printf 'args:%s\n' "$*"
+printf 'env:%s\n' "${CLI_TEST_VALUE:-}"
+cat
+`
+	for _, phase := range []string{"install", "post-install"} {
+		t.Run(phase, func(t *testing.T) {
+			writePhase(t, setupDir, phase, strings.ReplaceAll(body, "__PHASE__", phase))
+
+			code, stdout, stderr := invoke([]string{phase, "one", "two"}, exe, "stdin-data\n")
+			if code != 0 {
+				t.Fatalf("exit = %d, want 0", code)
+			}
+			if stderr != "" {
+				t.Errorf("stderr = %q, want empty", stderr)
+			}
+			for _, want := range []string{
+				"phase:" + phase,
+				"args:one two",
+				"env:from-test",
+				"stdin-data",
+			} {
+				if !strings.Contains(stdout, want) {
+					t.Errorf("stdout = %q, missing %q", stdout, want)
+				}
+			}
+		})
+	}
+}
+
+func TestPhaseExitStatusIsForwarded(t *testing.T) {
+	exe, setupDir := cliAt(t)
+	writePhase(t, setupDir, "install", "exit 7\n")
+
+	code, _, _ := invoke([]string{"install"}, exe, "")
+	if code != 7 {
+		t.Fatalf("exit = %d, want 7", code)
+	}
+}
+
+func TestMissingPhaseReportsItsPath(t *testing.T) {
+	exe, setupDir := cliAt(t)
+	expected := filepath.Join(setupDir, "install.sh")
+
+	code, stdout, stderr := invoke([]string{"install"}, exe, "")
+	if code != 1 {
+		t.Fatalf("exit = %d, want 1", code)
+	}
+	if stdout != "" {
+		t.Errorf("stdout = %q, want empty", stdout)
+	}
+	if !strings.Contains(stderr, expected) {
+		t.Errorf("stderr = %q, want path %q", stderr, expected)
+	}
+}
