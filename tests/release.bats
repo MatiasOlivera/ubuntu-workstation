@@ -1,31 +1,23 @@
-#!/usr/bin/env bash
-# Hermetic release-contract checks. Real git in throwaway clones; gh and the
+#!/usr/bin/env bats
+# release.bats — hermetic release-contract checks. Real git in throwaway clones; gh and the
 # pinned tool are stubbed, so no network, credentials or real release is used.
-set -u
-
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
 RELEASE_SH="$ROOT/scripts/release.sh"
 TOOL_SH="$ROOT/scripts/git-cliff.sh"
 WORKFLOW="$ROOT/.github/workflows/release.yml"
 
-TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/release-test.XXXXXX")"
-if [ -n "${RELEASE_TEST_KEEP:-}" ]; then
-	printf 'sandbox: %s\n' "$TMP_ROOT"
-else
-	trap 'rm -rf "$TMP_ROOT"' EXIT
-fi
-
-CASES=0
-FAILED=0
-SKIPPED=0
-
-fail() {
-	printf 'FAIL: %s\n' "$1" >&2
-	FAILED=$((FAILED + 1))
+setup() {
+	TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/release-test.XXXXXX")"
+	if [ -n "${RELEASE_TEST_KEEP:-}" ]; then
+		printf 'sandbox: %s\n' "$TMP_ROOT"
+	fi
+	setup_case
 }
 
-ok() {
-	printf 'ok: %s\n' "$1"
+teardown() {
+	if [ -z "${RELEASE_TEST_KEEP:-}" ]; then
+		rm -rf "$TMP_ROOT"
+	fi
 }
 
 state_get() {
@@ -40,9 +32,8 @@ state_set() {
 }
 
 # Fresh bare origin + local clone with v0.3.0 and two unreleased commits.
-setup() {
-	CASES=$((CASES + 1))
-	S="$TMP_ROOT/case$CASES"
+setup_case() {
+	S="$TMP_ROOT/case"
 	mkdir -p "$S/bin" "$S/home" "$S/local/.github"
 	printf 'CI=success\nCI_SHA=develop\nCI_PENDING=0\nCI_POLLS=0\nVERSION=v0.4.0\nRELEASED=no\n' >"$S/state"
 
@@ -189,48 +180,47 @@ promote() {
 expect_failure() {
 	local name=$1 output
 	if output=$(run_release "${@:2}" 2>&1); then
-		fail "$name: expected non-zero exit, got success"
+		printf 'FAIL: %s: expected non-zero exit, got success\n' "$name" >&2
 		printf '%s\n' "$output" >&2
+		return 1
 	fi
 	printf '%s\n' "$output" >>"$S/log"
-	if printf '%s\n' "$output" | grep -q '^release:'; then
-		ok "$name: refused"
-	else
-		fail "$name: failed without a release guard message"
+	if ! printf '%s\n' "$output" | grep -q '^release:'; then
+		printf 'FAIL: %s: failed without a release guard message\n' "$name" >&2
 		printf '%s\n' "$output" >&2
+		return 1
 	fi
 }
 
 expect_success() {
 	local name=$1 output
-	if output=$(run_release "${@:2}" 2>&1); then
-		printf '%s\n' "$output" >>"$S/log"
-		ok "$name"
-	else
-		fail "$name: unexpected failure"
+	if ! output=$(run_release "${@:2}" 2>&1); then
+		printf 'FAIL: %s: unexpected failure\n' "$name" >&2
 		printf '%s\n' "$output" >&2
+		return 1
 	fi
+	printf '%s\n' "$output" >>"$S/log"
 }
 
 assert_eq() {
-	if [ "$2" = "$3" ]; then
-		ok "$1"
-	else
-		fail "$1: expected '$2', got '$3'"
+	if [ "$2" != "$3" ]; then
+		printf "FAIL: %s: expected '$2', got '$3'\n" "$1" >&2
+		return 1
 	fi
 }
 
 assert_contains() {
 	case "$2" in
-	*"$3"*) ok "$1" ;;
-	*) fail "$1: '$2' does not contain '$3'" ;;
+	*"$3"*) ;;
+	*)
+		printf "FAIL: %s: '$2' does not contain '$3'\n" "$1" >&2
+		return 1
+		;;
 	esac
 }
 
-# --- prepare ---------------------------------------------------------------
 
-test_prepare_refuses_wrong_branch() {
-	setup
+@test 'prepare refuses a wrong branch' {
 	git -C "$S/local" checkout -q -b chore/other develop
 	expect_failure 'prepare wrong branch' prepare
 	local tags
@@ -238,29 +228,25 @@ test_prepare_refuses_wrong_branch() {
 	assert_eq 'wrong branch leaves tags alone' 1 "$tags"
 }
 
-test_prepare_refuses_dirty_tree() {
-	setup
+@test 'prepare refuses a dirty tree' {
 	printf 'uncommitted\n' >>"$S/local/README.md"
 	expect_failure 'prepare dirty tree' prepare
 	assert_eq 'dirty tree opens no PR' '' "$(state_get PR_NUMBER)"
 }
 
-test_prepare_refuses_existing_tag() {
-	setup
+@test 'prepare refuses an existing tag' {
 	git -C "$S/local" tag -a v0.4.0 -m v0.4.0
 	expect_failure 'prepare existing tag' prepare
 	assert_eq 'existing tag keeps changelog absent' no "$(test -f "$S/local/CHANGELOG.md" && echo yes || echo no)"
 }
 
-test_prepare_refuses_red_ci() {
-	setup
+@test 'prepare refuses red CI' {
 	state_set CI failure
 	expect_failure 'prepare red CI' prepare
 	assert_eq 'red CI opens no PR' '' "$(state_get PR_NUMBER)"
 }
 
-test_prepare_waits_for_pending_ci() {
-	setup
+@test 'prepare waits for pending CI' {
 	state_set CI_PENDING 2
 	expect_success 'prepare waits for pending CI' prepare
 	assert_eq 'pending run was polled before green' 3 "$(state_get CI_POLLS)"
@@ -268,8 +254,7 @@ test_prepare_waits_for_pending_ci() {
 	assert_eq 'no tag created by prepare' 1 "$(git -C "$S/local" tag --list | wc -l)"
 }
 
-test_prepare_fails_when_ci_never_concludes() {
-	setup
+@test 'prepare fails when CI never concludes' {
 	state_set CI_PENDING 99
 	expect_failure 'prepare refuses pending CI' prepare
 	assert_eq 'guard polled up to the bound' 12 "$(state_get CI_POLLS)"
@@ -278,8 +263,7 @@ test_prepare_fails_when_ci_never_concludes() {
 	assert_eq 'pending CI left no changelog' no "$(test -f "$S/local/CHANGELOG.md" && echo yes || echo no)"
 }
 
-test_prepare_names_cancelled_ci() {
-	setup
+@test 'prepare names cancelled CI' {
 	state_set CI cancelled
 	expect_failure 'prepare refuses cancelled CI' prepare
 	assert_contains 'cancelled conclusion is named' "$(cat "$S/log")" 'conclusion: cancelled'
@@ -287,8 +271,7 @@ test_prepare_names_cancelled_ci() {
 	assert_eq 'cancelled CI opens no PR' '' "$(state_get PR_NUMBER)"
 }
 
-test_prepare_creates_release_commit_and_pr() {
-	setup
+@test 'prepare creates a release commit and PR' {
 	expect_success 'prepare on green develop' prepare
 	assert_eq 'promotion PR opened' 10 "$(state_get PR_NUMBER)"
 	assert_eq 'created promotion PR carries release label' release "$(state_get PR_LABELS)"
@@ -297,18 +280,15 @@ test_prepare_creates_release_commit_and_pr() {
 	assert_eq 'release not created by prepare' no "$(state_get RELEASED)"
 }
 
-test_prepare_restamps_open_pr() {
-	setup
+@test 'prepare re-stamps an open PR' {
 	state_set PR_NUMBER 10
 	expect_success 'prepare re-stamps open PR' prepare
 	assert_eq 'open PR edited, not recreated' yes "$(state_get RESTAMP)"
 	assert_eq 're-stamped PR keeps release label' release "$(state_get RESTAMP_LABEL)"
 }
 
-# --- preview ----------------------------------------------------------------
 
-test_preview_is_read_only() {
-	setup
+@test 'preview is read-only' {
 	expect_success 'preview on develop' preview
 	assert_contains 'preview prints generated notes' "$(cat "$S/log")" 'grouped note'
 	assert_contains 'preview prints version' "$(cat "$S/log")" 'v0.4.0'
@@ -318,8 +298,7 @@ test_preview_is_read_only() {
 	assert_contains 'preview targets develop' "$(state_get API_ARGS)" 'target_commitish=develop'
 }
 
-test_preview_warns_on_unpromoted_config() {
-	setup
+@test 'preview warns on unpromoted config' {
 	printf 'changelog:\n  categories:\n    - title: Other\n      labels: ["*"]\n' \
 		>"$S/local/.github/release.yml"
 	git -C "$S/local" add . && git -C "$S/local" commit -q -m 'docs: change grouping'
@@ -328,10 +307,8 @@ test_preview_warns_on_unpromoted_config() {
 	assert_contains 'divergence warning names target' "$(cat "$S/log")" 'main'
 }
 
-# --- publish ----------------------------------------------------------------
 
-test_publish_refuses_squash_merge() {
-	setup
+@test 'publish refuses a squash merge' {
 	git -C "$S/local" checkout -q main
 	printf 'squash\n' >"$S/local/squash.txt"
 	git -C "$S/local" add . && git -C "$S/local" commit -q -m 'chore(release): v0.4.0'
@@ -343,16 +320,14 @@ test_publish_refuses_squash_merge() {
 	assert_eq 'squash merge leaves no release' no "$(state_get RELEASED)"
 }
 
-test_publish_refuses_red_ci() {
-	setup
+@test 'publish refuses red CI' {
 	promote
 	state_set CI failure
 	expect_failure 'publish refuses red CI' publish
 	assert_eq 'red CI leaves no tag' 1 "$(git -C "$S/local" tag --list | wc -l)"
 }
 
-test_publish_fails_when_ci_never_concludes() {
-	setup
+@test 'publish fails when CI never concludes' {
 	promote
 	state_set CI_PENDING 99
 	expect_failure 'publish refuses pending CI' publish
@@ -361,16 +336,14 @@ test_publish_fails_when_ci_never_concludes() {
 	assert_eq 'pending CI leaves no release' no "$(state_get RELEASED)"
 }
 
-test_publish_refuses_version_mismatch() {
-	setup
+@test 'publish refuses a version mismatch' {
 	state_set VERSION v0.5.0
 	promote
 	expect_failure 'publish refuses version mismatch' publish
 	assert_eq 'mismatch leaves no release' no "$(state_get RELEASED)"
 }
 
-test_publish_tags_merges_and_publishes() {
-	setup
+@test 'publish tags merges and publishes' {
 	promote
 	expect_success 'publish on promotion merge' publish
 	local merge tag_peel
@@ -382,15 +355,13 @@ test_publish_tags_merges_and_publishes() {
 	assert_contains 'release verifies tag' "$(state_get CREATE_ARGS)" '--verify-tag'
 	assert_contains 'release targets merge' "$(state_get CREATE_ARGS)" "--target $merge"
 	git -C "$S/local" fetch -q origin develop
-	if git -C "$S/local" merge-base --is-ancestor v0.4.0 origin/develop; then
-		ok 'tag reachable from develop'
-	else
-		fail 'tag reachable from develop'
+	if ! git -C "$S/local" merge-base --is-ancestor v0.4.0 origin/develop; then
+		printf 'FAIL: tag reachable from develop\n' >&2
+		return 1
 	fi
 }
 
-test_publish_resumes_existing_tag() {
-	setup
+@test 'publish resumes from an existing tag' {
 	promote
 	git -C "$S/local" tag -a v0.4.0 -m v0.4.0 "$(state_get MERGE)"
 	git -C "$S/local" push -q origin v0.4.0
@@ -398,16 +369,14 @@ test_publish_resumes_existing_tag() {
 	assert_eq 'resumed publish creates release' yes "$(state_get RELEASED)"
 }
 
-test_publish_refuses_foreign_tag() {
-	setup
+@test 'publish refuses a foreign tag' {
 	promote
 	git -C "$S/local" tag -a v0.4.0 -m v0.4.0 HEAD~1
 	expect_failure 'publish refuses foreign tag' publish
 	assert_eq 'foreign tag leaves no release' no "$(state_get RELEASED)"
 }
 
-test_publish_refuses_missing_git_identity() {
-	setup
+@test 'publish refuses a missing git identity' {
 	promote
 	git -C "$S/local" config user.name ''
 	git -C "$S/local" config user.email ''
@@ -420,8 +389,7 @@ test_publish_refuses_missing_git_identity() {
 	RELEASE_HOME=''
 }
 
-test_publish_with_workflow_supplied_identity() {
-	setup
+@test 'publish uses workflow-supplied git identity' {
 	promote
 	# Move develop past the promotion so the merge-back creates a commit.
 	git -C "$S/local" checkout -q develop
@@ -448,28 +416,24 @@ test_publish_with_workflow_supplied_identity() {
 	RELEASE_HOME=''
 }
 
-# --- pinned tool and workflow ----------------------------------------------
 
-test_tool_checksum_guard() {
-	setup
+@test 'the pinned tool rejects a bad checksum' {
 	if [ ! -f "$TOOL_SH" ]; then
-		fail 'checksum guard: helper missing'
-		return
+		printf 'FAIL: checksum guard: helper missing\n' >&2
+		return 1
 	fi
 	printf 'archive' >"$S/archive.tar.gz"
 	printf 'deadbeef  archive.tar.gz\n' >"$S/bad.sha512"
 	if (cd "$S" && bash "$TOOL_SH" --selftest-verify archive.tar.gz bad.sha512) >/dev/null 2>&1; then
-		fail 'checksum guard accepted a bad checksum'
-	else
-		ok 'checksum guard rejects bad checksum'
+		printf 'FAIL: checksum guard accepted a bad checksum\n' >&2
+		return 1
 	fi
 }
 
-test_workflow_contract() {
-	setup
+@test 'the release workflow declares its contract' {
 	if [ ! -f "$WORKFLOW" ]; then
-		fail 'workflow contract: file missing'
-		return
+		printf 'FAIL: workflow contract: file missing\n' >&2
+		return 1
 	fi
 	local wf
 	wf=$(cat "$WORKFLOW")
@@ -483,38 +447,9 @@ test_workflow_contract() {
 	assert_contains 'workflow supplies committer email' "$wf" 'GIT_COMMITTER_EMAIL'
 }
 
-test_notes_exclude_release_label() {
-	setup
-	if grep -qE '^[[:space:]]*- release$' "$ROOT/.github/release.yml"; then
-		ok 'release label stays excluded from generated notes'
-	else
-		fail 'release label no longer excluded from generated notes'
+@test 'the release label stays excluded from notes' {
+	if ! grep -qE '^[[:space:]]*- release$' "$ROOT/.github/release.yml"; then
+		printf 'FAIL: release label no longer excluded from generated notes\n' >&2
+		return 1
 	fi
 }
-
-test_prepare_refuses_wrong_branch
-test_prepare_refuses_dirty_tree
-test_prepare_refuses_existing_tag
-test_prepare_refuses_red_ci
-test_prepare_waits_for_pending_ci
-test_prepare_fails_when_ci_never_concludes
-test_prepare_names_cancelled_ci
-test_prepare_creates_release_commit_and_pr
-test_prepare_restamps_open_pr
-test_preview_is_read_only
-test_preview_warns_on_unpromoted_config
-test_publish_refuses_squash_merge
-test_publish_refuses_red_ci
-test_publish_fails_when_ci_never_concludes
-test_publish_refuses_version_mismatch
-test_publish_tags_merges_and_publishes
-test_publish_resumes_existing_tag
-test_publish_refuses_foreign_tag
-test_publish_refuses_missing_git_identity
-test_publish_with_workflow_supplied_identity
-test_tool_checksum_guard
-test_workflow_contract
-test_notes_exclude_release_label
-
-printf '%d case(s), %d failure(s), %d skipped\n' "$CASES" "$FAILED" "$SKIPPED"
-[ "$FAILED" -eq 0 ]
