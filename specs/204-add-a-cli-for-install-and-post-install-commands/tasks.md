@@ -11,3 +11,8 @@
 | 7 | [x] | Remove the delivered CLI item from the deferred work in `docs/development-direction.md`; keep ADR 0021 as the record of source-only delivery | 5 | Manual | Read the deferred-work list: no CLI item remains; no new doc restates the CLI's help; `README.md` and `DIAGRAMS.md` are unchanged |
 | 8 | [x] | Run the full gate before review: static suite, Docker-isolated suite, then e2e | 6, 7 | Automated | `./tests/test.sh` and `docker compose -f tests/compose.yml run --rm test` passed on final code; `./tests/test.sh --vm` passed at task 6 on the same final code (only docs changed since) |
 | 9 | [x] | Self-review the change against every acceptance scenario in `specs/204-add-a-cli-for-install-and-post-install-commands/spec.md` | 8 | Manual | Reviewed `a6936d0..HEAD`: all nine scenarios hold; no setup script, README, DIAGRAMS, go.mod or go.sum changed |
+| 10 | [x] | Return a normal failure status when a phase dies from a signal | 9 | Automated | `go test ./cmd/ubuntu-workstation` passes with a self-signalling fake phase expecting status 1 |
+| 11 | [ ] | Invoke `/bin/bash` explicitly so PATH cannot swap the shell | 10 | Automated | `go test ./cmd/ubuntu-workstation` fails red with a fake `bash` earlier in PATH |
+| 12 | [ ] | Reject extra arguments to `help` with usage and status 2 | 11 | Automated | `go test ./cmd/ubuntu-workstation` fails red on `help extra` |
+| 13 | [ ] | Drop the unused return value from the test helper | 12 | Automated | `go test ./cmd/ubuntu-workstation` stays green |
+| 14 | [ ] | Rerun the full gate after review fixes | 13 | Automated | `./tests/test.sh`, Docker-isolated suite and `./tests/test.sh --vm` pass |

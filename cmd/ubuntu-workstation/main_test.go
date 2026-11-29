@@ -123,6 +123,16 @@ func TestPhaseRunsWithoutExecutableBit(t *testing.T) {
 	}
 }
 
+func TestPhaseKilledBySignalReturnsFailureStatus(t *testing.T) {
+	exe, setupDir := cliAt(t)
+	writePhase(t, setupDir, "install", "kill -TERM $$\n")
+
+	code, _, stderr := invoke([]string{"install"}, exe, "")
+	if code != 1 {
+		t.Fatalf("exit = %d, want 1; stderr = %q", code, stderr)
+	}
+}
+
 func TestPhaseExitStatusIsForwarded(t *testing.T) {
 	exe, setupDir := cliAt(t)
 	writePhase(t, setupDir, "install", "exit 7\n")

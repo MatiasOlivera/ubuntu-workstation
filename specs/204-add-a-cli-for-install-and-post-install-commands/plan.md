@@ -54,10 +54,11 @@ Implementation shape: `main` resolves its own path with `os.Executable()` and
 calls a testable `run(args, exePath, stdin, stdout, stderr) int`; `run` joins the
 executable's directory with `setup/<phase>.sh`, sets `Cmd.Stdin/Stdout/Stderr`
 to the provided streams, leaves the environment inherited, and uses
-`errors.As(..., *exec.ExitError)` with `ExitCode()` to forward a phase's status. Phases are invoked through `bash`, so
-a checkout that carries them without the executable bit still works, matching
-how the scripts were called before. A missing script is reported before `Run`.
-No flags, config or path overrides.
+`errors.As(..., *exec.ExitError)` with `ExitCode()` to forward a phase's status;
+a signal death has no exit code and maps to status 1. Phases are invoked through
+`bash`, so a checkout that carries them without the executable bit still works,
+matching how the scripts were called before. A missing script is reported before
+`Run`. No flags, config or path overrides.
 
 `cmd/<name>/main.go` is the Go layout for one executable (Context7
 `/websites/go_dev_doc`, `go.dev/doc/modules/layout`). `os/exec` stream fields and

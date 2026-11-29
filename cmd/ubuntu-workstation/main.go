@@ -57,7 +57,11 @@ func run(args []string, exe string, stdin io.Reader, stdout, stderr io.Writer) i
 	if err := cmd.Run(); err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
-			return exitErr.ExitCode()
+			if code := exitErr.ExitCode(); code >= 0 {
+				return code
+			}
+			// A signal has no exit code; report a plain failure instead.
+			return 1
 		}
 		fmt.Fprintf(stderr, "error: cannot run phase script %s: %v\n", script, err)
 		return 1
