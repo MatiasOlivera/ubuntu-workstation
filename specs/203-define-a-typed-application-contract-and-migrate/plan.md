@@ -6,16 +6,16 @@ Source-only Go, split by domain, with the CLI as a thin adapter.
 
 | Package | Responsibility |
 | --- | --- |
-| `cmd/ubuntu-workstation` | Parse arguments, dispatch to command handlers, report version and final outcome. Imports no domain package. |
-| `internal/command` | One handler per command: phase wrappers, `artifact resolve`, `v2-install`. Delegates to `internal/resolve` or the phase scripts. |
-| `internal/resolve` | Fetch a metadata description from a source, select the artifact and integrity material, return domain values. No CLI imports. |
-| `internal/app` | `Application` struct with install/version capabilities. |
-| `internal/setup` | `Setup step` sibling model with `Guard` and `Apply`. |
-| `internal/artifact` | `Artifact` and its download capability. |
-| `internal/integrity` | `Integrity`, `Checksums file`, `Resolve digest` and `Verify`. |
-| `internal/metadata` | `Metadata` and its three forms: GitHub release, Homebrew formula, publisher manifest. |
+| `workstation/cmd/ubuntu-workstation` | Parse arguments, dispatch to command handlers, report version and final outcome. Imports no domain package. |
+| `workstation/internal/command` | One handler per command: phase wrappers, `artifact resolve`, `v2-install`. Delegates to `workstation/internal/resolve` or the phase scripts. |
+| `workstation/internal/resolve` | Fetch a metadata description from a source, select the artifact and integrity material, return domain values. No CLI imports. |
+| `workstation/internal/app` | `Application` struct with install/version capabilities. |
+| `workstation/internal/setup` | `Setup step` sibling model with `Guard` and `Apply`. |
+| `workstation/internal/artifact` | `Artifact` and its download capability. |
+| `workstation/internal/integrity` | `Integrity`, `Checksums file`, `Resolve digest` and `Verify`. |
+| `workstation/internal/metadata` | `Metadata` and its three forms: GitHub release, Homebrew formula, publisher manifest. |
 
-Dependencies run one way: `cmd` → `internal/command` → `internal/resolve` →
+Dependencies run one way: `cmd` → `workstation/internal/command` → `workstation/internal/resolve` →
 domain packages. Domain packages never import the CLI or command layer.
 
 Sequence:
@@ -24,7 +24,7 @@ Sequence:
    scenarios: domain types, resolver behavior, parity and fail-closed cases.
 2. Implement domain packages with the six-field `Application` struct, `Setup
    step`, `Artifact`, `Integrity`, `Checksums file` and `Metadata` forms.
-3. Implement `internal/resolve` from scratch: fetch description, select artifact
+3. Implement `workstation/internal/resolve` from scratch: fetch description, select artifact
    and integrity material, fail closed on missing, duplicate or malformed data.
 4. Add command handlers: `artifact resolve` reports the resolved artifact without
    installing; `v2-install` runs the new path with an already-installed guard,
@@ -61,7 +61,7 @@ commands, and the workstation boundary are unchanged.
 - `Application.Install` starts with the installed guard and stages the verified
   artifact before final replacement. `Application.Version` returns MISSING to
   reports through a sentinel error, not a separate capability.
-- `internal/resolve` returns `(Artifact, Integrity, error)` from a source
+- `workstation/internal/resolve` returns `(Artifact, Integrity, error)` from a source
   description; every invalid input returns an error and no partial result.
 - Each acceptance scenario in `spec.md` maps to a Go test, a CLI test or an
   unchanged shell phase test.

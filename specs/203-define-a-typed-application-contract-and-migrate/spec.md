@@ -20,7 +20,7 @@ installation is a Setup step, and credential sync is an exception left out of
 scope. `Application` is a struct with an install-method value, not an interface.
 A Setup step has `Name`, `Target` and `Guard` properties and an `Apply`
 capability, as recorded in `docs/domain/setup-step.md`. Packages follow the
-domain (`app`, `artifact`, `integrity`, `metadata`), with `internal/resolve` as
+domain (`app`, `artifact`, `integrity`, `metadata`), with `workstation/internal/resolve` as
 the metadata-resolution layer between the CLI and those models.
 
 The CLI keeps #204's flat phase commands. The new path is exposed through a
@@ -144,8 +144,8 @@ Scenario: the installed workstation gains no development toolchain
 - [ ] `Application` is a struct with an install-method value; multi-product
       scripts map to several Applications; imperative work outside application
       installation is a Setup step; credential sync is out of scope.
-- [ ] Go packages follow the domain: `internal/app`, `internal/artifact`,
-      `internal/integrity`, `internal/metadata`, with `internal/resolve` as the
+- [ ] Go packages follow the domain: `workstation/internal/app`, `workstation/internal/artifact`,
+      `workstation/internal/integrity`, `workstation/internal/metadata`, with `workstation/internal/resolve` as the
       resolution layer.
 - [ ] New resolution code is implemented against the domain models; parity means
       the same observable decisions, not copied Python functions or output.
@@ -153,7 +153,7 @@ Scenario: the installed workstation gains no development toolchain
       version is CLI-level; no `fetch`, `parse` or `verify` commands.
 - [ ] No Go code is invoked from Bash phase scripts; Python remains the legacy
       install-time path until verified delivery (#210).
-- [ ] The CLI dispatches through `internal/command` handlers; `cmd/` imports no
+- [ ] The CLI dispatches through `workstation/internal/command` handlers; `workstation/cmd/` imports no
       domain packages.
 - [ ] The artifact and its integrity material may be downloaded in parallel;
       installation starts with an already-installed guard, verification completes

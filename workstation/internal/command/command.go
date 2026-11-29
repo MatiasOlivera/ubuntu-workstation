@@ -12,9 +12,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/MatiasOlivera/ubuntu-workstation/internal/app"
-	"github.com/MatiasOlivera/ubuntu-workstation/internal/resolve"
-	"github.com/MatiasOlivera/ubuntu-workstation/internal/setup"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/app"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/resolve"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/setup"
 )
 
 const usage = `Usage: ubuntu-workstation <command>

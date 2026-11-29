@@ -241,7 +241,7 @@ if [[ $RUN_VM -eq 1 && $FAILURES -eq 0 ]]; then
 		cli_dir="$(mktemp -d "$HOME/ubuntu-workstation-cli.XXXXXX")"
 		phase_begin
 		if (cd "$ROOT" && GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \
-			go build -o "$cli_dir/ubuntu-workstation" ./cmd/ubuntu-workstation); then
+			go build -o "$cli_dir/ubuntu-workstation" ./workstation/cmd/ubuntu-workstation); then
 			pass "build CLI for VM"
 		else
 			fail "build CLI for VM"

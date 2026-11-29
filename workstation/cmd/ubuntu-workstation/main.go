@@ -6,7 +6,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/MatiasOlivera/ubuntu-workstation/internal/command"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/command"
 )
 
 func main() {

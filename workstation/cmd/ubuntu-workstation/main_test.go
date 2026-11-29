@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MatiasOlivera/ubuntu-workstation/internal/command"
-	"github.com/MatiasOlivera/ubuntu-workstation/internal/setup"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/command"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/setup"
 )
 
 func cliAt(t *testing.T) (exe, setupDir string) {

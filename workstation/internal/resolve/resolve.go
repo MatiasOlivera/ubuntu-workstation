@@ -5,9 +5,9 @@ import (
 	"path"
 	"strings"
 
-	"github.com/MatiasOlivera/ubuntu-workstation/internal/artifact"
-	"github.com/MatiasOlivera/ubuntu-workstation/internal/integrity"
-	"github.com/MatiasOlivera/ubuntu-workstation/internal/metadata"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/artifact"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/integrity"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/metadata"
 )
 
 func FromGitHubRelease(raw []byte, asset string) (artifact.Artifact, integrity.Integrity, error) {
