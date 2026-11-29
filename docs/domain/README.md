@@ -5,6 +5,7 @@ long glossary. A term is added once its name is settled; only settled terms
 appear. The code owns what a term does, these files own what we call it.
 
 - [Application](application.md) — software the workstation definition manages
+- [Setup step](setup-step.md) — imperative setup work outside installing an application
 - [Artifact](artifact.md) — a concrete downloadable file
 - [Checksums file](checksums-file.md) — a file holding expected digests
 - [Integrity](integrity.md) — evidence that an artifact's bytes are authentic
@@ -23,6 +24,8 @@ flowchart LR
     Artifact -->|uses zero or one| CF
     CF -->|Resolve digest supplies| Integrity
     Meta[Metadata] -->|Resolve artifact supplies| Artifact
+    Proc[Install process] -->|installs| App
+    Proc -->|runs| Step[Setup step]
 ```
 
 The three metadata forms are documented in [Metadata](metadata.md#forms); the
@@ -40,6 +43,8 @@ diagram shows the family only.
 | Metadata → Artifact | `Resolve artifact` supplies one artifact per application and architecture |
 | Metadata → forms | GitHub release, Homebrew formula, Publisher manifest |
 | Publisher manifest → GitHub release | fallback when the manifest carries no integrity material |
+| Install process → Application | installs it |
+| Install process → Setup step | runs it |
 
 The checksums-file relationship is asymmetric: an artifact may take its digest
 from a companion file, but a single published file can hold digests for several
