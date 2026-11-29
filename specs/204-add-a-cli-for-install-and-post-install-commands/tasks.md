@@ -1,0 +1,13 @@
+# tasks.md - `204-add-a-cli-for-install-and-post-install-commands`
+
+| ID | Done | Task | Depends on | Type | Verification |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [x] | Record the source-only CLI delivery decision in `docs/decisions/0021-cli-command-surface-and-delivery.md` | — | Manual | Read the record: status, options, outcome and `docs/decisions/0021-cli-command-surface-and-delivery.md` match ADR 0021 conventions |
+| 2 | [ ] | Rename the branch to `feat/204-add-a-cli-for-install-and-post-install-commands` | — | Manual | `git branch --show-current` reports the new name (`AGENTS.md:54-56`) |
+| 3 | [ ] | Add failing table-driven tests in `cmd/ubuntu-workstation/main_test.go` for help, usage on unknown/missing command, phase dispatch and script path, argument/environment/stdin passthrough, exit-status forwarding and a missing phase | 2 | Automated | `go test ./cmd/ubuntu-workstation` fails because the CLI contract is absent, with no syntax or import error |
+| 4 | [ ] | Add `tests/go-cli-test.sh` running `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test ./...` from the repository root | 3 | Automated | `bash tests/go-cli-test.sh` fails red before `main.go` exists; `tests/test.sh:156-164` discovers it |
+| 5 | [ ] | Add `cmd/ubuntu-workstation/main.go`: `install`, `post-install`, `help`; binary-relative phase lookup; inherited environment and streams; forwarded exit status; clear errors | 3, 4 | Automated | `go test ./cmd/ubuntu-workstation` and `bash tests/go-cli-test.sh` pass green; `go build ./cmd/ubuntu-workstation` succeeds |
+| 6 | [ ] | Extend the Multipass e2e to build the CLI on the host, transfer it beside the checkout in the VM, and invoke both phases through it with unchanged environment and observability | 5 | Automated | `./tests/test.sh --vm` passes both phase checks via the CLI; no Go is installed in the VM |
+| 7 | [ ] | Update `docs/development-direction.md` deferred-work item to point at source-only CLI delivery and #210, and add a short developer-facing CLI note | 5 | Manual | Read both docs: they state the delivery status and why; `README.md` and `DIAGRAMS.md` are unchanged |
+| 8 | [ ] | Run the full gate before review: static suite, Docker-isolated suite, then e2e | 6, 7 | Automated | `./tests/test.sh`; `docker compose -f tests/compose.yml run --rm test`; `./tests/test.sh --vm` (or `--vm --reuse` after a kept seed VM) all pass |
+| 9 | [ ] | Self-review the change against every acceptance scenario in `specs/204-add-a-cli-for-install-and-post-install-commands/spec.md` | 8 | Manual | Read the diff against the nine scenarios; record any gap before review |
