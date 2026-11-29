@@ -3,7 +3,7 @@
 | ID | Done | Task | Depends on | Type | Verification |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [x] | Record the source-only CLI delivery decision in `docs/decisions/0021-cli-command-surface-and-delivery.md` | — | Manual | Read the record: status, options, outcome and `docs/decisions/0021-cli-command-surface-and-delivery.md` match ADR 0021 conventions |
-| 2 | [x] | Rename the branch to `feat/204-add-a-cli-for-install-and-post-install-commands` | — | Manual | `git branch --show-current` reported the new name (`AGENTS.md:54-56`) |
+| 2 | [x] | Rename the branch to `feat/204-cli-for-setup-phases` | — | Manual | `git branch --show-current` reported the new name (`AGENTS.md:54-56`) |
 | 3 | [x] | Add failing table-driven tests in `cmd/ubuntu-workstation/main_test.go` for help, usage on unknown/missing command, phase dispatch and script path, argument/environment/stdin passthrough, exit-status forwarding and a missing phase | 2 | Automated | `go test ./cmd/ubuntu-workstation` failed red with `undefined: run`, confirming the contract was absent |
 | 4 | [x] | Add an explicit Go tier to `tests/test.sh` running `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test ./...` from the repository root | 3 | Automated | `./tests/test.sh` fails red on the missing contract with `FAIL: go test ./...`; no shell shim under `tests/` |
 | 5 | [x] | Add `cmd/ubuntu-workstation/main.go`: `install`, `post-install`, `help`; binary-relative phase lookup; inherited environment and streams; forwarded exit status; clear errors | 3, 4 | Automated | `go test ./cmd/ubuntu-workstation -v` and `./tests/test.sh` pass green; `go build ./cmd/ubuntu-workstation` succeeds |
