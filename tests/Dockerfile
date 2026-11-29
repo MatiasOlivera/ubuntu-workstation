@@ -4,7 +4,7 @@ ARG CHEZMOI_VERSION=2.74.2
 ARG CHEZMOI_SHA256=5f2024119a1860f18f2243b892dd43a79f0fefe2ebef9786ee143f4d5fd69ccb
 ARG GO_SHA256=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends shellcheck python3 git curl ca-certificates \
+  && apt-get install -y --no-install-recommends bats shellcheck python3 git curl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 COPY go.mod /tmp/go.mod
 COPY tests/docker/install-tool.sh /tmp/install-tool.sh
