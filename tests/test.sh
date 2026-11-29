@@ -54,8 +54,9 @@ if [[ $RUN_VM -eq 1 ]]; then
 	printf 'e2e VM for this worktree: %s\n' "$VM_NAME"
 fi
 
-printf 'versions: bash=%s shellcheck=%s multipass=%s\n' \
+printf 'versions: bash=%s bats=%s shellcheck=%s multipass=%s\n' \
 	"$BASH_VERSION" \
+	"$(command -v bats >/dev/null 2>&1 && bats --version 2>/dev/null | head -n 1 || echo missing)" \
 	"$(command -v shellcheck >/dev/null 2>&1 && shellcheck --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || echo missing)" \
 	"$(command -v multipass >/dev/null 2>&1 && multipass version | head -n 1 || echo missing)"
 
@@ -153,15 +154,24 @@ else
 	printf 'skip: shellcheck (not installed)\n'
 fi
 
-# 6. functional tests: every *-test.sh under tests/ must exit 0.
+# 6. functional tests: every *.bats under tests/ must pass.
 # Stubs included: tests must mock secrets/network (never touch the real thing).
-while IFS= read -r f; do
-	if bash "$f"; then
-		pass "functional $f"
+if ! command -v bats >/dev/null 2>&1; then
+	fail "bats not installed (install bats or run: docker compose -f tests/compose.yml run --rm test)"
+else
+	mapfile -t FUNCTIONAL_TESTS < <(find "$ROOT/tests" -name '*.bats' -not -path "$ROOT/.git/*" | sort)
+	if [[ ${#FUNCTIONAL_TESTS[@]} -eq 0 ]]; then
+		fail "no functional tests found under $ROOT/tests"
 	else
-		fail "functional $f"
+		for f in "${FUNCTIONAL_TESTS[@]}"; do
+			if bats "$f"; then
+				pass "functional $f"
+			else
+				fail "functional $f"
+			fi
+		done
 	fi
-done < <(find "$ROOT/tests" -name '*-test.sh' -not -path "$ROOT/.git/*" | sort)
+fi
 
 # Phase 2 — Multipass e2e on a fresh Ubuntu VM (only with --vm).
 # Skipped when Phase 1 failed: never boot a VM on a broken tree.
