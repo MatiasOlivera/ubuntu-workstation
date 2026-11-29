@@ -13,6 +13,7 @@ type Integrity struct {
 	Algorithm      string
 	Digest         string
 	MaterialSource string
+	MaterialURL    string
 	AssetName      string
 }
 
