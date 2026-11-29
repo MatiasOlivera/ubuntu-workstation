@@ -29,7 +29,7 @@ Components touched:
   `.agents/skills/run-tests/SKILL.md`, and `docs/development-direction.md`
   (reconcile its blanket rejection of a new framework with this deliberate
   adoption).
-- `docs/decisions/0020-shell-functional-test-runner.md`: records the choice.
+- `docs/decisions/0022-shell-functional-test-runner.md`: records the choice.
 
 Not touched: `setup/`, `dotfiles/`, `reports/` production scripts, Python unit
 tests, and `tests/docker/chezmoi-ignore-check.sh` (container-only, not
@@ -73,7 +73,7 @@ state is introduced.
 
 ## Decisions
 
-- [ADR 0020](../../docs/decisions/0020-shell-functional-test-runner.md) —
+- [ADR 0022](../../docs/decisions/0022-shell-functional-test-runner.md) —
   adopts a shell functional test runner and makes it part of the declared
   development toolchain. This supersedes the blanket
   "no new test framework" rejection in the development direction for this
