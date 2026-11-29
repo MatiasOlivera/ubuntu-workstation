@@ -13,6 +13,15 @@ The [Constitution](specs/constitution.md) records the goal, boundaries and
 constraints; [Infrastructure as code](docs/infrastructure-as-code.md) explains
 the principles behind the setup.
 
+## Development toolchain
+
+New repository tooling uses Go. The exact version is pinned in `go.mod`
+(`toolchain go1.27.4`); from that directory, Go 1.21+ selects it automatically
+with the default `GOTOOLCHAIN=auto`. Install the exact version from
+[go.dev/dl](https://go.dev/dl/) and add `/usr/local/go/bin` to your `PATH`.
+Checks fail until the pinned version is installed; CI and the isolated test
+image set it up from the same pin.
+
 ## Installation
 
 Designed for Ubuntu 26.04 LTS. The first run asks for your Git name and email once.
