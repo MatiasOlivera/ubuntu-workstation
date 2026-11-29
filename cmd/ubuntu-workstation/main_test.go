@@ -18,13 +18,12 @@ func cliAt(t *testing.T) (exe, setupDir string) {
 	return filepath.Join(dir, "ubuntu-workstation"), setupDir
 }
 
-func writePhase(t *testing.T, setupDir, name, body string) string {
+func writePhase(t *testing.T, setupDir, name, body string) {
 	t.Helper()
 	path := filepath.Join(setupDir, name+".sh")
 	if err := os.WriteFile(path, []byte("#!/usr/bin/env bash\n"+body), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return path
 }
 
 func invoke(args []string, exe, stdin string) (code int, stdout, stderr string) {

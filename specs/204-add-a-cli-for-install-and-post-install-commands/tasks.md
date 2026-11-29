@@ -14,5 +14,5 @@
 | 10 | [x] | Return a normal failure status when a phase dies from a signal | 9 | Automated | `go test ./cmd/ubuntu-workstation` passes with a self-signalling fake phase expecting status 1 |
 | 11 | [x] | Invoke `/bin/bash` explicitly so PATH cannot swap the shell | 10 | Automated | `go test ./cmd/ubuntu-workstation` passes with a fake `bash` earlier in PATH that is never used |
 | 12 | [x] | Reject extra arguments to `help` with usage and status 2 | 11 | Automated | `go test ./cmd/ubuntu-workstation` passes on `help extra` with usage and status 2 |
-| 13 | [ ] | Drop the unused return value from the test helper | 12 | Automated | `go test ./cmd/ubuntu-workstation` stays green |
+| 13 | [x] | Drop the unused return value from the test helper | 12 | Automated | `go test ./cmd/ubuntu-workstation` stays green; no caller used the path |
 | 14 | [ ] | Rerun the full gate after review fixes | 13 | Automated | `./tests/test.sh`, Docker-isolated suite and `./tests/test.sh --vm` pass |
