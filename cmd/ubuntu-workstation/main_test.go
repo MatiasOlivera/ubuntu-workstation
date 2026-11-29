@@ -53,13 +53,17 @@ func TestHelpListsCommands(t *testing.T) {
 func TestMissingAndUnknownCommandsFailWithUsage(t *testing.T) {
 	exe, _ := cliAt(t)
 
-	for _, name := range []string{"no command", "unknown command"} {
-		t.Run(name, func(t *testing.T) {
-			var args []string
-			if name == "unknown command" {
-				args = []string{"bogus"}
-			}
-			code, stdout, stderr := invoke(args, exe, "")
+	cases := []struct {
+		name string
+		args []string
+	}{
+		{name: "no command"},
+		{name: "unknown command", args: []string{"bogus"}},
+		{name: "help with extra argument", args: []string{"help", "extra"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			code, stdout, stderr := invoke(tc.args, exe, "")
 			if code != 2 {
 				t.Fatalf("exit = %d, want 2", code)
 			}

@@ -34,6 +34,10 @@ func run(args []string, exe string, stdin io.Reader, stdout, stderr io.Writer) i
 
 	switch args[0] {
 	case "help":
+		if len(args) != 1 {
+			fmt.Fprint(stderr, usage)
+			return 2
+		}
 		fmt.Fprint(stdout, usage)
 		return 0
 	case "install", "post-install":
