@@ -27,6 +27,7 @@ interactive shell setup afterward.
 | Scope                  | Level     | Type      | Where                                     |
 | ---------------------- | --------- | --------- | ----------------------------------------- |
 | `.`                    | System    | Context   | this file                                 |
+| `docs/domain/`         | Component | Flowchart | `docs/domain/README.md#relationships`     |
 | `tests/`               | Component | Flowchart | `tests/README.md#test-strategy`           |
 | `tests/observability/` | Container | Flowchart | `tests/observability/README.md#data-flow` |
 
