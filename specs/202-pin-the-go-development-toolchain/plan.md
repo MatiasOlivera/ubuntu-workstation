@@ -7,7 +7,7 @@ exact pin; nothing else records a Go version.
 
 | Consumer | How it obtains the pin | Current state |
 | --- | --- | --- |
-| Developer machines | `GOTOOLCHAIN=auto` (Go default) reads `toolchain` from `go.mod` and fetches it; documented in `README.md` | No Go reference in `README.md` or `AGENTS.md` |
+| Developer machines | `GOTOOLCHAIN=auto` (Go default) reads `toolchain` from `go.mod` and fetches it; rationale in ADR 0020 | No Go reference in `README.md` or `AGENTS.md` |
 | CI static job | `actions/setup-go` with `go-version-file: go.mod` reads the `toolchain` directive | `.github/workflows/test.yml:17-22` has no Go step |
 | Isolated image | `COPY go.mod` at build time; container-only helpers in `tests/docker/` extract the `toolchain` line, download that tarball and verify a recorded SHA-256 before installing | `tests/Dockerfile:1-15` has no Go; chezmoi is the analogue at lines 2-13 |
 
@@ -48,10 +48,12 @@ Sequence:
    already rebuilds from the checkout and remains the authority (ADR 0010, ADR
    0017); no workflow logic changes there.
 6. Docs in the same change: remove the pinning item from
-   `docs/development-direction.md:42-43` and point to ADR 0020; add a short
-   "Development toolchain" section to `README.md` stating the exact version is
-   in `go.mod`, how to install it from go.dev, and that checks fail until it is
-   installed. No `setup/` file changes; no workstation dependency.
+   `docs/development-direction.md:42-43` and point to ADR 0020, which records
+   why the pin exists without restating the version (the code owns that fact).
+   Add rules to `AGENTS.md`: `README.md`
+   requires explicit authorization before modification, and docs state why
+   while code is the source of truth for what. No `setup/` file changes; no
+   workstation dependency.
 
 ## Data models
 

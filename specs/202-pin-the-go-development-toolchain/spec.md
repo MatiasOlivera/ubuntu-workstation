@@ -33,8 +33,8 @@ demonstrated need.
 - As a maintainer, I want to bump the version in one place and have the nightly
   image rebuild verify it from upstream, so a refresh is deliberate and not
   hidden by a published cache.
-- As a developer, I want the repository to tell me how to obtain the pinned
-  toolchain, so I can work without a new setup script or tool manager.
+- As a developer, I want the rationale for the pin recorded in contributor docs,
+  so I understand why the checks require Go without a second copy of the version.
 - As a reviewer, I want the module and its dependency checksum file present in
   the checkout, so future Go tooling has an explicit dependency record.
 
