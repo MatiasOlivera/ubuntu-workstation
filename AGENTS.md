@@ -54,3 +54,10 @@ wins on conflict.
 - **Branches:** Git flow off `develop`; releases only `develop` → `main`. Name
   branches `<type>/<[issue-]slug>` (kebab-case slug, ~5 words / 60 chars); branch
   and PR types follow Conventional Branch, not the commit type.
+
+## Documentation
+
+- `README.md` is for people using or installing the workstation, not for
+  contributors. Do not modify it without explicit authorization.
+- Docs state why; code is the source of truth for what. Do not restate a fact
+  (version, path, command) that the code already declares.

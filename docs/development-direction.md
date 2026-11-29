@@ -36,11 +36,11 @@ implement changes.
 The boundary that matters most: a development toolchain — Go, CI runners,
 Docker and Multipass — never becomes a dependency of the installed workstation.
 Install-time definitions stay in `setup/`, `dotfiles/` and their own policies.
+Why the development toolchain is pinned is recorded in
+[ADR 0020](decisions/0020-go-development-toolchain-pin.md).
 
 ## Deferred work
 
-- Pinning the Go toolchain across developer machines, CI, Docker and the
-  nightly image refresh.
 - A typed application contract, completing the partial Plugin boundary, and
   migration of the existing Python parsers.
 - A CLI wrapping the install and post-install entry points.
