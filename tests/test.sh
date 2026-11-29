@@ -153,7 +153,14 @@ else
 	printf 'skip: shellcheck (not installed)\n'
 fi
 
-# 6. functional tests: every *-test.sh under tests/ must exit 0.
+# 6. Go CLI unit tests: pinned toolchain, offline, no host mutation.
+if GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test ./...; then
+	pass "go test ./..."
+else
+	fail "go test ./..."
+fi
+
+# 7. functional tests: every *-test.sh under tests/ must exit 0.
 # Stubs included: tests must mock secrets/network (never touch the real thing).
 while IFS= read -r f; do
 	if bash "$f"; then
