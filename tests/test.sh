@@ -154,8 +154,8 @@ else
 	printf 'skip: shellcheck (not installed)\n'
 fi
 
-# 6. Go CLI unit tests: pinned toolchain, offline, no host mutation.
-if GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test ./...; then
+# 6. Go unit tests: pinned toolchain, offline, no host mutation.
+if bash "$ROOT/tests/go-test.sh"; then
 	pass "go test ./..."
 else
 	fail "go test ./..."
