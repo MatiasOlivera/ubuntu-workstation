@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # config.sh — read-only conformance report for applied configuration.
 # Sources setup libraries for their status functions only; never applies anything.
-# shellcheck disable=SC1090,SC1091
-# (dynamic sources are all repo-local setup scripts)
+# shellcheck disable=SC1090,SC1091,SC2329
+# (dynamic sources are repo-local; status functions are called by name)
 
 CONFIG_DIR="$(cd "$(dirname "$0")" && pwd)"
 SETUP_DIR="$CONFIG_DIR/../setup"

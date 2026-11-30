@@ -27,8 +27,9 @@ setup() {
 	stub fnm '[ "${1:-}" = default ] && echo v24.1.0'
 	stub gnome-extensions 'echo deja-window@mcast.gnomext.com'
 	stub id 'echo "ubuntu input sudo"'
-	stub systemctl 'exit 0'
+	stub systemctl 'echo "${SYSTEMCTL_VALUE:-enabled}"'
 
+	mkdir -p "$T/home"
 	CHEZMOI_CALLS="$T/chezmoi-calls"
 	: > "$CHEZMOI_CALLS"
 }
@@ -40,7 +41,8 @@ teardown() {
 run_config() {
 	CHEZMOI_CALLS="$CHEZMOI_CALLS" CHEZMOI_RC="${CHEZMOI_RC:-0}" \
 		GSETTINGS_VALUE="${GSETTINGS_VALUE:-}" \
-		run --separate-stderr env PATH="$T/bin:$T/sysbin" \
+		SYSTEMCTL_VALUE="${SYSTEMCTL_VALUE:-}" \
+		run --separate-stderr env PATH="$T/bin:$T/sysbin" HOME="$T/home" \
 		XDG_RUNTIME_DIR="$T/runtime" UW_REPORT_RESULTS="$T/results" bash "$SRC"
 	printf '%s\n' "$output" > "$T/out"
 }
@@ -69,6 +71,27 @@ row() {
 	run_config
 	[[ $status -eq 0 ]] || exit 1
 	row ghostty-default 'NOT VERIFIABLE'
+}
+
+@test 'the enabled GNOME extension is read from settings' {
+	stub gsettings 'echo "$GSETTINGS_VALUE"'
+	GSETTINGS_VALUE="['deja-window@mcast.gnomext.com']"
+	run_config
+	[[ $status -eq 0 ]] || exit 1
+	row deja-vu-enabled PRESENT
+}
+
+@test 'the enabled ydotool unit is reported PRESENT' {
+	run_config
+	[[ $status -eq 0 ]] || exit 1
+	row ydotool PRESENT
+}
+
+@test 'a disabled ydotool unit is reported MISSING' {
+	SYSTEMCTL_VALUE=disabled
+	run_config
+	[[ $status -eq 0 ]] || exit 1
+	row ydotool MISSING
 }
 
 @test 'dotfile verification never applies changes' {

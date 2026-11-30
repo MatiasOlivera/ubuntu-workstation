@@ -66,11 +66,12 @@ config_deja_vu() {
 }
 
 deja_vu_config_status() {
-	command -v gnome-extensions >/dev/null 2>&1 || {
+	command -v gsettings >/dev/null 2>&1 || {
 		printf 'NOT VERIFIABLE\n'
 		return 0
 	}
-	if gnome-extensions list --enabled 2>/dev/null | grep -qF "$DEJA_VU_UUID"; then
+	# `gnome-extensions enable` writes this key; `list --enabled` needs a shell.
+	if gsettings get org.gnome.shell enabled-extensions 2>/dev/null | grep -qF "$DEJA_VU_UUID"; then
 		printf 'PRESENT\n'
 	else
 		printf 'MISSING\n'

@@ -13,7 +13,6 @@ if [[ -z $result_file || ! -r $result_file ]]; then
 	exit 0
 fi
 
-areas=()
 defined_sum=0
 present_sum=0
 not_verifiable_sum=0

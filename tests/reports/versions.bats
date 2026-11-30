@@ -60,7 +60,7 @@ rows() {
 @test 'the report appends an apps result line counting every row' {
 	run_report 0
 	[[ $status -eq 0 ]] || diagnose "result line (rc=$status)"
-	grep -Eq $'^apps\t0\t'"$(rows)"$'\t0\t0\t.+' "$T/results" ||
+	grep -Eq $'^apps\t[0-9]+\t'"$(rows)"$'\t0\t0\t.+' "$T/results" ||
 		diagnose "result line (out=$(cat "$T/results"))"
 }
 

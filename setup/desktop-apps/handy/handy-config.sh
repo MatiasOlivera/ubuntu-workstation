@@ -22,7 +22,7 @@ handy_config_status() {
 		printf 'NOT VERIFIABLE\n'
 		return 0
 	fi
-	if systemctl --user is-active --quiet ydotool 2>/dev/null; then
+	if [[ $(systemctl --user is-enabled ydotool 2>/dev/null) == enabled ]]; then
 		printf 'PRESENT\n'
 	else
 		printf 'MISSING\n'
