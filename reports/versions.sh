@@ -8,6 +8,9 @@
 # (single-quoted bash -c strings and "~" label are intentional;
 #  SC1090/SC1091: dynamic sources below are all repo-local setup scripts)
 
+apps_total=0
+apps_present=0
+
 chk() {
 	local label=$1
 	shift
@@ -15,7 +18,9 @@ chk() {
 	out="$("$@" 2>&1)"
 	status=$?
 	out="$(printf '%s\n' "$out" | head -n 1)"
+	apps_total=$((apps_total + 1))
 	if [ "$status" -eq 0 ] && [ -n "$out" ]; then
+		apps_present=$((apps_present + 1))
 		printf '| %s | %s |\n' "$label" "$out"
 	else
 		printf '| %s | MISSING |\n' "$label"
@@ -135,11 +140,9 @@ chk "homebrew" brew_version
 chk "bitwarden-cli" bitwarden_cli_version
 chk "copilot" copilot_version
 
-printf '\n| Config | Status |\n'
-printf '|---|---|\n'
-chk "git-config" bash -c 'git config --global --get user.name >/dev/null && git config --global --get user.email'
-chk "zsh-default" bash -c '[[ "$SHELL" == *zsh* ]] && echo "$SHELL"'
-chk "ghostty-default" gsettings get org.gnome.desktop.default-applications.terminal exec
-chk "antigravity-path" bash -c 'grep -qF ".local/bin" "$HOME/.zshrc" && echo present'
+if [[ -n ${UW_REPORT_RESULTS:-} ]]; then
+	printf 'apps\t%d\t%d\t0\t0\n' "$apps_present" "$apps_total" \
+		>> "$UW_REPORT_RESULTS" 2>/dev/null || true
+fi
 
 exit 0
