@@ -13,6 +13,22 @@ config_handy() {
     systemctl --user enable --now ydotool
 }
 
+handy_config_status() {
+	if ! id -nG "$USER" 2>/dev/null | grep -qw input; then
+		printf 'MISSING\n'
+		return 0
+	fi
+	if [[ -z ${XDG_RUNTIME_DIR:-} ]] || ! command -v systemctl >/dev/null 2>&1; then
+		printf 'NOT VERIFIABLE\n'
+		return 0
+	fi
+	if systemctl --user is-active --quiet ydotool 2>/dev/null; then
+		printf 'PRESENT\n'
+	else
+		printf 'MISSING\n'
+	fi
+}
+
 handy_config_version() {
     command -v ydotool
 }

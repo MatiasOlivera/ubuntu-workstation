@@ -56,6 +56,7 @@ src desktop-apps/anythingllm.sh
 src desktop-apps/spotify.sh
 src desktop-apps/discord.sh
 src desktop-apps/handy/handy.sh
+src desktop-apps/handy/handy-config.sh
 src desktop-apps/orca.sh
 src desktop-apps/gnome-extensions/gnome-browser-connector.sh
 src desktop-apps/gnome-extensions/deja-vu.sh
@@ -106,6 +107,7 @@ chk "anythingllm" anythingllm_version
 chk "spotify" spotify_version
 chk "discord" discord_version
 chk "handy" handy_version
+chk "ydotool" handy_config_version
 chk "orca" orca_version
 chk "gnome-browser-connector" gnome_browser_connector_version
 chk "deja-vu" deja_vu_version

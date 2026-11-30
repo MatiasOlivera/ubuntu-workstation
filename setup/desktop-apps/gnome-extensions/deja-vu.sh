@@ -65,6 +65,18 @@ config_deja_vu() {
 	gnome-extensions enable "$DEJA_VU_UUID"
 }
 
+deja_vu_config_status() {
+	command -v gnome-extensions >/dev/null 2>&1 || {
+		printf 'NOT VERIFIABLE\n'
+		return 0
+	}
+	if gnome-extensions list --enabled 2>/dev/null | grep -qF "$DEJA_VU_UUID"; then
+		printf 'PRESENT\n'
+	else
+		printf 'MISSING\n'
+	fi
+}
+
 deja_vu_version() {
 	grep -o '"version": [0-9]*' "$HOME/.local/share/gnome-shell/extensions/$DEJA_VU_UUID/metadata.json" 2>/dev/null | head -n 1 | grep -o '[0-9]*'
 }
