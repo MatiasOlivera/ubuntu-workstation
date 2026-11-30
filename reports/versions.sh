@@ -10,6 +10,7 @@
 
 apps_total=0
 apps_present=0
+apps_missing=()
 
 chk() {
 	local label=$1
@@ -23,6 +24,7 @@ chk() {
 		apps_present=$((apps_present + 1))
 		printf '| %s | %s |\n' "$label" "$out"
 	else
+		apps_missing+=("$label")
 		printf '| %s | MISSING |\n' "$label"
 	fi
 }
@@ -143,7 +145,8 @@ chk "bitwarden-cli" bitwarden_cli_version
 chk "copilot" copilot_version
 
 if [[ -n ${UW_REPORT_RESULTS:-} ]]; then
-	printf 'apps\t%d\t%d\t0\t0\n' "$apps_present" "$apps_total" \
+	local_missing="$(IFS=,; printf '%s' "${apps_missing[*]}")"
+	printf 'apps\t%d\t%d\t0\t0\t%s\n' "$apps_present" "$apps_total" "$local_missing" \
 		>> "$UW_REPORT_RESULTS" 2>/dev/null || true
 fi
 

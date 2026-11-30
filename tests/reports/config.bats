@@ -84,7 +84,7 @@ row() {
 	[[ $status -eq 0 ]] || exit 1
 	grep -q 'credential-sync' "$T/out"
 	grep -q 'manual-steps' "$T/out"
-	grep -Eq $'^config\t[0-9]+\t[0-9]+\t[0-9]+\t2$' "$T/results"
+	grep -Eq $'^config\t[0-9]+\t[0-9]+\t[0-9]+\t2\t.*$' "$T/results"
 }
 
 @test 'the report works with no results file and still exits zero' {

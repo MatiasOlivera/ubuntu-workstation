@@ -16,6 +16,7 @@ src development/fnm/fnm-config.sh
 config_total=0
 config_present=0
 config_not_verifiable=0
+config_missing=()
 
 chk_config() {
 	local label=$1 fn=$2 out state
@@ -34,7 +35,10 @@ chk_config() {
 		state='NOT VERIFIABLE'
 		config_not_verifiable=$((config_not_verifiable + 1))
 		;;
-	*) state=MISSING ;;
+	*)
+		state=MISSING
+		config_missing+=("$label")
+		;;
 	esac
 	printf '| %s | %s |\n' "$label" "$state"
 }
@@ -80,8 +84,9 @@ printf '| credential-sync | advisory: interactive vault sign-in |\n'
 printf '| manual-steps | see setup/manual-steps.md |\n'
 
 if [[ -n ${UW_REPORT_RESULTS:-} ]]; then
-	printf 'config\t%d\t%d\t%d\t2\n' \
-		"$config_present" "$config_total" "$config_not_verifiable" \
+	missing="$(IFS=,; printf '%s' "${config_missing[*]}")"
+	printf 'config\t%d\t%d\t%d\t2\t%s\n' \
+		"$config_present" "$config_total" "$config_not_verifiable" "$missing" \
 		>> "$UW_REPORT_RESULTS" 2>/dev/null || true
 fi
 

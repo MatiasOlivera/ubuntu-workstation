@@ -60,10 +60,8 @@ rows() {
 @test 'the report appends an apps result line counting every row' {
 	run_report 0
 	[[ $status -eq 0 ]] || diagnose "result line (rc=$status)"
-	local expected
-	expected="$(printf 'apps\t0\t%d\t0\t0' "$(rows)")"
-	grep -Fxq "$expected" "$T/results" ||
-		diagnose "result line (expected=$expected out=$(cat "$T/results"))"
+	grep -Eq $'^apps\t0\t'"$(rows)"$'\t0\t0\t.+' "$T/results" ||
+		diagnose "result line (out=$(cat "$T/results"))"
 }
 
 @test 'the version report no longer prints configuration rows' {
