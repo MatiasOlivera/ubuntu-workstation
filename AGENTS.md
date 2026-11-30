@@ -55,9 +55,7 @@ wins on conflict.
 
 ## Version control
 
-- **Commits:** atomic Conventional Commits, split by semantic concern so each is
-  revertable; explain the why in the body when needed (2–4 sentences, no how).
-  Never commit without explicit approval.
+- **Commits:** follow the shared `mo-creating-commits` skill.
 - **Branches:** Git flow off `develop`; releases only `develop` → `main`. Name
   branches `<type>/<[issue-]slug>` (kebab-case slug, ~5 words / 60 chars); branch
   and PR types follow Conventional Branch, not the commit type.
