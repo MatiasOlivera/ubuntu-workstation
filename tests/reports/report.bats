@@ -72,3 +72,12 @@ run_entry() {
 	run_entry 1
 	[[ $status -eq 0 ]]
 }
+
+@test 'both setup phases end with the entry point' {
+	local phase
+	for phase in install post-install; do
+		grep -Fq "step report bash \"\$SCRIPT_DIR/../reports/report.sh\"" \
+			"$ROOT/setup/$phase.sh" || exit 1
+		! grep -q '^step versions ' "$ROOT/setup/$phase.sh" || exit 1
+	done
+}

@@ -167,7 +167,7 @@ step chezmoi chezmoi apply --force --source "$DOTFILES_DIR"
 # a non-interactive run (reports pending and exits 0).
 advisory_step config_sync_credentials
 
-step versions bash "$SCRIPT_DIR/../reports/versions.sh"
+step report bash "$SCRIPT_DIR/../reports/report.sh"
 
 printf '[+%ds] install.sh total\n' "$((SECONDS - install_start))"
 phase_status=0
