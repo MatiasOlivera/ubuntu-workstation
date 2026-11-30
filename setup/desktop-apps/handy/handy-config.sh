@@ -13,7 +13,7 @@ config_handy() {
     systemctl --user enable --now ydotool
 }
 
-handy_config_status() {
+handy_config_guard() {
 	if ! id -nG "$USER" 2>/dev/null | grep -qw input; then
 		printf 'MISSING\n'
 		return 0

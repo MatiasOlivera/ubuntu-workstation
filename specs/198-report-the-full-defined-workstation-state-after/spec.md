@@ -17,7 +17,7 @@ The approach was settled with the owner before specification: three new reports
 — an entry point, a configuration report and a summary report — called from both
 setup phases. Managed applications keep their existing version checks (the same
 functions the install guards use). Expected configuration values live in paired
-read-only status functions beside the `config_*` steps that set them. Reports
+read-only guard functions beside the `config_*` steps that set them. Reports
 stay read-only and always exit 0; no install behavior changes.
 
 Rejected alternatives: a verdict inside `versions.sh` alone (mixes raw data and
@@ -126,7 +126,7 @@ Scenario: the full gate proves the fresh-machine claim
       summary does not parse report tables or re-run checks.
 - [ ] Expected configuration values are declared once, in read-only status
       functions placed beside the `config_*` functions that apply them in the
-      same setup library scripts. Adding a status function does not change what
+      same setup library scripts. Adding a guard function does not change what
       its setup step installs or how it behaves.
 - [ ] The configuration verdict covers automated config steps and chezmoi
       source state (`chezmoi verify --source dotfiles/`, read-only). Credential

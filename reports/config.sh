@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # config.sh — read-only conformance report for applied configuration.
-# Sources setup libraries for their status functions only; never applies anything.
+# Sources setup libraries for their guard functions only; never applies anything.
 # shellcheck disable=SC1090,SC1091,SC2329
-# (dynamic sources are repo-local; status functions are called by name)
+# (dynamic sources are repo-local; guard functions are called by name)
 
 CONFIG_DIR="$(cd "$(dirname "$0")" && pwd)"
 SETUP_DIR="$CONFIG_DIR/../setup"
@@ -43,7 +43,7 @@ chk_config() {
 	printf '| %s | %s |\n' "$label" "$state"
 }
 
-dotfiles_config_status() {
+dotfiles_config_guard() {
 	command -v chezmoi >/dev/null 2>&1 || {
 		printf 'NOT VERIFIABLE\n'
 		return 0
@@ -55,7 +55,7 @@ dotfiles_config_status() {
 	fi
 }
 
-git_identity_config_status() {
+git_identity_config_guard() {
 	command -v git >/dev/null 2>&1 || {
 		printf 'NOT VERIFIABLE\n'
 		return 0
@@ -70,13 +70,13 @@ git_identity_config_status() {
 
 printf '| Config | Status |\n'
 printf '|---|---|\n'
-chk_config "dotfiles" dotfiles_config_status
-chk_config "git-identity" git_identity_config_status
-chk_config "zsh-default" zsh_config_status
-chk_config "ghostty-default" ghostty_config_status
-chk_config "node-default" fnm_config_status
-chk_config "deja-vu-enabled" deja_vu_config_status
-chk_config "ydotool" handy_config_status
+chk_config "dotfiles" dotfiles_config_guard
+chk_config "git-identity" git_identity_config_guard
+chk_config "zsh-default" zsh_config_guard
+chk_config "ghostty-default" ghostty_config_guard
+chk_config "node-default" fnm_config_guard
+chk_config "deja-vu-enabled" deja_vu_config_guard
+chk_config "ydotool" handy_config_guard
 
 printf '\n| Informational | Status |\n'
 printf '|---|---|\n'

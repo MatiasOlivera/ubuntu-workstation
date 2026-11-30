@@ -45,11 +45,11 @@ steps() {
 		[[ $step == config_* ]] || continue
 		[[ $step == config_sync_credentials ]] && continue
 		name=${step#config_}
-		if ! grep -RqE "^${name}_config_status\(\)" "$ROOT/setup" --include='*.sh'; then
+		if ! grep -RqE "^${name}_config_guard\(\)" "$ROOT/setup" --include='*.sh'; then
 			printf 'no status function for %s\n' "$step" >&2
 			exit 1
 		fi
-		if ! grep -qE "chk_config \"[^\"]+\" ${name}_config_status" "$ROOT/reports/config.sh"; then
+		if ! grep -qE "chk_config \"[^\"]+\" ${name}_config_guard" "$ROOT/reports/config.sh"; then
 			printf 'no report row for %s\n' "$step" >&2
 			exit 1
 		fi

@@ -12,10 +12,10 @@ environment.
 | ---------------------------- | --------------------------------------------------------------------- |
 | `reports/report.sh`          | Entry point: create results file, run three reports, clean up, exit 0  |
 | `reports/versions.sh`        | Existing app/tool table; append one result line                       |
-| `reports/config.sh`          | Configuration rows from paired status functions and chezmoi verify    |
+| `reports/config.sh`          | Configuration rows from paired guard functions and chezmoi verify    |
 | `reports/summary.sh`         | Turn result lines into the overall statement; exit 0                  |
 | `reports/gaps.sh`            | Unchanged, standalone decision-support inventory                      |
-| `setup/*.sh`                 | Host the read-only status functions beside their `config_*` steps     |
+| `setup/*.sh`                 | Host the read-only guard functions beside their `config_*` steps     |
 | `setup/install.sh`, `post-install.sh` | Call the entry point instead of `versions.sh`                 |
 | `tests/reports/*.bats`       | Hermetic coverage of each report and the entry point                  |
 | `tests/test.sh`              | One Multipass assertion that the verdict is present after both phases |
@@ -68,8 +68,8 @@ State vocabulary for table rows:
   `UW_REPORT_RESULTS` is set it appends one `apps` line counting `chk` outcomes.
   Its four existing configuration rows move to `config.sh`; app/tool rows stay
   byte-compatible so existing report tests keep passing.
-- `reports/config.sh` sources the setup libraries that define status functions.
-  A status function named `<stem>_config_status` prints exactly one of the
+- `reports/config.sh` sources the setup libraries that define guard functions.
+  A guard function named `<stem>_config_guard` prints exactly one of the
   state words above on stdout and exits 0; the report treats unexpected output
   or a non-zero status as `MISSING`. When `UW_REPORT_RESULTS` is set it appends
   one `config` line.
@@ -82,9 +82,9 @@ State vocabulary for table rows:
   or `Defined state: INCOMPLETE: <comma-separated labels>`. With no results it
   prints `Defined state: NOT REPORTED`. It always exits 0 and never re-runs a
   check.
-- Every status function shares its expected value with the `config_*` function
-  in the same file: the install function and the status function read the same
-  literal or constant. Adding a status function neither calls an installer nor
+- Every guard function shares its expected value with the `config_*` function
+  in the same file: the install function and the guard function read the same
+  literal or constant. Adding a guard function neither calls an installer nor
   changes the step's behavior.
 - Both phases replace `step versions bash .../versions.sh` with
   `step report bash .../report.sh`. No other step changes.
@@ -99,12 +99,12 @@ State vocabulary for table rows:
 
 - **Coverage drift:** a new setup step could have no report row. Mitigation: a
   hermetic coverage test derives expected rows from the phase scripts and fails
-  when a step or status function is missing.
+  when a step or guard function is missing.
 - **Unverifiable misused as a pass:** a wrong value must never be labelled
-  `NOT VERIFIABLE`. Mitigation: the status function may use that state only
+  `NOT VERIFIABLE`. Mitigation: the guard function may use that state only
   when `command -v` for its prerequisite fails; bats cases assert both paths.
 - **Stale login shell:** the current `$SHELL` check can read the pre-install
-  shell. Mitigation: the status function reads the account's login shell from
+  shell. Mitigation: the guard function reads the account's login shell from
   the system account database, changing the check only, not setup.
 - **Chezmoi state:** verification needs the same source and data the apply step
   uses. Mitigation: point verification at the repo's dotfiles source and the

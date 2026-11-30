@@ -20,7 +20,7 @@ fnm_binary() {
 	fi
 }
 
-fnm_config_status() {
+fnm_config_guard() {
 	local fnm_bin default_version
 	fnm_bin="$(fnm_binary)"
 	if [[ -z $fnm_bin ]]; then

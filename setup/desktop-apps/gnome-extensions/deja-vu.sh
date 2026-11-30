@@ -65,7 +65,7 @@ config_deja_vu() {
 	gnome-extensions enable "$DEJA_VU_UUID"
 }
 
-deja_vu_config_status() {
+deja_vu_config_guard() {
 	command -v gsettings >/dev/null 2>&1 || {
 		printf 'NOT VERIFIABLE\n'
 		return 0

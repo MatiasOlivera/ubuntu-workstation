@@ -10,7 +10,7 @@ config_ghostty() {
     gsettings set org.gnome.desktop.default-applications.terminal exec "$GHOSTTY_TERMINAL"
 }
 
-ghostty_config_status() {
+ghostty_config_guard() {
 	command -v gsettings >/dev/null 2>&1 || {
 		printf 'NOT VERIFIABLE\n'
 		return 0

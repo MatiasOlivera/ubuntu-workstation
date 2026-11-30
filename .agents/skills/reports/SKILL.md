@@ -1,6 +1,6 @@
 ---
 name: reports
-description: Use when working with the report scripts reports/report.sh, versions.sh, config.sh, summary.sh and gaps.sh — reading version and configuration tables, adding a <stem>_version()/src/chk or <stem>_config_status row, refreshing the apt manifest baseline after an Ubuntu bump, or adding a new report script.
+description: Use when working with the report scripts reports/report.sh, versions.sh, config.sh, summary.sh and gaps.sh — reading version and configuration tables, adding a <stem>_version()/src/chk or <stem>_config_guard row, refreshing the apt manifest baseline after an Ubuntu bump, or adding a new report script.
 ---
 
 # Reports
@@ -26,8 +26,8 @@ summary should count it.
 ## config.sh
 
 Shows the applied configuration as PRESENT, MISSING or NOT VERIFIABLE. A
-configuration check is a read-only `<stem>_config_status()` function placed
-beside the `config_*` step that applies it; add a `chk_config "<label>" <stem>_config_status` row here with it. NOT VERIFIABLE is used only when the check's prerequisite command is absent, never for a wrong value. Dotfiles are checked against chezmoi source state; `tests/reports/coverage.bats` fails when a step or check goes missing.
+setup step's Guard is a read-only `<stem>_config_guard()` function placed
+beside the `config_*` step that applies it; add a `chk_config "<label>" <stem>_config_guard` row here with it. NOT VERIFIABLE is used only when the check's prerequisite command is absent, never for a wrong value. Dotfiles are checked against chezmoi source state; `tests/reports/coverage.bats` fails when a step or check goes missing.
 
 ## summary.sh
 

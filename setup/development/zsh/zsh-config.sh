@@ -9,7 +9,7 @@ config_zsh() {
 	sudo chsh -s "$(command -v "$DEFAULT_SHELL_NAME")" "$(id -un)"
 }
 
-zsh_config_status() {
+zsh_config_guard() {
 	command -v getent >/dev/null 2>&1 || {
 		printf 'NOT VERIFIABLE\n'
 		return 0
