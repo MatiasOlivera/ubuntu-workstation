@@ -114,6 +114,10 @@ State vocabulary for table rows:
   removes it on exit; the summary standalone case is covered by a test.
 - **Setup output growth:** the extra report output is intentional; phase exit
   status and installs are protected by the existing gate and the e2e check.
+- **Upstream artifact failures:** a fresh VM can legitimately miss an app when a
+  release download fails. The e2e check asserts that the verdict agrees with the
+  reported rows, not that the machine is perfect; the report names the missing
+  item instead of hiding it.
 
 ## Assumptions
 

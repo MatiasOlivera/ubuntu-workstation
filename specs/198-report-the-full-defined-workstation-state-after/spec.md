@@ -105,7 +105,7 @@ Scenario: the full gate proves the fresh-machine claim
   Given the complete change
   When the full test gate runs
   Then the hermetic report tests pass
-  And the Multipass e2e asserts the verdict is fully present after both phases
+  And the Multipass e2e asserts the verdict is consistent with the reported rows after both phases
   And no existing check is skipped or weakened
 ```
 
