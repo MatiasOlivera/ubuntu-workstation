@@ -1,0 +1,7 @@
+{
+  "name": "Ubuntu Workstation Development",
+  "build": {
+    "dockerfile": "../Dockerfile",
+    "context": ".."
+  }
+}
