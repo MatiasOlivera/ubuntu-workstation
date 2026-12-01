@@ -3,7 +3,7 @@
 | ID  | Done | Task | Depends on | Type      | Verification |
 | --- | ---- | ---- | ---------- | --------- | ------------ |
 | 1   | [x]  | Record the environment decision in `docs/decisions/0024-development-environment-declaration.md` | - | Manual | Record follows the MADR template, names the superseded option only, and contains no implementation mechanics |
-| 2   | [ ]  | Write `tests/dev-environment.bats` with hermetic cases for the root image, dev container wiring, single CI job, fail-closed facade and no stale live path | 1 | Automated | `bats tests/dev-environment.bats` fails red on the current checkout, naming each missing declaration |
+| 2   | [x]  | Write `tests/dev-environment.bats` with hermetic cases for the root image, dev container wiring, single CI job, fail-closed facade and no stale live path | 1 | Automated | `bats tests/dev-environment.bats` fails red on the current checkout, naming each missing declaration |
 | 3   | [ ]  | Move `tests/Dockerfile` to root `Dockerfile` unchanged and update live config paths in `tests/compose.yml` and `.github/workflows/test-image.yml` | 2 | Automated | Guard test's path cases pass; `docker compose -f tests/compose.yml build` succeeds from the root definition |
 | 4   | [ ]  | Add `.devcontainer/devcontainer.json` building the root `Dockerfile` with repository-root context | 3 | Automated | Guard test's dev-container case passes; no version fact is duplicated |
 | 5   | [ ]  | Consolidate `.github/workflows/test.yml` to the single Compose job built from the checkout; remove the ad-hoc apt install, `setup-go` and separate Python step | 3 | Automated | Guard test's CI case passes; `bats tests/isolation.bats` stays green; no host tool installation remains in the gate |
