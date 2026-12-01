@@ -2,6 +2,14 @@
   "name": "Ubuntu Workstation Development",
   "build": {
     "dockerfile": "../Dockerfile",
-    "context": ".."
-  }
+    "context": "..",
+    "cacheFrom": "ghcr.io/matiasolivera/ubuntu-workstation-test:latest"
+  },
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/${localWorkspaceFolderBasename},type=bind,readonly",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "runArgs": [
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges",
+    "--network=none"
+  ]
 }
