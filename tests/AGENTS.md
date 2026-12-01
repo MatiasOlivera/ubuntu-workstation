@@ -12,15 +12,15 @@ Tests cover this repository's Bash setup and release scripts. `tests/test.sh` au
 - Put writable state such as `HOME`, `TMPDIR`, and install prefixes in per-test temporary directories. Tests must not run system-mutating setup scripts on the host.
 - Name each case as a short behavior description in its `@test` title; do not add a comment above the case. Put fixture setup in `setup()` and cleanup in `teardown()` — never an `EXIT` trap, which would override bats' own.
 - Assert observable behavior, including status, output, files, and external-command calls. Avoid coupling assertions to private helper names.
-- `tests/docker/chezmoi-ignore-check.sh` is container-only: it is not auto-discovered by `test.sh`, needs the pinned `chezmoi` from `tests/Dockerfile`, and fails loud with a Docker hint when invoked without it.
+- `tests/docker/chezmoi-ignore-check.sh` is container-only: it is not auto-discovered by `test.sh`, needs the pinned `chezmoi` from the root `Dockerfile`, and fails loud with a Docker hint when invoked without it.
 
 ## Commands
 
-The host static tier needs `bats` installed and fails loud without it; the
-container tier supplies it in the test image. Run checks only on trusted
-checkouts: `tests/test.sh`, `reports/report.sh`, `reports/versions.sh` and
-`reports/config.sh` source library scripts. For untrusted changes use
+The declared environment is the root `Dockerfile`; run checks through the dev
+container or Compose. Run checks only on trusted checkouts: `tests/test.sh`,
+`reports/report.sh`, `reports/versions.sh` and `reports/config.sh` source
+library scripts. For untrusted changes use
 `docker compose -f tests/compose.yml run --rm test`. The Multipass e2e loop runs
-host-side checks before entering the VM. `bash -n`, shellcheck, the grep-based
-contract checks and `reports/gaps.sh` do not execute repo code and are host-safe
-on any checkout.
+host-side checks before entering the VM and needs host tooling declared in
+`tests/README.md`. `bash -n`, shellcheck, the grep-based contract checks and
+`reports/gaps.sh` do not execute repo code and are host-safe on any checkout.

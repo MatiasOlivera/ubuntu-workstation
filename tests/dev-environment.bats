@@ -31,7 +31,7 @@ ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
 }
 
 @test 'no live configuration or document names the old image path' {
-	run grep -rl -- 'tests/Dockerfile' \
+	run grep -rl --exclude=dev-environment.bats -- 'tests/Dockerfile' \
 		"$ROOT/.github" "$ROOT/tests" "$ROOT/.agents" \
 		"$ROOT/docs/development-direction.md" "$ROOT/AGENTS.md"
 	[[ $status -ne 0 ]]
