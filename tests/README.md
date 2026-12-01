@@ -4,12 +4,11 @@ The tiers are cumulative: each adds isolation and runs only after the one below
 it is green. `tests/test.sh` (Facade) is the single entry point for the static
 and e2e tiers, and it also discovers every `*.bats` file under `tests/`.
 
-Development tools are supplied by the root `Dockerfile`, not by the host. Use
-the Dev Containers CLI (`npm install -g @devcontainers/cli`) with `devcontainer up
---workspace-folder .` and `devcontainer exec --workspace-folder . ./tests/test.sh`;
-`devcontainer read-configuration --workspace-folder .` validates the config. A
-machine with Docker can run the same suite with
-`docker compose -f tests/compose.yml run --rm test`.
+Development tools are supplied by the root `Dockerfile`, not by the host. Install
+the Dev Containers CLI with `npm install -g @devcontainers/cli`, then use the named
+commands: `bash scripts/dev.sh config` validates the config, `bash scripts/dev.sh
+check` runs the full gate (the same command CI runs), and `bash scripts/dev.sh
+compose` runs the isolated fallback. See [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 Host prerequisites for `--vm` e2e only: Multipass, `git`, `curl`, `tar` and the
 Go toolchain pinned in `go.mod`. Static checks need none of these on the host.

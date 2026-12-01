@@ -37,6 +37,7 @@ Re-run `./setup/install.sh` after pulling changes; it skips work already done.
 ## Support
 
 - Bugs and questions: [open an issue](https://github.com/MatiasOlivera/ubuntu-workstation/issues).
+- [Contributing](CONTRIBUTING.md) — development environment and checks.
 - [Dotfiles](docs/dotfiles.md) — secrets and chezmoi apply.
 - [Agent credentials runbook](docs/runbooks/agent-credentials-runbook.md) — vault → keyring bridge and troubleshooting.
 

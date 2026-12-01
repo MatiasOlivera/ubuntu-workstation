@@ -49,18 +49,18 @@ Iterate with the check that covers the change. The full gate below runs before t
 ## Declared container check (trusted checkout)
 
 ```sh
-devcontainer read-configuration --workspace-folder .
-devcontainer up --workspace-folder .
-devcontainer exec --workspace-folder . ./tests/test.sh
+bash scripts/dev.sh config
+bash scripts/dev.sh check
 ```
 
-The Dev Containers CLI installs with `npm install -g @devcontainers/cli` and needs
-Docker. The facade covers `bash -n`, sourced/source-only contracts, standalone
-guards, mandatory shellcheck, the Go pin and unit tests, Python parser tests, and
-every `*.bats` file. Fail-closed: any failure exits 1, including a missing tool;
-no tier is skipped. The source-only check parses declarations rather than sourcing
-scripts; the functional tier does run test scripts, so use a trusted checkout —
-or the Compose check below for untrusted changes.
+The named commands install with `npm install -g @devcontainers/cli` and need
+Docker; CI calls `check` too. The facade covers `bash -n`, sourced/source-only
+contracts, standalone guards, mandatory shellcheck, the Go pin and unit tests,
+Python parser tests, and every `*.bats` file. Fail-closed: any failure exits 1,
+including a missing tool; no tier is skipped. The source-only check parses
+declarations rather than sourcing scripts; the functional tier does run test
+scripts, so use a trusted checkout — or the Compose fallback below for untrusted
+changes.
 
 ## Isolated static (Compose fallback)
 
@@ -70,7 +70,7 @@ docker compose -f tests/compose.yml run --rm test
 
 Image `ubuntu:26.04` + bats/shellcheck/python3/git/curl and a pinned, checksummed
 chezmoi; repo mounted read-only. The command runs the facade plus the
-container-only `tests/docker/chezmoi-ignore-check.sh`, and is the single CI gate.
+container-only `tests/docker/chezmoi-ignore-check.sh`; CI runs the named check above.
 This local command and every CI trigger build from the root `Dockerfile`; the
 published GHCR image is only a build cache, never the image the suite runs in —
 an unreachable cache degrades to a cold build, not a stale image. A nightly
