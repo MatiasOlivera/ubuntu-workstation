@@ -47,7 +47,7 @@ Flags host apps (apt/snap/flatpak/AppImage) not tracked by the repo. It decides 
 
 ## Ubuntu version bump
 
-1. Bump the real version pins: `UBUNTU_IMAGE` in `tests/test.sh`, the base image in `tests/Dockerfile`, and the tested-release note in the README (`Installation`). The Dockerfile change triggers the `test-image` workflow to rebuild and publish the CI cache image. `tests/compose.yml` references that image by floating `latest` — it is a build cache with no version to bump.
+1. Bump the real version pins: `UBUNTU_IMAGE` in `tests/test.sh`, the base image in the root `Dockerfile`, and the tested-release note in the README (`Installation`). The Dockerfile change triggers the `test-image` workflow to rebuild and publish the CI cache image. `tests/compose.yml` references that image by floating `latest` — it is a build cache with no version to bump.
 2. Refresh the baseline from the exact point-release desktop manifest and update the filename referenced in `gaps.sh`:
 
    ```sh

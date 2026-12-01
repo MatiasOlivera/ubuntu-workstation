@@ -2,7 +2,7 @@ services:
   test:
     build:
       context: ..
-      dockerfile: tests/Dockerfile
+      dockerfile: Dockerfile
       # The published image is a cache source only, never the checked image.
       cache_from:
         - ghcr.io/matiasolivera/ubuntu-workstation-test:latest

@@ -43,42 +43,48 @@ Iterate with the check that covers the change. The full gate below runs before t
 - Changed `setup/<area>/<name>.sh` → `bats tests/setup/<area>/<name>.bats`.
 - Changed `reports/gaps.sh` → `bats tests/reports/gaps.bats`.
 - Changed `tests/python/test_<name>.py` → `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/python -p 'test_<name>.py' -v`.
-- Any changed `.sh` → `bash -n <path>` and `shellcheck -e SC1091 <path>` (skip shellcheck when not installed; `-e SC1091` matches `tests/test.sh`).
+- Any changed `.sh` → `bash -n <path>` and `shellcheck -e SC1091 <path>` (`-e SC1091` matches `tests/test.sh`).
 - Changed `dotfiles/.chezmoiignore` → `bash tests/docker/chezmoi-ignore-check.sh`. This check is container-only and needs the `chezmoi` binary; without it, use the Docker command below.
 
-## Static (host, trusted checkout)
+## Declared container check (trusted checkout)
 
 ```sh
-./tests/test.sh
+bash scripts/dev.sh config
+bash scripts/dev.sh check
 ```
 
-Covers `bash -n` syntax, every library script sourced by `install.sh`/`post-install.sh` (fail: "not sourced"), source-only `install_*`/`config_*` functions, the standalone `BASH_SOURCE` guard on every `*config*.sh`, shellcheck only if installed, and every `*.bats` functional file through bats. Fail-closed: any failure exits 1, including when bats is missing. The source-only check parses declarations rather than sourcing scripts, so it does not execute library code; the functional tier does run test scripts, so use a trusted checkout — or the Docker-isolated check below for untrusted changes.
+The named commands install with `npm install -g @devcontainers/cli` and need
+Docker; CI calls `check` too. The facade covers `bash -n`, sourced/source-only
+contracts, standalone guards, mandatory shellcheck, the Go pin and unit tests,
+Python parser tests, and every `*.bats` file. Fail-closed: any failure exits 1,
+including a missing tool; no tier is skipped. The source-only check parses
+declarations rather than sourcing scripts; the functional tier does run test
+scripts, so use a trusted checkout — or the Compose fallback below for untrusted
+changes.
 
-Python metadata parser unit tests use only the standard library and local fixtures (no network):
-
-```sh
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/python -v
-```
-
-## Isolated static (no host deps)
+## Isolated static (Compose fallback)
 
 ```sh
 docker compose -f tests/compose.yml run --rm test
 ```
 
 Image `ubuntu:26.04` + bats/shellcheck/python3/git/curl and a pinned, checksummed
-chezmoi; repo mounted read-only. The command runs the static suite plus the
-container-only `tests/docker/chezmoi-ignore-check.sh`. This local command and
-every CI trigger build from `tests/Dockerfile`; the published GHCR image is only
-a build cache, never the image the suite runs in — an unreachable cache degrades
-to a cold build, not a stale image. A nightly cache-free rebuild validates apt
-and upstream packages and refreshes that cache, so keep that workflow green
-when changing the toolchain ([ADR 0010](../../../docs/decisions/0010-ci-test-image-provisioning.md),
+chezmoi; repo mounted read-only. The command runs the facade plus the
+container-only `tests/docker/chezmoi-ignore-check.sh`; CI runs the named check above.
+This local command and every CI trigger build from the root `Dockerfile`; the
+published GHCR image is only a build cache, never the image the suite runs in —
+an unreachable cache degrades to a cold build, not a stale image. A nightly
+cache-free rebuild validates apt and upstream packages and refreshes that cache,
+so keep that workflow green when changing the toolchain
+([ADR 0010](../../../docs/decisions/0010-ci-test-image-provisioning.md),
 [ADR 0017](../../../docs/decisions/0017-ci-test-image-freshness.md)). One-time
 setup: make the `ubuntu-workstation-test` GHCR package public so fork PRs can use the
 cache without credentials.
 
-## Full e2e (needs Multipass on host)
+## Full e2e (host prerequisites)
+
+Host-only tools: Multipass, `git`, `curl`, `tar`, and the Go toolchain pinned in
+`go.mod`. The declared container supplies every other check dependency.
 
 ```sh
 ./tests/test.sh --vm          # fresh VM, non-interactive CHEZMOI_NAME/EMAIL, SKIP_UPGRADE=1

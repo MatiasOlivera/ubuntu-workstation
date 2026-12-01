@@ -65,5 +65,25 @@ ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
 }
 
 @test 'the gate builds from the checkout' {
-	grep -qE -- 'docker compose -f tests/compose.yml run --rm test' "$ROOT/.github/workflows/test.yml"
+	grep -qE -- 'bash scripts/dev.sh check' "$ROOT/.github/workflows/test.yml"
+}
+
+@test 'the dev container drops capabilities' {
+	grep -q -- '"--cap-drop=ALL"' "$ROOT/.devcontainer/devcontainer.json"
+}
+
+@test 'the dev container forbids new privileges' {
+	grep -q -- '"--security-opt=no-new-privileges"' "$ROOT/.devcontainer/devcontainer.json"
+}
+
+@test 'the dev container has no network' {
+	grep -q -- '"--network=none"' "$ROOT/.devcontainer/devcontainer.json"
+}
+
+@test 'the dev container mounts the checkout read-only' {
+	grep -q -- 'readonly' "$ROOT/.devcontainer/devcontainer.json"
+}
+
+@test 'the dev container uses the published image as a build cache' {
+	grep -q -- '"cacheFrom": "ghcr.io/matiasolivera/ubuntu-workstation-test:latest"' "$ROOT/.devcontainer/devcontainer.json"
 }

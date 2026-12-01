@@ -37,10 +37,11 @@ The boundary that matters most: a development toolchain — Go, CI runners,
 Docker and Multipass — never becomes a dependency of the installed workstation.
 Install-time definitions stay in `setup/`, `dotfiles/` and their own policies.
 Why the development toolchain is pinned is recorded in
-[ADR 0020](decisions/0020-go-development-toolchain-pin.md).
+[ADR 0020](decisions/0020-go-development-toolchain-pin.md). Local work and CI
+use one declared container environment rather than host-installed tools; the
+choice is recorded in [ADR 0024](decisions/0024-development-environment-declaration.md).
 
 ## Deferred work
 
-- Explicit dependency manifests replacing implicit global tools.
 - Durable, resumable install steps — in scope as a follow-up issue, not
   implemented here.

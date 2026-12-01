@@ -142,16 +142,12 @@ while IFS= read -r f; do
 	fi
 done < <(find "$SETUP_DIR" -name '*config*.sh' -not -path "$ROOT/.git/*" | sort)
 
-# 5. shellcheck if installed, else skip (keeps zero-dep default)
-if command -v shellcheck >/dev/null 2>&1; then
-	# SC1091 (can't follow $VAR sources) excluded: check 2 verifies targets exist.
-	if shellcheck -e SC1091 "${ALL_SCRIPTS[@]}"; then
-		pass "shellcheck"
-	else
-		fail "shellcheck"
-	fi
+# 5. shellcheck is declared: a missing tool must fail, never turn into a skip.
+# SC1091 (can't follow $VAR sources) excluded: check 2 verifies targets exist.
+if command -v shellcheck >/dev/null 2>&1 && shellcheck -e SC1091 "${ALL_SCRIPTS[@]}"; then
+	pass "shellcheck"
 else
-	printf 'skip: shellcheck (not installed)\n'
+	fail "shellcheck (shellcheck required)"
 fi
 
 # 6. Go unit tests: pinned toolchain, offline, no host mutation.
@@ -161,7 +157,14 @@ else
 	fail "go test ./..."
 fi
 
-# 7. functional tests: every *.bats under tests/ must pass.
+# 7. Python metadata parser unit tests: hermetic, no network, no host mutation.
+if (cd "$ROOT" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/python -v); then
+	pass "python3 -m unittest"
+else
+	fail "python3 -m unittest"
+fi
+
+# 8. functional tests: every *.bats under tests/ must pass.
 # Stubs included: tests must mock secrets/network (never touch the real thing).
 if ! command -v bats >/dev/null 2>&1; then
 	fail "bats not installed (install bats or run: docker compose -f tests/compose.yml run --rm test)"
