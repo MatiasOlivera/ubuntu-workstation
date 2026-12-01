@@ -65,7 +65,7 @@ ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
 }
 
 @test 'the gate builds from the checkout' {
-	grep -qE -- 'docker compose -f tests/compose.yml run --rm test' "$ROOT/.github/workflows/test.yml"
+	grep -qE -- 'bash scripts/dev.sh check' "$ROOT/.github/workflows/test.yml"
 }
 
 @test 'the dev container drops capabilities' {

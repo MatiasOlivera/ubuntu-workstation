@@ -15,7 +15,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
+      - name: Install Dev Containers CLI
+        run: npm install -g @devcontainers/cli
       # Every trigger builds from the checkout so the checked environment is
       # always the one under test; the published image is only a build cache.
-      - name: Run suite in image built from checkout
-        run: docker compose -f tests/compose.yml run --rm test
+      - name: Run suite in declared environment
+        run: bash scripts/dev.sh check

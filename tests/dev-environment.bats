@@ -20,7 +20,7 @@ ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
 
 @test 'the CI gate is one container job with no host tool installation' {
 	! grep -qE 'apt-get install|setup-go|go-version-file|python3 -m unittest' "$ROOT/.github/workflows/test.yml" &&
-		grep -qE 'docker compose -f tests/compose.yml run --rm test' "$ROOT/.github/workflows/test.yml"
+		grep -qE 'bash scripts/dev.sh check' "$ROOT/.github/workflows/test.yml"
 }
 
 @test 'the facade fails closed and covers every check tier' {
