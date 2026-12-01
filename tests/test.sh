@@ -305,6 +305,21 @@ if [[ $RUN_VM -eq 1 && $FAILURES -eq 0 ]]; then
 		phase_end "post-install phase via CLI in VM"
 
 		phase_begin
+		report_out="$(mktemp)"
+		if multipass exec "$VM_NAME" -- \
+			bash /home/ubuntu/ubuntu-workstation/reports/report.sh >"$report_out" &&
+			{ grep -q '^Defined state: PRESENT (' "$report_out" ||
+			{ grep -q '^Defined state: INCOMPLETE: ' "$report_out" &&
+				grep -qE '^\| [^|]+ \| MISSING \|$' "$report_out"; }; }; then
+			pass "report: verdict matches the fresh VM state"
+		else
+			fail "report: defined state present in fresh VM"
+			cat "$report_out" >&2 || true
+		fi
+		rm -f "$report_out"
+		phase_end "fresh-VM report"
+
+		phase_begin
 		if multipass exec "$VM_NAME" -- which git docker zsh curl; then
 			pass "smoke: git docker zsh curl in VM"
 		else

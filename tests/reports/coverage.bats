@@ -1,0 +1,57 @@
+#!/usr/bin/env bats
+# coverage.bats — keep the report aligned with the defined state in setup.
+# Text-only checks: no setup script is sourced or executed.
+
+ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+
+steps() {
+	grep -hoE '^step (install|config)_[a-z0-9_]+' \
+		"$ROOT/setup/install.sh" "$ROOT/setup/post-install.sh" |
+		awk '{print $2}' | sort -u
+}
+
+@test 'every installed application has a version check in the report' {
+	local step name
+	while IFS= read -r step; do
+		[[ $step == install_* ]] || continue
+		[[ $step == *_repository ]] && continue
+		name=${step#install_}
+		[[ $name == homebrew ]] && name=brew
+		if ! grep -RqE "^${name}_version\(\)" "$ROOT/setup" --include='*.sh'; then
+			printf 'no version function for %s\n' "$step" >&2
+			exit 1
+		fi
+		if ! grep -qE "chk \"[^\"]+\" ${name}_version" "$ROOT/reports/versions.sh"; then
+			printf 'no report row for %s\n' "$step" >&2
+			exit 1
+		fi
+	done < <(steps)
+}
+
+@test 'every version function declared in setup is reported' {
+	local fn name
+	while IFS= read -r fn; do
+		name=${fn%()}
+		if ! grep -qE "chk \"[^\"]+\" ${name}$" "$ROOT/reports/versions.sh"; then
+			printf 'unreported version function: %s\n' "$name" >&2
+			exit 1
+		fi
+	done < <(grep -rhoE '^[a-z0-9_]+_version\(\)' "$ROOT/setup" --include='*.sh' | sort -u)
+}
+
+@test 'every automated config step has a status check in the report' {
+	local step name
+	while IFS= read -r step; do
+		[[ $step == config_* ]] || continue
+		[[ $step == config_sync_credentials ]] && continue
+		name=${step#config_}
+		if ! grep -RqE "^${name}_config_guard\(\)" "$ROOT/setup" --include='*.sh'; then
+			printf 'no status function for %s\n' "$step" >&2
+			exit 1
+		fi
+		if ! grep -qE "chk_config \"[^\"]+\" ${name}_config_guard" "$ROOT/reports/config.sh"; then
+			printf 'no report row for %s\n' "$step" >&2
+			exit 1
+		fi
+	done < <(steps)
+}

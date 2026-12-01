@@ -49,7 +49,7 @@ step install_antigravity_cli
 step install_fnm
 step config_fnm
 
-step versions bash "$SCRIPT_DIR/../reports/versions.sh"
+step report bash "$SCRIPT_DIR/../reports/report.sh"
 
 printf '[+%ds] post-install.sh total\n' "$((SECONDS - post_start))"
 phase_status=0

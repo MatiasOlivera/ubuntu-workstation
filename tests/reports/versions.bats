@@ -33,9 +33,14 @@ teardown() {
 }
 
 run_report() {
-	run --separate-stderr env PATH="$T/bin:$T/sysbin" CURL_OK="$1" bash "$SRC"
+	run --separate-stderr env PATH="$T/bin:$T/sysbin" CURL_OK="$1" \
+		UW_REPORT_RESULTS="$T/results" bash "$SRC"
 	printf '%s\n' "$output" > "$T/out"
 	printf '%s\n' "$stderr" > "$T/err"
+}
+
+rows() {
+	tail -n +3 "$T/out" | grep -c '^| .* | .* |$' || true
 }
 
 @test 'a tool with no version is reported as MISSING with a zero exit' {
@@ -50,4 +55,17 @@ run_report() {
 	[[ $status -eq 0 ]] || diagnose "present tool (rc=$status)"
 	grep -Fxq '| curl | curl 9.9.9 (fixture) |' "$T/out" ||
 		diagnose "present tool (rc=$status out=$(grep -F '| curl |' "$T/out"))"
+}
+
+@test 'the report appends an apps result line counting every row' {
+	run_report 0
+	[[ $status -eq 0 ]] || diagnose "result line (rc=$status)"
+	grep -Eq $'^apps\t[0-9]+\t'"$(rows)"$'\t0\t0\t.+' "$T/results" ||
+		diagnose "result line (out=$(cat "$T/results"))"
+}
+
+@test 'the version report no longer prints configuration rows' {
+	run_report 0
+	[[ $status -eq 0 ]] || diagnose "no config rows (rc=$status)"
+	! grep -qE '^\| Config \||^\| git-config \|' "$T/out"
 }
