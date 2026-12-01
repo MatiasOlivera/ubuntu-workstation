@@ -12,8 +12,8 @@ and the Go pin check is not called by any entry point since the bats migration.
 The owner chose a dev container that reuses the repository's test image as the single
 declared development environment. The image definition moves from `tests/Dockerfile` to a
 root `Dockerfile`; `.devcontainer/devcontainer.json` builds from it with context at the
-repository root. The CI static job consolidates into the declared container, and host-only
-e2e prerequisites are declared in the existing test documentation. Tool versions remain
+repository root. Local work and CI enter it through the same named commands, and host-only
+e2e prerequisites are declared in contributor documentation. Tool versions remain
 where they are already declared (`go.mod`, the image's checksum-guarded build arguments);
 this work declares tools and environment boundaries, not versions. Prior decisions
 (ADRs 0020, 0022) are context, not binding vetoes.
