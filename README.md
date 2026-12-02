@@ -16,22 +16,26 @@ the principles behind the setup.
 ## Installation
 
 Designed for Ubuntu 26.04 LTS. The first run asks for your Git name and email once.
-Restart the shell after `install.sh` so the new login shell and group memberships
-take effect.
+Restart the shell after the install phase so the new login shell and group
+memberships take effect.
 
 ```sh
 git clone https://github.com/MatiasOlivera/ubuntu-workstation ubuntu-workstation
 cd ubuntu-workstation
-./setup/install.sh
-./setup/post-install.sh
+bash uw.sh
+./uw install
+./uw post-install
 ```
+
+`uw.sh` is a one-time bootstrap: it fetches the latest released CLI, checks it
+against the digest published with it, and installs `./uw`. It is safe to rerun.
 
 Some setup steps are manual — one-time MCP sign-in and apps the scripts cannot
 install; see [manual steps](setup/manual-steps.md).
 
 ## Usage
 
-Re-run `./setup/install.sh` after pulling changes; it skips work already done.
+Re-run `./uw install` after pulling changes; it skips work already done.
 `./reports/versions.sh` reports the versions of everything the scripts manage.
 
 ## Support
