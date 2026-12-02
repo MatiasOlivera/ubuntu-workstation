@@ -35,9 +35,10 @@ setup() {
 	cat >"$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 url= dest=
+printf '%s\n' "$*" >>"$STUB_DIR/curl-args"
 while [[ $# -gt 0 ]]; do
 	case $1 in
-	-o) dest=$2; shift 2 ;;
+	-o|--output) dest=$2; shift 2 ;;
 	-*) shift ;;
 	*) url=$1; shift ;;
 	esac
@@ -213,7 +214,8 @@ curl_urls() { sed 's/?.*//' "$STUB_DIR/curl-calls" 2>/dev/null | sort; }
 	fresh_release
 	run_install install
 	[[ $(wc -l < "$STUB_DIR/curl-calls" 2>/dev/null || printf '0\n') -eq 2 ]] &&
-		! grep -qvE '(api\.github\.com/repos/bitwarden/clients/releases(\?per_page=100)?|releases/download/cli-v2026\.11\.1/bw-bit-linux-2026\.11\.1\.zip)$' "$STUB_DIR/curl-calls" ||
+		! grep -qvE '(api\.github\.com/repos/bitwarden/clients/releases(\?per_page=100)?|releases/download/cli-v2026\.11\.1/bw-bit-linux-2026\.11\.1\.zip)$' "$STUB_DIR/curl-calls" &&
+		[[ $(grep -cF -- '--retry 3 --retry-all-errors' "$STUB_DIR/curl-args") -eq 2 ]] ||
 		diagnose "download discipline (calls=[$(cat "$STUB_DIR/curl-calls" 2>/dev/null)])"
 }
 

@@ -22,7 +22,7 @@ install_copilot() {
 # script is deliberately not executed: no checksum or signature is published
 # for it, so piping it into bash would run unverifiable remote code.
 copilot_install_verified() {
-    local tmp=$1 platform arch tag base asset install_dir
+    local tmp=$1 platform arch tag base asset install_dir latest_headers
     case "$(uname -s)" in
         Linux*) platform=linux ;;
         Darwin*) platform=darwin ;;
@@ -38,15 +38,21 @@ copilot_install_verified() {
 
     # One tag for both downloads: resolving "latest" twice could straddle a
     # release published mid-run and fail the checksum with a misleading error.
-    tag="$(curl -fsSI https://github.com/github/copilot-cli/releases/latest |
-        sed -n 's/^[Ll]ocation: .*\/tag\///p' | tr -d '[:space:]')"
+    latest_headers="$tmp/latest.headers"
+    download_with_retry "$latest_headers" -I \
+        https://github.com/github/copilot-cli/releases/latest || {
+        printf 'error: copilot: cannot determine latest release\n' >&2
+        exit 1
+    }
+    tag="$(sed -n 's/^[Ll]ocation: .*\/tag\///p' "$latest_headers" |
+        tr -d '[:space:]')"
     [[ -n $tag ]] ||
         { printf 'error: copilot: cannot determine latest release\n' >&2; exit 1; }
     base="https://github.com/github/copilot-cli/releases/download/$tag"
     asset="copilot-${platform}-${arch}.tar.gz"
-    curl -fsSL "$base/SHA256SUMS.txt" -o "$tmp/SHA256SUMS.txt" ||
+    download_with_retry "$tmp/SHA256SUMS.txt" "$base/SHA256SUMS.txt" ||
         { printf 'error: copilot: cannot download checksums\n' >&2; exit 1; }
-    curl -fsSL "$base/$asset" -o "$tmp/$asset" ||
+    download_with_retry "$tmp/$asset" "$base/$asset" ||
         { printf 'error: copilot: cannot download %s\n' "$asset" >&2; exit 1; }
     grep -F " $asset" "$tmp/SHA256SUMS.txt" >"$tmp/checksum-line" || {
         printf 'error: copilot: no checksum published for %s\n' "$asset" >&2

@@ -30,8 +30,9 @@ setup() {
 	cat > "$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 dest="" prev="" url="" head=0
+printf '%s\n' "$*" >> "$STUB_DIR/curl-args"
 for a in "$@"; do
-	[[ $prev == "-o" ]] && dest=$a
+	[[ $prev == "-o" || $prev == "--output" ]] && dest=$a
 	[[ $a == -*I* ]] && head=1
 	case $a in *://*) url=$a ;; esac
 	prev=$a
@@ -41,7 +42,11 @@ case $url in
 	*/releases/latest)
 		[[ $head -eq 1 ]] || exit 22
 		[[ -f $STUB_DIR/fail-latest ]] && exit 22
-		printf 'location: https://github.com/github/copilot-cli/releases/tag/v9.9.9\n' ;;
+		if [[ -n $dest ]]; then
+			printf 'location: https://github.com/github/copilot-cli/releases/tag/v9.9.9\n' > "$dest"
+		else
+			printf 'location: https://github.com/github/copilot-cli/releases/tag/v9.9.9\n'
+		fi ;;
 	*/SHA256SUMS.txt)
 		[[ -f $STUB_DIR/fail-sums ]] && exit 22
 		cp "$STUB_RELEASE/SHA256SUMS.txt" "$dest" ;;
@@ -142,7 +147,8 @@ call() {
 	call
 	[[ "$(wc -l < "$T/stubs/curl-calls" 2>/dev/null)" -eq 3 ]] &&
 		! grep -vqE '/(latest|SHA256SUMS\.txt|copilot-(linux-x64|linux-arm64)\.tar\.gz)$' \
-			"$T/stubs/curl-calls" ||
+			"$T/stubs/curl-calls" &&
+		[[ $(grep -cF -- '--retry 3 --retry-all-errors' "$T/stubs/curl-args") -eq 3 ]] ||
 		diagnose "download discipline (calls=[$(cat "$T/stubs/curl-calls" 2>/dev/null)])"
 }
 

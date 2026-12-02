@@ -47,9 +47,9 @@ bitwarden_cli_install_verified() {
         }
     done
 
-    curl -fsSL -H 'Accept: application/vnd.github+json' \
-        'https://api.github.com/repos/bitwarden/clients/releases?per_page=100' \
-        -o "$tmp/releases.json" || {
+    download_with_retry "$tmp/releases.json" \
+        -H 'Accept: application/vnd.github+json' \
+        'https://api.github.com/repos/bitwarden/clients/releases?per_page=100' || {
         printf 'error: bitwarden-cli: cannot download release metadata\n' >&2
         return 1
     }
@@ -58,7 +58,7 @@ bitwarden_cli_install_verified() {
     IFS=$'\t' read -r _ asset url digest <<< "$raw_info"
 
     artifact="$tmp/$asset"
-    curl -fsSL "$url" -o "$artifact" || {
+    download_with_retry "$artifact" "$url" || {
         printf 'error: bitwarden-cli: cannot download %s\n' "$asset" >&2
         return 1
     }

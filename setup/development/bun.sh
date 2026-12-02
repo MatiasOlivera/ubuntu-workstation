@@ -50,7 +50,7 @@ bun_install_verified() (
     staged=""
     trap 'rm -rf -- "$tmp"; [[ -z $staged ]] || rm -f -- "$staged"' EXIT
 
-    if ! curl -fsSL "$api_url" -o "$tmp/release.json"; then
+    if ! download_with_retry "$tmp/release.json" "$api_url"; then
         printf 'error: bun: cannot download release metadata\n' >&2
         return 1
     fi
@@ -60,7 +60,7 @@ bun_install_verified() (
     fi
     IFS=$'\t' read -r tag download_url sums_url <<< "$raw_info"
 
-    if ! curl -fsSL "$sums_url" -o "$tmp/$sums_file"; then
+    if ! download_with_retry "$tmp/$sums_file" "$sums_url"; then
         printf 'error: bun: cannot download checksum\n' >&2
         return 1
     fi
@@ -69,7 +69,7 @@ bun_install_verified() (
         return 1
     fi
     artifact="$tmp/$asset"
-    if ! curl -fsSL "$download_url" -o "$artifact"; then
+    if ! download_with_retry "$artifact" "$download_url"; then
         printf 'error: bun: cannot download %s\n' "$asset" >&2
         return 1
     fi

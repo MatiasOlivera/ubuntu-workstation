@@ -17,8 +17,9 @@ setup() {
 	cat > "$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 url="" dest="" prev=""
+printf '%s\n' "$*" >> "$STUB_DIR/curl-args"
 for arg in "$@"; do
-	[[ $prev == -o ]] && dest=$arg
+	[[ $prev == -o || $prev == --output ]] && dest=$arg
 	case $arg in
 		*://*) url=$arg ;;
 	esac
@@ -228,7 +229,8 @@ EOF
 	fresh_x64
 	[[ "$(wc -l < "$T/stubs/curl-calls")" -eq 2 ]] &&
 		! grep -q 'install.sh' "$T/stubs/curl-calls" &&
-		! grep -q 'api.github.com' "$T/stubs/curl-calls" ||
+		! grep -q 'api.github.com' "$T/stubs/curl-calls" &&
+		[[ $(grep -cF -- '--retry 3 --retry-all-errors' "$T/stubs/curl-args") -eq 2 ]] ||
 		diagnose "download source order (calls=[$(cat "$T/stubs/curl-calls")])"
 }
 

@@ -28,8 +28,9 @@ setup() {
 	cat > "$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 dest="" prev="" url=""
+printf '%s\n' "$*" >> "$STUB_DIR/curl-args"
 for arg in "$@"; do
-	[[ $prev == "-o" ]] && dest=$arg
+	[[ $prev == "-o" || $prev == "--output" ]] && dest=$arg
 	case $arg in http://* | https://*) url=$arg ;; esac
 	prev=$arg
 done
@@ -234,7 +235,8 @@ EOF
 		cmp -s "$(binary_path)" "$STUB_DIR/fnm-fixture" && [[ ! -s $T/stderr ]] &&
 		grep -Fxq "https://api.github.com/repos/Schniz/fnm/releases/latest" "$STUB_DIR/curl-calls" &&
 		[[ $(wc -l < "$STUB_DIR/curl-calls") -eq 2 ]] &&
-		grep -Fxq "https://github.com/Schniz/fnm/releases/download/v9.9.9/fnm-linux.zip" "$STUB_DIR/curl-calls" ||
+		grep -Fxq "https://github.com/Schniz/fnm/releases/download/v9.9.9/fnm-linux.zip" "$STUB_DIR/curl-calls" &&
+		[[ $(grep -cF -- '--retry 3 --retry-all-errors' "$STUB_DIR/curl-args") -eq 2 ]] ||
 		diagnose "verified x86_64 install (rc=$RC out=[$OUT] err=[$ERR])"
 }
 

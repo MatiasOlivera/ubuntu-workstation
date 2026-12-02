@@ -22,8 +22,9 @@ setup() {
 	cat > "$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 dest="" prev="" url=""
+printf '%s\n' "$*" >> "$STUB_DIR/curl-args"
 for a in "$@"; do
-	[[ $prev == "-o" ]] && dest=$a
+	[[ $prev == "-o" || $prev == "--output" ]] && dest=$a
 	case $a in *://*) url=$a ;; esac
 	prev=$a
 done
@@ -154,7 +155,8 @@ call() {
 	[[ "$(wc -l < "$T/stubs/curl-calls" 2>/dev/null)" -eq 2 ]] &&
 		grep -Fxq 'https://raw.githubusercontent.com/anomalyco/homebrew-tap/master/opencode-v2.rb' "$T/stubs/curl-calls" &&
 		grep -Fxq 'https://opencode.ai/files/bin/2.3.2/opencode-linux-x64-baseline.tar.gz' "$T/stubs/curl-calls" &&
-		! grep -Eq 'api\.github\.com|/install$' "$T/stubs/curl-calls" ||
+		! grep -Eq 'api\.github\.com|/install$' "$T/stubs/curl-calls" &&
+		[[ $(grep -cF -- '--retry 3 --retry-all-errors' "$T/stubs/curl-args") -eq 2 ]] ||
 		diagnose "download discipline (calls=[$(cat "$T/stubs/curl-calls" 2>/dev/null)])"
 }
 
