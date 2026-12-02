@@ -27,13 +27,26 @@ anythingllm_version() {
 # publishes for it. Fails closed when the release or the digest is absent, so a
 # missing integrity record is an error instead of an unverified install.
 anythingllm_release_meta() {
-	local asset=$1 script
+	local asset=$1 script response rc
 	command -v curl >/dev/null 2>&1 || return 1
 	command -v python3 >/dev/null 2>&1 || return 1
 	script="$(dirname "${BASH_SOURCE[0]}")/anythingllm_metadata.py"
-	curl -fsSL --retry 3 -H 'Accept: application/vnd.github+json' \
-		"https://api.github.com/repos/$ANYTHINGLLM_REPO/releases/latest" |
-		python3 "$script" "$asset"
+	response="$(mktemp)" || return 1
+	if download_with_retry "$response" -H 'Accept: application/vnd.github+json' \
+		"https://api.github.com/repos/$ANYTHINGLLM_REPO/releases/latest"; then
+		:
+	else
+		rc=$?
+		rm -f -- "$response"
+		return "$rc"
+	fi
+	if python3 "$script" "$asset" <"$response"; then
+		rc=0
+	else
+		rc=$?
+	fi
+	rm -f -- "$response" || return 1
+	return "$rc"
 }
 
 anythingllm_install_appimage() {
@@ -56,11 +69,14 @@ anythingllm_install_appimage() {
 	IFS=$'\t' read -r tag digest <<<"$meta"
 	# The tag from the same response as the digest: resolving "latest" twice
 	# could straddle a release published mid-run and fail the check misleadingly.
-	if ! curl -fsSL --retry 3 \
-		"https://github.com/$ANYTHINGLLM_REPO/releases/download/$tag/$asset" -o "$part"; then
+	if download_with_retry "$part" \
+		"https://github.com/$ANYTHINGLLM_REPO/releases/download/$tag/$asset"; then
+		:
+	else
+		rc=$?
 		printf 'error: anythingllm: download failed for %s (%s)\n' "$asset" "$tag" >&2
-		rm -f "$part"
-		return 1
+		rm -f -- "$part"
+		return "$rc"
 	fi
 	if ! printf '%s  %s\n' "$digest" "$part" | sha256sum --status --check -; then
 		printf 'error: anythingllm: sha256 mismatch for %s (%s)\n' "$asset" "$tag" >&2

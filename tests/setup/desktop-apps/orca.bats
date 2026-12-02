@@ -45,14 +45,18 @@ setup() {
 
 	cat >"$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
+args=$*
 url= dest=
 while [[ $# -gt 0 ]]; do
 	case $1 in
-	-o) dest=$2; shift 2 ;;
+	-o|--output) dest=$2; shift 2 ;;
+	--retry) shift 2 ;;
 	-*) shift ;;
-	*) url=$1; shift ;;
+	https://*) url=$1; shift ;;
+	*) shift ;;
 	esac
 done
+printf '%s\n' "$args" >>"$STUB_DIR/curl-args"
 printf '%s %s\n' "$url" "$dest" >>"$STUB_DIR/curl-calls"
 [[ -f $STUB_DIR/curl_fail ]] && exit 22
 if [[ -f $STUB_DIR/tamper ]]; then
@@ -130,6 +134,8 @@ tmp_empty() {
 	[[ $RC -eq 0 ]] && grep -Fq "$URL " "$STUB_DIR/curl-calls" &&
 		apt_installs_deb && grep -Fq "install -y $T/tmp" "$STUB_DIR/apt-calls" &&
 		tmp_empty || diagnose "fresh install (rc=$RC out=[$OUT] err=[$ERR])"
+	grep -Fq -- '--retry 3 --retry-all-errors' "$STUB_DIR/curl-args" ||
+		diagnose "shared retry policy (calls=$(cat "$STUB_DIR/curl-args"))"
 }
 
 @test 'tampered bytes fail the checksum without installing the deb' {

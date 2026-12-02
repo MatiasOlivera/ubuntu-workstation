@@ -35,15 +35,19 @@ setup() {
 
 	cat >"$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
-url= dest=
+	args=$*
+	url= dest= prev=
 while [[ $# -gt 0 ]]; do
-	case $1 in
-	-o) dest=$2; shift 2 ;;
-	-*) shift ;;
-	*) url=$1; shift ;;
-	esac
+		case $1 in
+		-o|--output) dest=$2; shift 2 ;;
+		--retry|-H|--header) shift 2 ;;
+		-*) shift ;;
+		https://*) url=$1; shift ;;
+		*) shift ;;
+		esac
 done
-printf '%s %s\n' "$url" "$dest" >>"$STUB_DIR/curl-calls"
+	printf '%s %s\n' "$url" "$dest" >>"$STUB_DIR/curl-calls"
+	printf '%s\n' "$args" >>"$STUB_DIR/curl-args"
 [[ -f $STUB_DIR/curl_fail ]] && exit 22
 case $url in
 */Handy_*.deb.sig)
@@ -111,7 +115,7 @@ reset_case() {
 	"$REAL_RM" -rf "$T/tmp"
 	mkdir -p "$T/tmp"
 	"$REAL_RM" -f "$STUB_DIR/curl-calls" "$STUB_DIR/minisign-calls" \
-		"$STUB_DIR/sudo-calls" "$STUB_DIR/apt-calls" "$STUB_DIR/dpkg-calls" \
+		"$STUB_DIR/sudo-calls" "$STUB_DIR/apt-calls" "$STUB_DIR/dpkg-calls" "$STUB_DIR/curl-args" \
 		"$STUB_DIR/minisign_fail" "$STUB_DIR/missing_sig" "$STUB_DIR/dpkg_installed" \
 		"$STUB_DIR/arch" "$STUB_DIR/curl_fail"
 }
@@ -141,6 +145,7 @@ tmp_empty() { [[ -z $(find "$T/tmp" -mindepth 1 -print -quit 2>/dev/null) ]]; }
 		grep -qE -- '-Vm [^ ]+\.deb' "$STUB_DIR/minisign-calls" &&
 		grep -qE -- '-p [^ ]+handy\.pub' "$STUB_DIR/minisign-calls" &&
 		grep -qE -- '-x [^ ]+\.minisig' "$STUB_DIR/minisign-calls" &&
+		[[ $(grep -cF -- '--retry 3 --retry-all-errors' "$STUB_DIR/curl-args") -eq 2 ]] &&
 		apt_has 'install -y minisign' && apt_installs_deb && tmp_empty ||
 		diagnose "fresh amd64 (rc=$RC out=[$OUT] err=[$ERR])"
 }

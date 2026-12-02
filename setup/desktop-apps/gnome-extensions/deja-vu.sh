@@ -9,7 +9,7 @@ DEJA_VU_VERSION="17"
 DEJA_VU_URL="https://extensions.gnome.org/download-extension/${DEJA_VU_UUID}.shell-extension.zip?version_tag=76198"
 
 deja_vu_download() {
-	curl -fsSL "$DEJA_VU_URL" -o "$1"
+	download_with_retry "$1" "$DEJA_VU_URL"
 }
 
 deja_vu_extract() {

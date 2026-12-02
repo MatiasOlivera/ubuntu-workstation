@@ -49,8 +49,8 @@ setup() {
 	GOOD_SHA="$(sha256sum "$STUB_DIR/fake.AppImage" | cut -d' ' -f1)"
 	export GOOD_SHA
 
-	# Stub curl: serves the API JSON or the fixture artifact, whichever URL is asked
-	# for, and logs every URL. Fails when fail-curl exists.
+	# Stub curl: serves the API JSON or fixture artifact, whichever URL is asked
+	# for, and logs arguments and URLs. Fails when fail-curl exists.
 	cat > "$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 url=""
@@ -60,14 +60,16 @@ for a in "$@"; do
 	case $a in
 	http*) url=$a ;;
 	esac
-	[[ $prev == "-o" ]] && dest=$a
+		[[ $prev == "-o" || $prev == "--output" ]] && dest=$a
 	prev=$a
 done
+	printf '%s\n' "$*" >>"$STUB_DIR/curl-calls"
 printf '%s\n' "$url" >>"$STUB_DIR/curl-urls"
 [[ -f $STUB_DIR/fail-curl ]] && exit 6
 case $url in
-*api.github.com*) cat "$STUB_DIR/release.json" ;;
-*releases/download/*) cp "$STUB_DIR/fake.AppImage" "$dest" ;;
+	*api.github.com*)
+		[[ -n $dest ]] && cp "$STUB_DIR/release.json" "$dest" || cat "$STUB_DIR/release.json" ;;
+	*releases/download/*) [[ -n $dest ]] && cp "$STUB_DIR/fake.AppImage" "$dest" ;;
 *) exit 22 ;;
 esac
 EOF
@@ -224,6 +226,7 @@ phases_through() {
 	phases_through 1
 	[[ $rc -eq 0 && -x $APP && $(version_of) == "1.19.0" &&
 		$(grep -cE "^Exec=\"[^\"]*$ASSET\"$" "$DESKTOP") -eq 1 &&
+		$(grep -cF -- '--retry 3 --retry-all-errors' "$STUB_DIR/curl-calls") -eq 2 &&
 		! -e "$HOME/Applications/$ASSET.part" ]] ||
 		diagnose "fresh install verifies, installs and reports 1.19.0 (rc=$rc out=$out)"
 }

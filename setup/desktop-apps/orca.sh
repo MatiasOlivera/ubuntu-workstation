@@ -27,7 +27,7 @@ orca_install_verified() {
 	asset="orca-ide_${ORCA_VERSION}_amd64.deb"
 	base="https://github.com/stablyai/orca/releases/download/v${ORCA_VERSION}"
 	deb="$tmp/$asset"
-	curl -fsSL "$base/$asset" -o "$deb" || {
+	download_with_retry "$deb" "$base/$asset" || {
 		printf 'error: orca: cannot download %s\n' "$asset" >&2
 		return 1
 	}
