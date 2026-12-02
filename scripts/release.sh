@@ -14,6 +14,7 @@ TOOL="$SELF_DIR/git-cliff.sh"
 NOTES=''
 WT=''
 WT_PARENT=''
+STAGE=''
 
 die() {
 	echo "release: $1" >&2
@@ -24,6 +25,7 @@ publish_cleanup() {
 	[ -z "$NOTES" ] || rm -f "$NOTES"
 	[ -z "$WT" ] || git worktree remove --force "$WT" >/dev/null 2>&1 || true
 	[ -z "$WT_PARENT" ] || rm -rf "$WT_PARENT"
+	[ -z "$STAGE" ] || rm -rf "$STAGE"
 	return 0
 }
 
@@ -210,6 +212,18 @@ publish() {
 	branch=$(git branch --show-current)
 	[ "$branch" = main ] || die "publish must run on main (on $branch)"
 
+	cli_binary=${CLI_BINARY:-uw-linux-amd64}
+	[ -f "$cli_binary" ] && [ -s "$cli_binary" ] ||
+		die "CLI binary is missing or empty: $cli_binary"
+	for cmd in sha256sum mktemp cp basename; do
+		command -v "$cmd" >/dev/null 2>&1 || die "$cmd is required to publish assets"
+	done
+	asset=$(basename "$cli_binary")
+	STAGE=$(mktemp -d "${TMPDIR:-/tmp}/release-assets.XXXXXX") ||
+		die "cannot create a temporary directory"
+	cp "$cli_binary" "$STAGE/$asset"
+	(cd "$STAGE" && sha256sum "$asset" >"$asset.sha256")
+
 	git fetch origin --quiet --tags
 	pr=$(gh pr list --base main --head develop --state merged --json number \
 		-q '.[0].number // empty' 2>/dev/null || echo '')
@@ -276,11 +290,19 @@ publish() {
 	fi
 
 	if gh release view "$version" >/dev/null 2>&1; then
-		echo "release: $version already published; nothing left to resume"
+		existing=$(gh release view "$version" --json assets --jq '.assets[].name' 2>/dev/null || true)
+		for file in "$asset" "$asset.sha256"; do
+			if ! printf '%s\n' "$existing" | grep -qx "$file"; then
+				gh release upload "$version" "$STAGE/$file" >/dev/null ||
+					die "cannot upload $file"
+			fi
+		done
+		echo "release: $version already published; assets verified"
 		exit 0
 	fi
 	gh release create "$version" --target "$merge_commit" \
-		--notes-file "$NOTES" --verify-tag >/dev/null
+		--notes-file "$NOTES" --verify-tag \
+		"$STAGE/$asset" "$STAGE/$asset.sha256" >/dev/null
 	echo "release: $version published at $merge, merged back to develop, PR #$pr"
 }
 
