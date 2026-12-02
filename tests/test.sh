@@ -276,6 +276,28 @@ if [[ $RUN_VM -eq 1 && $FAILURES -eq 0 ]]; then
 		phase_end "transfer CLI to VM"
 
 		phase_begin
+		bootstrap_out="$(mktemp)"
+		if multipass exec "$VM_NAME" -- bash -c \
+			'cd /home/ubuntu/ubuntu-workstation && bash uw.sh && ./uw help' >"$bootstrap_out" &&
+			grep -q 'already installed' "$bootstrap_out" &&
+			grep -q 'Usage: uw' "$bootstrap_out"; then
+			pass "bootstrap no-op and CLI help in VM"
+		else
+			fail "bootstrap no-op and CLI help in VM"
+			cat "$bootstrap_out" >&2 || true
+		fi
+		rm -f "$bootstrap_out"
+		phase_end "bootstrap no-op and CLI help in VM"
+
+		phase_begin
+		if multipass exec "$VM_NAME" -- bash -c 'command -v go >/dev/null 2>&1'; then
+			fail "no Go toolchain in VM"
+		else
+			pass "no Go toolchain in VM"
+		fi
+		phase_end "no Go toolchain in VM"
+
+		phase_begin
 		if bash "$ROOT/tests/e2e-observability.sh" install \
 			multipass exec "$VM_NAME" -- env \
 			CHEZMOI_NAME="Test" CHEZMOI_EMAIL="test@example.com" \

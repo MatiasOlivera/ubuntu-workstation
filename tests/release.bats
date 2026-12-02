@@ -34,8 +34,9 @@ state_set() {
 # Fresh bare origin + local clone with v0.3.0 and two unreleased commits.
 setup_case() {
 	S="$TMP_ROOT/case"
-	mkdir -p "$S/bin" "$S/home" "$S/local/.github"
-	printf 'CI=success\nCI_SHA=develop\nCI_PENDING=0\nCI_POLLS=0\nVERSION=v0.4.0\nRELEASED=no\n' >"$S/state"
+	mkdir -p "$S/bin" "$S/home" "$S/local/.github" "$S/assets-input" "$S/published-assets"
+	printf 'cli-binary-bytes\n' >"$S/assets-input/uw-linux-amd64"
+	printf 'CI=success\nCI_SHA=develop\nCI_PENDING=0\nCI_POLLS=0\nVERSION=v0.4.0\nRELEASED=no\nASSETS=\nCREATE_ARGS=\nUPLOAD_ARGS=\n' >"$S/state"
 
 	git init --bare -q "$S/origin.git"
 	git init -q -b main "$S/local"
@@ -109,16 +110,26 @@ case "$*" in
       *mergeCommit*) printf '%s\n' "$(get MERGE)" ;;
       *) printf '{}\n' ;;
     esac ;;
-  *"release view"*) [ "$(get RELEASED)" = yes ] ;;
+  *"release view"*)
+    case "$*" in
+      *"--json assets"*) printf '%s\n' "$(get ASSETS)" ;;
+      *) [ "$(get RELEASED)" = yes ] ;;
+    esac ;;
   *"release create"*)
     prev=''
     for arg in "$@"; do
       if [ "$prev" = "--notes-file" ] && [ -f "$arg" ]; then
         setv PUBLISHED_BODY "$(tr '\n' '|' <"$arg")"
       fi
+      [ ! -f "$arg" ] || cp "$arg" "$PUBLISHED_ASSETS/"
       prev=$arg
     done
     setv CREATE_ARGS "$*"; setv RELEASED yes ;;
+  *"release upload"*)
+    for arg in "$@"; do
+      [ ! -f "$arg" ] || cp "$arg" "$PUBLISHED_ASSETS/"
+    done
+    setv UPLOAD_ARGS "$*"; setv UPLOADED yes ;;
   *) printf 'unexpected gh call: %s\n' "$*" >&2; exit 1 ;;
 esac
 GH
@@ -155,6 +166,8 @@ run_release() {
 		cd "$S/local" || exit 1
 		PATH="$S/bin:$PATH" GH_STATE="$S/state" CLIFF_STATE="$S/state" \
 			GIT_CLIFF="$S/bin/git-cliff" GH_TOKEN=stub \
+			CLI_BINARY="${CLI_BINARY_OVERRIDE:-$S/assets-input/uw-linux-amd64}" \
+			PUBLISHED_ASSETS="$S/published-assets" \
 			HOME="$release_home" XDG_CONFIG_HOME="$release_home/.config" \
 			bash "$RELEASE_SH" "$@"
 	)
@@ -417,6 +430,37 @@ assert_contains() {
 }
 
 
+@test 'publish attaches the binary and its checksum' {
+	promote
+	expect_success 'publish with assets' publish
+	assert_contains 'binary asset attached' "$(state_get CREATE_ARGS)" 'uw-linux-amd64'
+	assert_contains 'checksum asset attached' "$(state_get CREATE_ARGS)" 'uw-linux-amd64.sha256'
+	if ! cmp -s "$S/assets-input/uw-linux-amd64" "$S/published-assets/uw-linux-amd64"; then
+		printf 'FAIL: published binary differs from the built bytes\n' >&2
+		return 1
+	fi
+	if ! (cd "$S/published-assets" && sha256sum -c uw-linux-amd64.sha256 >/dev/null 2>&1); then
+		printf 'FAIL: published checksum does not match the published binary\n' >&2
+		return 1
+	fi
+}
+
+@test 'publish refuses a missing CLI binary' {
+	promote
+	CLI_BINARY_OVERRIDE="$S/no-such-binary" expect_failure 'publish missing binary' publish
+	assert_eq 'missing binary leaves no release' no "$(state_get RELEASED)"
+}
+
+@test 'publish uploads missing assets when resuming' {
+	promote
+	state_set RELEASED yes
+	state_set ASSETS ''
+	expect_success 'resume uploads assets' publish
+	assert_contains 'upload names the binary' "$(state_get UPLOAD_ARGS)" 'uw-linux-amd64'
+	assert_contains 'upload names the checksum' "$(state_get UPLOAD_ARGS)" 'uw-linux-amd64.sha256'
+	assert_eq 'resume does not create another release' '' "$(state_get CREATE_ARGS)"
+}
+
 @test 'the pinned tool rejects a bad checksum' {
 	if [ ! -f "$TOOL_SH" ]; then
 		printf 'FAIL: checksum guard: helper missing\n' >&2
@@ -445,6 +489,9 @@ assert_contains() {
 	assert_contains 'workflow supplies author email' "$wf" 'GIT_AUTHOR_EMAIL'
 	assert_contains 'workflow supplies committer name' "$wf" 'GIT_COMMITTER_NAME'
 	assert_contains 'workflow supplies committer email' "$wf" 'GIT_COMMITTER_EMAIL'
+	assert_contains 'workflow builds in the declared image' "$wf" 'docker build'
+	assert_contains 'workflow builds with the pinned toolchain' "$wf" 'GOTOOLCHAIN=local'
+	assert_contains 'workflow supplies the built binary' "$wf" 'CLI_BINARY'
 }
 
 @test 'the release label stays excluded from notes' {

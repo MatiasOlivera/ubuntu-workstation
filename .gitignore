@@ -1,6 +1,10 @@
 .vscode
 docs/plans
 __pycache__/
+
+# Locally installed CLI and release build output (not source)
+/uw
+/uw-linux-amd64*
 *.py[cod]
 
 # Playwright MCP scratch (browser snapshots and console logs land in the workspace root)
