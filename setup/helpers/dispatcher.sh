@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # [Architecture] Uses Command (partial)
 
+source "$(dirname "${BASH_SOURCE[0]}")/download.sh"
+
 dispatch_command() {
 	local component=main command
 	case $# in

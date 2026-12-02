@@ -39,6 +39,7 @@ setup() {
 	# copy beside a dispatcher copy so its relative source line still resolves.
 	mkdir -p "$T/setup/desktop-apps" "$T/setup/helpers"
 	cp "$ROOT/setup/helpers/dispatcher.sh" "$T/setup/helpers/dispatcher.sh"
+	cp "$ROOT/setup/helpers/download.sh" "$T/setup/helpers/download.sh"
 	SRC="$T/setup/desktop-apps/orca.sh"
 	sed "s|^ORCA_SHA256=.*|ORCA_SHA256=\"$GOOD_SHA\"|" "$ORIG_SRC" >"$SRC"
 
