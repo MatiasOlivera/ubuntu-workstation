@@ -11,7 +11,7 @@ remote_install() {
 	script_tmp="$(mktemp)" || return $?
 	(
 		trap 'rm -f "$script_tmp"' EXIT
-		curl -fsSL "$url" -o "$script_tmp" || exit $?
+		download_with_retry "$script_tmp" "$url" || exit $?
 		"$interpreter" "$script_tmp" "$@"
 	)
 }

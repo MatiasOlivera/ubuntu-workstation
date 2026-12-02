@@ -21,7 +21,7 @@ setup() {
 printf '%s\n' "$*" >> "$STUB_DIR/curl-calls"
 out= prev=
 for arg in "$@"; do
-	[[ $prev == -o ]] && out=$arg
+		[[ $prev == -o || $prev == --output ]] && out=$arg
 	prev=$arg
 done
 [[ ${CURL_FAIL:-0} != 1 ]] || exit 22
@@ -51,7 +51,7 @@ run_install() {
 	reset_case
 	run env PATH="$T/bin:$PATH" TMPDIR="$T/tmp" STUB_DIR="$STUB_DIR" \
 		CURL_FAIL="$curl_fail" INSTALLER_RC="$installer_rc" \
-		bash -c 'source "$1" && remote_install "https://example.test/install.sh" installer --flag value' \
+		bash -c 'source "$(dirname "$1")/dispatcher.sh" && source "$1" && remote_install "https://example.test/install.sh" installer --flag value' \
 		bash "$SRC" 2>&1
 	rc=$status
 	out=$output
@@ -69,7 +69,8 @@ tmp_empty() {
 @test 'a successful download runs the installer with the caller flags' {
 	run_install 0 0
 	[[ $rc -eq 0 ]] && grep -Fxq 'fixture installer script' <<<"$out" &&
-		grep -q -- '--flag value' "$STUB_DIR/installer-calls" && tmp_empty ||
+		grep -q -- '--flag value' "$STUB_DIR/installer-calls" &&
+		grep -qF -- '--retry 3 --retry-all-errors' "$STUB_DIR/curl-calls" && tmp_empty ||
 		diagnose "successful download (rc=$rc out=$out)"
 }
 
