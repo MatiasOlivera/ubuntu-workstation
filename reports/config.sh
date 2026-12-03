@@ -6,12 +6,10 @@
 
 CONFIG_DIR="$(cd "$(dirname "$0")" && pwd)"
 SETUP_DIR="$CONFIG_DIR/../setup"
-src() { source "$SETUP_DIR/$1" || true; }
-src desktop-apps/handy/handy-config.sh
-src desktop-apps/gnome-extensions/deja-vu.sh
-src development/zsh/zsh-config.sh
-src development/ghostty/ghostty-config.sh
-src development/fnm/fnm-config.sh
+for script in "$SETUP_DIR"/application/*/*.sh "$SETUP_DIR"/setup-step/*/*.sh; do
+	[[ -f $script ]] || continue
+	source "$script" || true
+done
 
 config_total=0
 config_present=0
@@ -72,11 +70,12 @@ printf '| Config | Status |\n'
 printf '|---|---|\n'
 chk_config "dotfiles" dotfiles_config_guard
 chk_config "git-identity" git_identity_config_guard
-chk_config "zsh-default" zsh_config_guard
-chk_config "ghostty-default" ghostty_config_guard
-chk_config "node-default" fnm_config_guard
-chk_config "deja-vu-enabled" deja_vu_config_guard
-chk_config "ydotool" handy_config_guard
+for manifest in "$SETUP_DIR"/application/*/report.tsv "$SETUP_DIR"/setup-step/*/report.tsv; do
+	[[ -f $manifest ]] || continue
+	while IFS=$'\t' read -r kind label checker; do
+		[[ $kind == config ]] && chk_config "$label" "$checker"
+	done <"$manifest"
+done
 
 printf '\n| Informational | Status |\n'
 printf '|---|---|\n'

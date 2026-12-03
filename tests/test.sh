@@ -133,6 +133,20 @@ run_static_checks() {
 		fi
 	done
 
+	# 3b. capability sources point only down the allowed dependency direction.
+	if bash "$ROOT/tests/dependency-check.sh"; then
+		pass "dependency direction"
+	else
+		fail "dependency direction"
+	fi
+
+	# 3c. report manifests are well-formed and owned by their capability.
+	if bash "$ROOT/tests/reports/manifest-check.sh"; then
+		pass "report manifests"
+	else
+		fail "report manifests"
+	fi
+
 	# 4. every *config*.sh works standalone (BASH_SOURCE guard via tests/contract-check.sh)
 	while IFS= read -r f; do
 		if reason="$(bash "$ROOT/tests/contract-check.sh" guard "$f" 2>&1)"; then
@@ -158,18 +172,29 @@ run_static_checks() {
 	fi
 
 	# 7. Python metadata parser unit tests: hermetic, no network, no host mutation.
-	if (cd "$ROOT" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/python -v); then
-		pass "python3 -m unittest"
-	else
+	mapfile -t PYTHON_TEST_DIRS < <(
+		find "$ROOT/setup" -type f -name 'test_*.py' -printf '%h\n' | sort -u
+	)
+	if [[ ${#PYTHON_TEST_DIRS[@]} -eq 0 ]]; then
 		fail "python3 -m unittest"
+	else
+		for dir in "${PYTHON_TEST_DIRS[@]}"; do
+			if (cd "$ROOT" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s "$dir" -p 'test_*.py' -v); then
+				pass "python3 -m unittest $dir"
+			else
+				fail "python3 -m unittest $dir"
+			fi
+		done
 	fi
 
-	# 8. functional tests: every *.bats under tests/ must pass.
+	# 8. functional tests: every *.bats under tests/ and setup capabilities must pass.
 	# Stubs included: tests must mock secrets/network (never touch the real thing).
 	if ! command -v bats >/dev/null 2>&1; then
 		fail "bats not installed (install bats or run: docker compose -f tests/compose.yml run --rm test)"
 	else
-		mapfile -t FUNCTIONAL_TESTS < <(find "$ROOT/tests" -name '*.bats' -not -path "$ROOT/.git/*" | sort)
+		mapfile -t FUNCTIONAL_TESTS < <(
+			find "$ROOT/tests" "$ROOT/setup" -name '*.bats' -not -path "$ROOT/.git/*" | sort
+		)
 		if [[ ${#FUNCTIONAL_TESTS[@]} -eq 0 ]]; then
 			fail "no functional tests found under $ROOT/tests"
 		else

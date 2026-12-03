@@ -21,7 +21,8 @@ steps() {
 			printf 'no version function for %s\n' "$step" >&2
 			exit 1
 		fi
-		if ! grep -qE "chk \"[^\"]+\" ${name}_version" "$ROOT/reports/versions.sh"; then
+		if ! grep -RqE "^version[[:space:]]+[^[:space:]]+[[:space:]]+${name}_version$" \
+			"$ROOT/setup/application" "$ROOT/setup/setup-step" --include='report.tsv'; then
 			printf 'no report row for %s\n' "$step" >&2
 			exit 1
 		fi
@@ -32,7 +33,8 @@ steps() {
 	local fn name
 	while IFS= read -r fn; do
 		name=${fn%()}
-		if ! grep -qE "chk \"[^\"]+\" ${name}$" "$ROOT/reports/versions.sh"; then
+		if ! grep -RqE "^version[[:space:]]+[^[:space:]]+[[:space:]]+${name}$" \
+			"$ROOT/setup/application" "$ROOT/setup/setup-step" --include='report.tsv'; then
 			printf 'unreported version function: %s\n' "$name" >&2
 			exit 1
 		fi
@@ -49,9 +51,52 @@ steps() {
 			printf 'no status function for %s\n' "$step" >&2
 			exit 1
 		fi
-		if ! grep -qE "chk_config \"[^\"]+\" ${name}_config_guard" "$ROOT/reports/config.sh"; then
+		if ! grep -RqE "^config[[:space:]]+[^[:space:]]+[[:space:]]+${name}_config_guard$" \
+			"$ROOT/setup/application" "$ROOT/setup/setup-step" --include='report.tsv'; then
 			printf 'no report row for %s\n' "$step" >&2
 			exit 1
 		fi
 	done < <(steps)
+}
+
+@test 'config scripts are colocated with application capabilities' {
+	local script
+	while IFS= read -r script; do
+		[[ $script == application/*/*config*.sh ]] || {
+			printf 'config script outside application capability: %s\n' "$script" >&2
+			exit 1
+		}
+	done < <(find "$ROOT/setup" -type f -name '*config*.sh' -printf '%P\n' | sort)
+}
+
+@test 'product bats tests are colocated with capabilities' {
+	local test
+	while IFS= read -r test; do
+		[[ $test == development/version-paths.bats ]] && continue
+		printf 'old capability test location: %s\n' "$test" >&2
+		exit 1
+	done < <(find "$ROOT/tests/setup" -type f -name '*.bats' \
+		\( -path '*/desktop-apps/*' -o -path '*/development/*' -o -path '*/essentials/*' -o -path '*/security/*' \) \
+		-printf '%P\n' | sort)
+}
+
+@test 'metadata parser tests are colocated with capabilities' {
+	local test
+	while IFS= read -r test; do
+		case $test in
+			*metadata.py|*release.py) ;;
+			*) continue ;;
+		esac
+		printf 'parser test outside capability: %s\n' "$test" >&2
+		exit 1
+	done < <(find "$ROOT/tests/python" -type f -name 'test_*.py' -printf '%P\n' 2>/dev/null | sort)
+}
+
+@test 'version report rows are owned by capability manifests' {
+	local manifest_count
+	manifest_count=$(find "$ROOT/setup/application" "$ROOT/setup/setup-step" -name report.tsv -type f 2>/dev/null | grep -c . || true)
+	[[ $manifest_count -gt 0 ]] || {
+		printf 'no capability report manifests found\n' >&2
+		exit 1
+	}
 }

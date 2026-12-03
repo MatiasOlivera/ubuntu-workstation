@@ -15,9 +15,9 @@ trap 'kill "$SUDO_KEEPALIVE" 2>/dev/null' EXIT
 
 SCRIPT_DIR=$(dirname "$0")
 
-ESSENTIALS_DIR="$SCRIPT_DIR/essentials"
-DESKTOP_APPS_DIR="$SCRIPT_DIR/desktop-apps"
-DEVELOPMENT_DIR="$SCRIPT_DIR/development"
+APPLICATION_DIR="$SCRIPT_DIR/application"
+
+REPOSITORY_DIR="$SCRIPT_DIR/repository"
 DOTFILES_DIR="$SCRIPT_DIR/../dotfiles"
 
 # ponytail: SECONDS wall-clock per step, no external profiler.
@@ -30,55 +30,67 @@ if [[ -n ${OBSERVABILITY_RECORD_DIR:-} ]]; then
 	observability_phase_begin install.sh
 fi
 
-source "$ESSENTIALS_DIR/make.sh"
-source "$ESSENTIALS_DIR/curl.sh"
-source "$ESSENTIALS_DIR/chezmoi.sh"
-source "$ESSENTIALS_DIR/flatpak.sh"
-source "$ESSENTIALS_DIR/pulseaudio-utils.sh"
-source "$ESSENTIALS_DIR/fuse.sh"
-source "$ESSENTIALS_DIR/synaptic.sh"
-source "$ESSENTIALS_DIR/pip.sh"
-source "$ESSENTIALS_DIR/pipx.sh"
-source "$ESSENTIALS_DIR/keyring.sh"
+source "$REPOSITORY_DIR/chrome/chrome.sh"
+source "$REPOSITORY_DIR/cursor/cursor.sh"
+source "$REPOSITORY_DIR/docker/docker.sh"
+source "$REPOSITORY_DIR/fsearch/fsearch.sh"
+source "$REPOSITORY_DIR/github-cli/github-cli.sh"
+source "$REPOSITORY_DIR/spotify/spotify.sh"
+source "$REPOSITORY_DIR/vscode/vscode.sh"
+source "$REPOSITORY_DIR/beekeeper-studio/beekeeper-studio.sh"
 
-source "$DESKTOP_APPS_DIR/timeshift.sh"
-source "$DESKTOP_APPS_DIR/fsearch.sh"
-source "$DESKTOP_APPS_DIR/chrome.sh"
-source "$DESKTOP_APPS_DIR/discord.sh"
-source "$DESKTOP_APPS_DIR/obs.sh"
-source "$DESKTOP_APPS_DIR/obsidian.sh"
-source "$DESKTOP_APPS_DIR/anythingllm.sh"
-source "$DESKTOP_APPS_DIR/spotify.sh"
-source "$DESKTOP_APPS_DIR/handy/handy.sh"
-source "$DESKTOP_APPS_DIR/handy/handy-config.sh"
-source "$DESKTOP_APPS_DIR/orca.sh"
-source "$DESKTOP_APPS_DIR/gnome-extensions/gnome-browser-connector.sh"
-source "$DESKTOP_APPS_DIR/gnome-extensions/deja-vu.sh"
+source "$APPLICATION_DIR/make/make.sh"
+source "$APPLICATION_DIR/curl/curl.sh"
+source "$APPLICATION_DIR/chezmoi/chezmoi.sh"
+source "$APPLICATION_DIR/flatpak/flatpak.sh"
+source "$APPLICATION_DIR/pulseaudio-utils/pulseaudio-utils.sh"
+source "$APPLICATION_DIR/fuse/fuse.sh"
+source "$APPLICATION_DIR/synaptic/synaptic.sh"
+source "$APPLICATION_DIR/pip/pip.sh"
+source "$APPLICATION_DIR/pipx/pipx.sh"
+source "$APPLICATION_DIR/keyring/keyring.sh"
 
-source "$DEVELOPMENT_DIR/git.sh"
-source "$DEVELOPMENT_DIR/github-cli.sh"
-source "$DEVELOPMENT_DIR/cursor.sh"
-source "$DEVELOPMENT_DIR/gitkraken.sh"
-source "$DEVELOPMENT_DIR/vscode.sh"
-source "$DEVELOPMENT_DIR/fonts.sh"
-source "$DEVELOPMENT_DIR/docker.sh"
-source "$DEVELOPMENT_DIR/sbx.sh"
-source "$DEVELOPMENT_DIR/postman.sh"
-source "$DEVELOPMENT_DIR/beekeeper-studio.sh"
-source "$DEVELOPMENT_DIR/zsh/zsh.sh"
-source "$DEVELOPMENT_DIR/zsh/zsh-config.sh"
-source "$DEVELOPMENT_DIR/zoxide.sh"
-source "$DEVELOPMENT_DIR/uv.sh"
-source "$DEVELOPMENT_DIR/pnpm.sh"
-source "$DEVELOPMENT_DIR/bun.sh"
-source "$DEVELOPMENT_DIR/opencode.sh"
-source "$DEVELOPMENT_DIR/ghostty/ghostty.sh"
-source "$DEVELOPMENT_DIR/ghostty/ghostty-config.sh"
-source "$DEVELOPMENT_DIR/ollama.sh"
-source "$DEVELOPMENT_DIR/homebrew.sh"
-source "$DEVELOPMENT_DIR/bitwarden-cli.sh"
-source "$DEVELOPMENT_DIR/copilot.sh"
-source "$SCRIPT_DIR/security/credential-sync.sh"
+source "$APPLICATION_DIR/timeshift/timeshift.sh"
+source "$APPLICATION_DIR/fsearch/fsearch.sh"
+source "$APPLICATION_DIR/chrome/chrome.sh"
+source "$APPLICATION_DIR/discord/discord.sh"
+source "$APPLICATION_DIR/obs/obs.sh"
+source "$APPLICATION_DIR/obs-plugins/obs-plugins.sh"
+source "$APPLICATION_DIR/obsidian/obsidian.sh"
+source "$APPLICATION_DIR/anythingllm/anythingllm.sh"
+source "$APPLICATION_DIR/spotify/spotify.sh"
+source "$APPLICATION_DIR/handy/handy.sh"
+source "$APPLICATION_DIR/handy/handy-config.sh"
+source "$APPLICATION_DIR/orca/orca.sh"
+source "$APPLICATION_DIR/gnome-browser-connector/gnome-browser-connector.sh"
+source "$APPLICATION_DIR/deja-vu/deja-vu.sh"
+
+source "$APPLICATION_DIR/git/git.sh"
+source "$APPLICATION_DIR/github-cli/github-cli.sh"
+source "$APPLICATION_DIR/cursor-cli/cursor-cli.sh"
+source "$APPLICATION_DIR/cursor-ide/cursor-ide.sh"
+source "$APPLICATION_DIR/gitkraken/gitkraken.sh"
+source "$APPLICATION_DIR/vscode/vscode.sh"
+source "$APPLICATION_DIR/fonts/fonts.sh"
+source "$APPLICATION_DIR/docker/docker.sh"
+source "$APPLICATION_DIR/docker-compose/docker-compose.sh"
+source "$APPLICATION_DIR/sbx/sbx.sh"
+source "$APPLICATION_DIR/postman/postman.sh"
+source "$APPLICATION_DIR/beekeeper-studio/beekeeper-studio.sh"
+source "$APPLICATION_DIR/zsh/zsh.sh"
+source "$APPLICATION_DIR/zsh/zsh-config.sh"
+source "$APPLICATION_DIR/zoxide/zoxide.sh"
+source "$APPLICATION_DIR/uv/uv.sh"
+source "$APPLICATION_DIR/pnpm/pnpm.sh"
+source "$APPLICATION_DIR/bun/bun.sh"
+source "$APPLICATION_DIR/opencode/opencode.sh"
+source "$APPLICATION_DIR/ghostty/ghostty.sh"
+source "$APPLICATION_DIR/ghostty/ghostty-config.sh"
+source "$APPLICATION_DIR/ollama/ollama.sh"
+source "$APPLICATION_DIR/homebrew/homebrew.sh"
+source "$APPLICATION_DIR/bitwarden-cli/bitwarden-cli.sh"
+source "$APPLICATION_DIR/copilot/copilot.sh"
+source "$SCRIPT_DIR/setup-step/credential-sync/credential-sync.sh"
 
 # Essentials
 step install_make
@@ -111,6 +123,7 @@ step install_fsearch
 step install_chrome
 step install_discord
 step install_obs
+step install_obs_plugins
 step install_obsidian
 step install_anythingllm
 step install_spotify
@@ -130,6 +143,7 @@ step install_gitkraken
 step install_vscode
 step install_fonts
 step install_docker
+step install_docker_compose
 step install_sbx
 step install_postman
 step install_beekeeper_studio

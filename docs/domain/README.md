@@ -5,6 +5,7 @@ long glossary. A term is added once its name is settled; only settled terms
 appear. The code owns what a term does, these files own what we call it.
 
 - [Application](application.md) — software the workstation definition manages
+- [Repository](repository.md) — a configured package source shared by applications
 - [Setup step](setup-step.md) — imperative setup work outside installing an application
 - [Artifact](artifact.md) — a concrete downloadable file
 - [Checksums file](checksums-file.md) — a file holding expected digests
@@ -24,6 +25,7 @@ flowchart LR
     Artifact -->|uses zero or one| CF
     CF -->|Resolve digest supplies| Integrity
     Meta[Metadata] -->|Resolve artifact supplies| Artifact
+    Repo[Repository] -->|serves many| App
     Proc[Install process] -->|installs| App
     Proc -->|runs| Step[Setup step]
 ```
@@ -36,6 +38,8 @@ diagram shows the family only.
 | Relationship | Cardinality |
 | --- | --- |
 | Application → Artifact | one to many over time (per version and architecture) |
+| Repository → Application | one source can serve many applications |
+| Application → Repository | zero or more sources used per application |
 | Artifact → Integrity | one to one |
 | Artifact → Checksums file | zero or one used per artifact |
 | Checksums file → Artifact | one file can serve many artifacts |

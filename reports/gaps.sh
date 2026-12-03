@@ -45,7 +45,7 @@ managed_flatpak() {
 }
 
 # AppImage filenames literally referenced in setup/*.sh (e.g. the AnythingLLM
-# Desktop artifact that setup/desktop-apps/anythingllm.sh downloads).
+# Desktop artifact that setup/application/anythingllm/anythingllm.sh downloads).
 managed_appimage() {
 	grep -rhoIE '[A-Za-z0-9._-]+\.(appimage|AppImage)' "$SETUP_DIR" 2>/dev/null |
 		sort -u
