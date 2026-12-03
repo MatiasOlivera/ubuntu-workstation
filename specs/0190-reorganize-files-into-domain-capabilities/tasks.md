@@ -21,5 +21,5 @@
 | 17  | [x]  | Replace the central `src`/`chk` lists in `reports/versions.sh` and `reports/config.sh` with manifest discovery | 6, 15, 16 | Automated | `tests/reports/versions.bats`, `tests/reports/config.bats`, `tests/reports/summary.bats` |
 | 18  | [x]  | Update the setup, report and test skills, runbooks and other docs that name the old buckets | 7, 17 | Manual | grep of tracked docs and skills finds no path that no longer exists |
 | 19  | [x]  | Run the full static and functional gate | 4, 15, 16, 17, 18 | Automated | `tests/test.sh` exits 0 |
-| 20  | [ ]  | Run the Multipass e2e and compare the fresh-VM report with the pre-move baseline | 19 | Manual | `tests/test.sh --vm` exits 0; report labels and values unchanged |
+| 20  | [x]  | Run the Multipass e2e and compare the fresh-VM report with the pre-move baseline | 19 | Manual | `tests/test.sh --vm` exits 0; report labels and values unchanged |
 | 21  | [ ]  | Open the pull request referencing issue #190 and the three follow-ups | 20 | Manual | PR description links the decision, the spec and the follow-up issues |
