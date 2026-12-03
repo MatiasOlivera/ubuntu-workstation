@@ -9,20 +9,17 @@ description: Use when installing a new package/tool in this repo (adding a setup
 
 End-to-end workflow for adding a package/tool to this repo so `tests/test.sh` stays green. The contract below is enforced fail-closed by `tests/test.sh`; this skill has the steps.
 
-## 1. Pick phase and location
+## 1. Pick capability and location
 
-| Phase | Contents | File location |
+| Capability | Contents | File location |
 |---|---|---|
-| essentials | system basics (`make`, `curl`, `flatpak`, …) | `setup/essentials/` |
-| repositories | apt sources/keys only, no installs | next to their package's script |
-| desktop-apps | GUI apps, install + `config_*` | `setup/desktop-apps/` |
-| development | dev tools, editors, shells | `setup/development/` |
-| post-install | oh-my-zsh, fnm, antigravity (need zsh/curl from `install.sh`) | `setup/development/` |
+| application | install/config/version, parser and tests for one product | `setup/application/<product>/` |
+| repository | apt source/key definition shared by applications | `setup/repository/<repo>/` |
+| setup-step | standalone advisory or imperative step | `setup/setup-step/<step>/` |
+| shared helper | source-only infrastructure used by capabilities | `setup/helpers/` |
 
-Keep package scripts flat when a directory would contain only one script.
-
-Use a directory only when it groups multiple related scripts for one package,
-such as installation or package components.
+Colocate the script, parser, functional test and `report.tsv` in the same
+application or setup-step capability.
 
 ## 2. Pick the install method
 
@@ -67,7 +64,7 @@ application.
   See `0007-artifact-integrity-source-priority.md` in `docs/decisions/`.
 
 - Single-purpose script defining one `install_<pkg>()` or `config_<pkg>()`.
-- **Adding an apt source**: define `install_<pkg>_repository()` separately — sources/keys only, **no** `apt update`, no installs. Wired into the repositories phase so the single `apt update` in `install.sh` covers it. Overwrite the `.sources` file (never append) for rerun-safety (see `development/docker.sh`).
+- **Adding an apt source**: define `install_<pkg>_repository()` separately in `setup/repository/<repo>/` — sources/keys only, **no** `apt update`, no installs. Wired into the repositories phase so the single `apt update` in `install.sh` covers it. Overwrite the `.sources` file (never append) for rerun-safety (see `setup/repository/docker/docker.sh`).
 - **Heavy install**: define `<stem>_version()` — fast, exit 0 iff installed, exactly one output line — as the single source of truth. Gate the install step on it:
   ```bash
   install_<pkg>() {
@@ -80,7 +77,7 @@ application.
   }
   ```
   Never gate cheap state (`groupadd`/`usermod`/`gsettings`/`chsh`/`remote-add`/`ensurepath`, `chezmoi apply`, `versions.sh`, `apt update`, repo functions, node pin) — those run every time.
-- **System dependencies**: if the package needs apt packages beyond what other scripts already manage, define an imperative `<pkg>_dependencies()` in the same file and call it inside `install_<pkg>()` after the skip-guard (see `development/homebrew.sh`). Keeps the script self-contained — no separate essentials scripts for another package's private deps. `apt install` is idempotent, so this stays rerun-safe.
+- **System dependencies**: if the package needs apt packages beyond what other scripts already manage, define an imperative `<pkg>_dependencies()` in the same file and call it inside `install_<pkg>()` after the skip-guard (see `setup/application/homebrew/homebrew.sh`). Keeps the script self-contained. `apt install` is idempotent, so this stays rerun-safe.
 - **Rerun-safe**: guard repeated runs, `groupadd -f`, overwrite apt sources.
 - **`config_*` scripts** must also run standalone:
   ```bash
@@ -92,8 +89,8 @@ application.
 
 ## 4. Wire it up — both places
 
-1. **`setup/install.sh`**: add `source "<dir>/<pkg>.sh"` next to its neighbors, then `step install_<pkg>` / `step config_<pkg>` in the correct phase. `install_<pkg>_repository` calls go in the repositories phase, **before** `step apt_update`. Post-install-category scripts go in `setup/post-install.sh` instead.
-2. **`reports/versions.sh`**: add a `src <path>` line **and** a `chk "<label>" <pkg>_version` row. Missing either breaks the versions table.
+1. **`setup/install.sh`**: source `setup/application/<pkg>/<pkg>.sh` next to its neighbors, then call `step install_<pkg>` / `step config_<pkg>` in the correct phase. `install_<pkg>_repository` calls go in the repositories phase, **before** `step apt_update`. Post-install-category scripts go in `setup/post-install.sh` instead.
+2. **`setup/application/<pkg>/report.tsv`**: add `version<TAB><label><TAB><pkg>_version`; add `config<TAB><label><TAB><pkg>_config_guard` for configuration. Report discovery reads these manifests automatically.
 
 ## 5. Verify
 
