@@ -8,7 +8,7 @@
 | 4   | [x]  | Wire the checker into the static tier of `tests/test.sh` | 3 | Automated | `tests/test.sh` reports and runs the new tier |
 | 5   | [x]  | Red: write a text-only manifest validator fixture for malformed rows, duplicate labels and checkers owned by another capability | - | Automated | `tests/reports/manifests.bats` fails before the validator exists |
 | 6   | [x]  | Implement the manifest validator and pass its fixtures | 5 | Automated | `tests/reports/manifests.bats` |
-| 7   | [ ]  | Add the Repository domain model and its index entry | - | Manual | `docs/domain/AGENTS.md` review: concept only, no implementation detail |
+| 7   | [x]  | Add the Repository domain model and its index entry | - | Manual | `docs/domain/AGENTS.md` review: concept only, no implementation detail |
 | 8   | [ ]  | Move the eight repository definitions to `setup/repository/<repo>/` and update phase sources and relative helper sources | 4 | Automated | `tests/setup/helpers/apt-source.bats`; `tests/test.sh` sourced and source-only tiers |
 | 9   | [ ]  | Move single-product scripts to `setup/application/<product>/`, preserving function names and step labels | 8 | Automated | `tests/test.sh` sourced, source-only and guard tiers; per-product bats |
 | 10  | [ ]  | Split `cursor.sh` into `cursor-cli` and `cursor-ide`, leaving the repository function with the IDE | 8 | Automated | `cursor.bats`; `tests/reports/versions.bats` |
