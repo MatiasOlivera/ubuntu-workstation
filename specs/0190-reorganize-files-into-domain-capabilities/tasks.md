@@ -17,7 +17,7 @@
 | 13  | [x]  | Move each config script into its product's application capability | 9 | Automated | `tests/reports/config.bats`; `tests/test.sh` guard tier |
 | 14  | [x]  | Move `credential-sync.sh` to `setup/setup-step/`, keeping its advisory invocation | 9 | Automated | `tests/setup/security/credential-sync.bats` |
 | 15  | [x]  | Move capability bats tests beside their scripts and extend `tests/test.sh` functional discovery to the capability trees | 9, 10, 11, 12, 13, 14 | Automated | `tests/test.sh` functional tier; `tests/reports/coverage.bats` |
-| 16  | [ ]  | Move metadata parsers and their tests into their capabilities and extend unittest discovery to the capability trees | 15 | Automated | `python3 -m unittest discover` tier in `tests/test.sh` |
+| 16  | [x]  | Move metadata parsers and their tests into their capabilities and extend unittest discovery to the capability trees | 15 | Automated | `python3 -m unittest discover` tier in `tests/test.sh` |
 | 17  | [ ]  | Replace the central `src`/`chk` lists in `reports/versions.sh` and `reports/config.sh` with manifest discovery | 6, 15, 16 | Automated | `tests/reports/versions.bats`, `tests/reports/config.bats`, `tests/reports/summary.bats` |
 | 18  | [ ]  | Update the setup, report and test skills, runbooks and other docs that name the old buckets | 7, 17 | Manual | grep of tracked docs and skills finds no path that no longer exists |
 | 19  | [ ]  | Run the full static and functional gate | 4, 15, 16, 17, 18 | Automated | `tests/test.sh` exits 0 |

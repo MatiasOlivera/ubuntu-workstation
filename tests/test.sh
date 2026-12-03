@@ -172,10 +172,19 @@ run_static_checks() {
 	fi
 
 	# 7. Python metadata parser unit tests: hermetic, no network, no host mutation.
-	if (cd "$ROOT" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/python -v); then
-		pass "python3 -m unittest"
-	else
+	mapfile -t PYTHON_TEST_DIRS < <(
+		find "$ROOT/setup" -type f -name 'test_*.py' -printf '%h\n' | sort -u
+	)
+	if [[ ${#PYTHON_TEST_DIRS[@]} -eq 0 ]]; then
 		fail "python3 -m unittest"
+	else
+		for dir in "${PYTHON_TEST_DIRS[@]}"; do
+			if (cd "$ROOT" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s "$dir" -p 'test_*.py' -v); then
+				pass "python3 -m unittest $dir"
+			else
+				fail "python3 -m unittest $dir"
+			fi
+		done
 	fi
 
 	# 8. functional tests: every *.bats under tests/ and setup capabilities must pass.

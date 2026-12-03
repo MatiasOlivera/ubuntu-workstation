@@ -7,7 +7,7 @@ import unittest
 
 # These tests only parse local fixture data; they never access the network.
 HELPER = (
-    pathlib.Path(__file__).resolve().parents[2]
+    pathlib.Path(__file__).resolve().parents[3]
     / "setup"
     / "application"
     / "chezmoi"

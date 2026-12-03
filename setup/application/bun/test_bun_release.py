@@ -8,10 +8,10 @@ import unittest
 # These tests only parse local fixture data; they never access the network.
 sys.path.insert(
     0,
-    str(pathlib.Path(__file__).resolve().parents[2] / "setup" / "application" / "bun"),
+    str(pathlib.Path(__file__).resolve().parents[3] / "setup" / "application" / "bun"),
 )
 HELPER = (
-    pathlib.Path(__file__).resolve().parents[2]
+    pathlib.Path(__file__).resolve().parents[3]
     / "setup"
     / "application"
     / "bun"
