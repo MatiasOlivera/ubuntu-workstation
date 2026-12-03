@@ -4,7 +4,8 @@
 # Stubs sudo/docker/newgrp; no apt, group changes or shell hijacking on the host.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="$ROOT/setup/development/docker.sh"
+SRC="$ROOT/setup/application/docker/docker.sh"
+COMPOSE_SRC="$ROOT/setup/application/docker-compose/docker-compose.sh"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2
@@ -42,6 +43,14 @@ EOF
 	' _ "$SRC" 2>&1
 	rc=$status
 	combined=$output
+
+	run bash -c '
+		source "$1"
+		install_docker_compose
+		printf "compose-caller-continued\n"
+	' _ "$COMPOSE_SRC" 2>&1
+	compose_rc=$status
+	compose_output=$output
 }
 
 teardown() {
@@ -66,4 +75,12 @@ teardown() {
 
 @test 'install_docker adds the user to the docker group' {
 	grep -qx "usermod -aG docker $USER" "$T/sudo-calls" 2>/dev/null || diagnose 'install_docker: user not added to docker group'
+}
+
+@test 'install_docker_compose returns status zero' {
+	[[ $compose_rc -eq 0 ]] || diagnose "install_docker_compose: status $compose_rc"
+}
+
+@test 'install_docker_compose lets the caller continue' {
+	grep -q 'compose-caller-continued' <<<"$compose_output" || diagnose 'install_docker_compose: caller stopped early'
 }

@@ -74,7 +74,8 @@ source "$APPLICATION_DIR/cursor-ide/cursor-ide.sh"
 source "$APPLICATION_DIR/gitkraken/gitkraken.sh"
 source "$APPLICATION_DIR/vscode/vscode.sh"
 source "$APPLICATION_DIR/fonts/fonts.sh"
-source "$DEVELOPMENT_DIR/docker.sh"
+source "$APPLICATION_DIR/docker/docker.sh"
+source "$APPLICATION_DIR/docker-compose/docker-compose.sh"
 source "$APPLICATION_DIR/sbx/sbx.sh"
 source "$APPLICATION_DIR/postman/postman.sh"
 source "$APPLICATION_DIR/beekeeper-studio/beekeeper-studio.sh"
@@ -144,6 +145,7 @@ step install_gitkraken
 step install_vscode
 step install_fonts
 step install_docker
+step install_docker_compose
 step install_sbx
 step install_postman
 step install_beekeeper_studio

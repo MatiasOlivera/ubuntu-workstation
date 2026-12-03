@@ -70,7 +70,8 @@ src application/cursor-ide/cursor-ide.sh
 src application/gitkraken/gitkraken.sh
 src application/vscode/vscode.sh
 src application/fonts/fonts.sh
-src development/docker.sh
+src application/docker/docker.sh
+src application/docker-compose/docker-compose.sh
 src application/sbx/sbx.sh
 src application/postman/postman.sh
 src application/beekeeper-studio/beekeeper-studio.sh
