@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
-ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-DISPATCHER="$ROOT/setup/helpers/dispatcher.sh"
+ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+DISPATCHER="$ROOT/setup/shared/dispatcher.sh"
 
 setup() {
 	T="$(mktemp -d)"

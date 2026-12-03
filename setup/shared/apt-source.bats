@@ -6,8 +6,8 @@
 # the helper under test.
 # shellcheck disable=SC2016 # the bash -c snippets are intentionally literal
 
-ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${APT_SOURCE_SRC:-$ROOT/setup/helpers/apt-source.sh}"
+ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+SRC="${APT_SOURCE_SRC:-$ROOT/setup/shared/apt-source.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

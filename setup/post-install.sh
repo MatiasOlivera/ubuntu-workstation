@@ -16,10 +16,10 @@ trap 'kill "$SUDO_KEEPALIVE" 2>/dev/null' EXIT
 SCRIPT_DIR=$(dirname "$0")
 
 APPLICATION_DIR="$SCRIPT_DIR/application"
-source "$SCRIPT_DIR/helpers/steps.sh"
+source "$SCRIPT_DIR/shared/steps.sh"
 
 if [[ -n ${OBSERVABILITY_RECORD_DIR:-} ]]; then
-	source "$SCRIPT_DIR/helpers/observability.sh"
+	source "$SCRIPT_DIR/shared/observability.sh"
 	observability_init "${OBSERVABILITY_RUN_ID:-unknown}" "${OBSERVABILITY_COLLECTOR:-}" ||
 		printf 'warning: e2e observability initialization failed\n' >&2
 	observability_phase_begin post-install.sh

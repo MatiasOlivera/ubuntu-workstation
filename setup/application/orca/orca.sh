@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-source "$(dirname "${BASH_SOURCE[0]}")/../../helpers/dispatcher.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 
 ORCA_VERSION="1.4.206"
 # GitHub release-asset SHA-256 digest for orca-ide_${ORCA_VERSION}_amd64.deb.

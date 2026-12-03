@@ -7,7 +7,7 @@ set -u
 
 root=${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 setup_root="$root/setup"
-helpers_root="$setup_root/helpers"
+shared_root="$setup_root/shared"
 repo_root="$setup_root/repository"
 
 command -v realpath >/dev/null 2>&1 || {
@@ -50,7 +50,7 @@ for tree in application setup-step repository; do
 				continue
 			}
 
-			if under "$resolved" "$helpers_root" ||
+			if under "$resolved" "$shared_root" ||
 				under "$resolved" "$own_dir" ||
 				{ [[ $tree == application || $tree == setup-step ]] && under "$resolved" "$repo_root"; } ||
 				! under "$resolved" "$setup_root"; then

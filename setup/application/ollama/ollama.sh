@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-source "$(dirname "${BASH_SOURCE[0]}")/../../helpers/dispatcher.sh"
-source "$(dirname "${BASH_SOURCE[0]}")/../../helpers/remote-installer.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/remote-installer.sh"
 
 install_ollama() {
     local installed_ver

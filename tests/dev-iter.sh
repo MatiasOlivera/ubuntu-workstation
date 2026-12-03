@@ -17,7 +17,7 @@ STATE_FILE=$STATE_DIR/dev-iter-$VM_NAME.sha
 
 setup_files() {
 	find "$ROOT/setup" -name '*.sh' -type f \
-		-not -path '*/helpers/*' \
+		-not -path '*/shared/*' \
 		! -name 'install.sh' ! -name 'post-install.sh' |
 		sed "s|^$ROOT/||" | sort
 }

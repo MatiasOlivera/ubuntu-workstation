@@ -59,7 +59,7 @@ while IFS= read -r line || [[ -n $line ]]; do
 
 	# Sourcing a shared helper or repository only defines functions; both are
 	# source-only by design.
-	if [[ $line == source*helpers/* || $line == .\ *helpers/* || $line == source*repository/* || $line == .\ *repository/* ]]; then
+	if [[ $line == source*shared/* || $line == .\ *shared/* || $line == source*repository/* || $line == .\ *repository/* ]]; then
 		continue
 	fi
 

@@ -13,7 +13,7 @@ fixture() {
 	local dest=$1 inject=$2 name=$3
 	{
 		printf '#!/usr/bin/env bash\n'
-		printf 'source "$(dirname "${BASH_SOURCE[0]}")/../helpers/dispatcher.sh"\n'
+		printf 'source "$(dirname "${BASH_SOURCE[0]}")/../shared/dispatcher.sh"\n'
 		[[ -n $inject ]] && printf '%s\n' "$inject"
 		printf '%s() {\n\t:\n}\n' "$name"
 		printf 'if [[ ${BASH_SOURCE[0]} == "$0" ]]; then\n\tdispatch_command "$@"\nfi\n'
@@ -42,7 +42,7 @@ setup() {
 	# whose data contains a column-0 '}' must not be mistaken for commands.
 	cat >"$T/declarations.sh" <<'EOF'
 #!/usr/bin/env bash
-source "$(dirname "${BASH_SOURCE[0]}")/../helpers/dispatcher.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../shared/dispatcher.sh"
 CONST='literal'
 MAP=(
 	"a b"
@@ -67,7 +67,7 @@ EOF
 	# Subshell-style function: the column-0 ')' closer must end the body.
 	cat >"$T/subshell.sh" <<'EOF'
 #!/usr/bin/env bash
-source "$(dirname "${BASH_SOURCE[0]}")/../helpers/dispatcher.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../shared/dispatcher.sh"
 
 fixture_verify() (
 	:

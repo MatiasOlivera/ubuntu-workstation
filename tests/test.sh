@@ -109,7 +109,7 @@ run_static_checks() {
 	for f in "${ALL_SCRIPTS[@]}"; do
 		case "$f" in
 		"$SETUP_DIR/install.sh" | "$SETUP_DIR/post-install.sh") continue ;;
-		"$SETUP_DIR/helpers/"*) continue ;;
+		"$SETUP_DIR/shared/"*) continue ;;
 		esac
 		if reason="$(bash "$ROOT/tests/contract-check.sh" sourced "$SETUP_DIR/install.sh" "$SETUP_DIR/post-install.sh" "$f" 2>&1)"; then
 			pass "sourced $f"
@@ -124,7 +124,7 @@ run_static_checks() {
 	for f in "${ALL_SCRIPTS[@]}"; do
 		case "$f" in
 		"$SETUP_DIR/install.sh" | "$SETUP_DIR/post-install.sh") continue ;;
-		"$SETUP_DIR/helpers/"*) continue ;;
+		"$SETUP_DIR/shared/"*) continue ;;
 		esac
 		if reason="$(bash "$ROOT/tests/source-only-check.sh" "$f" 2>&1)"; then
 			pass "source-only $f"
