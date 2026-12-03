@@ -17,8 +17,6 @@ SCRIPT_DIR=$(dirname "$0")
 
 APPLICATION_DIR="$SCRIPT_DIR/application"
 
-DESKTOP_APPS_DIR="$SCRIPT_DIR/desktop-apps"
-DEVELOPMENT_DIR="$SCRIPT_DIR/development"
 REPOSITORY_DIR="$SCRIPT_DIR/repository"
 DOTFILES_DIR="$SCRIPT_DIR/../dotfiles"
 

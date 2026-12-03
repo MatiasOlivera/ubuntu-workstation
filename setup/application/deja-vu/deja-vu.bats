@@ -8,7 +8,7 @@
 # under test so the same suite runs against temporal mutants. No real network,
 # apt, keyring or session is ever touched. Fail-closed: any failure exits 1.
 
-ROOT="$(cd "$BATS_TEST_DIRNAME/../../../.." && pwd)"
+ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
 SRC="${DEJA_VU_SRC:-$ROOT/setup/application/deja-vu/deja-vu.sh}"
 UUID="deja-window@mcast.gnomext.com"
 

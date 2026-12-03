@@ -6,7 +6,7 @@
 # script under test so the same suite runs against temporal mutants.
 # Fail-closed: any failure exits 1.
 
-ROOT="$(cd "$BATS_TEST_DIRNAME/../../../.." && pwd)"
+ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
 SRC="${CONNECTOR_SRC:-$ROOT/setup/application/gnome-browser-connector/gnome-browser-connector.sh}"
 
 diagnose() {
