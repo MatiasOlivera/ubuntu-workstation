@@ -16,7 +16,7 @@ config)
 check)
 	"$CLI" up --workspace-folder "$ROOT"
 	exec "$CLI" exec --workspace-folder "$ROOT" \
-		bash -c './tests/test.sh && bash tests/docker/chezmoi-ignore-check.sh'
+		bash -c 'TESTS_IN_CONTAINER=1 ./tests/test.sh && bash tests/docker/chezmoi-ignore-check.sh'
 	;;
 compose)
 	exec docker compose -f "$ROOT/tests/compose.yml" run --rm test

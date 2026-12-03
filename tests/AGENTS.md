@@ -19,8 +19,9 @@ Tests cover this repository's Bash setup and release scripts. `tests/test.sh` au
 The declared environment is the root `Dockerfile`; run checks through the dev
 container or Compose. Run checks only on trusted checkouts: `tests/test.sh`,
 `reports/report.sh`, `reports/versions.sh` and `reports/config.sh` source
-library scripts. For untrusted changes use
-`docker compose -f tests/compose.yml run --rm test`. The Multipass e2e loop runs
-host-side checks before entering the VM and needs host tooling declared in
-`tests/README.md`. `bash -n`, shellcheck, the grep-based contract checks and
-`reports/gaps.sh` do not execute repo code and are host-safe on any checkout.
+library scripts. `tests/test.sh` runs its full static and functional gate in
+Compose; `--vm` runs that gate before entering the Multipass VM. The e2e path
+needs host tooling declared in `tests/README.md`; tests themselves run in
+Docker or the VM, not on the host. `bash -n`, shellcheck, the grep-based
+contract checks and `reports/gaps.sh` do not execute repo code and are
+host-safe on any checkout.

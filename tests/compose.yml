@@ -19,4 +19,4 @@ services:
     volumes:
       - ..:/work:ro
     # The chezmoi check is container-only and is not auto-discovered by test.sh.
-    command: bash -c './tests/test.sh && bash tests/docker/chezmoi-ignore-check.sh'
+    command: bash -c 'TESTS_IN_CONTAINER=1 ./tests/test.sh && bash tests/docker/chezmoi-ignore-check.sh'

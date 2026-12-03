@@ -31,20 +31,23 @@ The local stack provisions an **E2E runs** dashboard and alert rules under
 **E2E Observability**; alerts are for local definition and evaluation only, with
 no notification channel. Span and record timing come from replayed Loki records,
 so it is available even when the stack starts after a run; trace-metric panels
-fill in only when it runs during the run. See
-[decision 0012](../../../docs/decisions/0012-local-grafana-feature-scope.md) and the
-[Grafana query cookbook](../../../docs/runbooks/grafana-query-cookbook.md) for
-ready-made queries and the trace-to-logs walkthrough.
+fill in only when it runs during the run. See decision 0012
+(`docs/decisions/0012-local-grafana-feature-scope.md`) and the Grafana query
+cookbook (`docs/runbooks/grafana-query-cookbook.md`) for ready-made queries and
+the trace-to-logs walkthrough.
 
 ## Scoped iteration (default)
 
-Iterate with the check that covers the change. The full gate below runs before the first local review, and again before the pull request only when review feedback changed code.
+Iterate with the check that covers the change, running it in the declared
+Docker image rather than on the host. The full gate below runs before the first
+local review, and again before the pull request only when review feedback
+changed code.
 
-- Changed `setup/<area>/<name>.sh` → `bats tests/setup/<area>/<name>.bats`.
-- Changed `reports/gaps.sh` → `bats tests/reports/gaps.bats`.
-- Changed `tests/python/test_<name>.py` → `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/python -p 'test_<name>.py' -v`.
-- Any changed `.sh` → `bash -n <path>` and `shellcheck -e SC1091 <path>` (`-e SC1091` matches `tests/test.sh`).
-- Changed `dotfiles/.chezmoiignore` → `bash tests/docker/chezmoi-ignore-check.sh`. This check is container-only and needs the `chezmoi` binary; without it, use the Docker command below.
+- Changed `setup/<area>/<name>.sh` → `docker compose -f tests/compose.yml run --rm --entrypoint bats test tests/setup/<area>/<name>.bats`.
+- Changed `reports/gaps.sh` → `docker compose -f tests/compose.yml run --rm --entrypoint bats test tests/reports/gaps.bats`.
+- Changed `tests/python/test_<name>.py` → `docker compose -f tests/compose.yml run --rm --entrypoint bash test -lc "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/python -p 'test_<name>.py' -v"`.
+- Any changed `.sh` → `docker compose -f tests/compose.yml run --rm --entrypoint bash test -lc 'bash -n <path> && shellcheck -e SC1091 <path>'` (`-e SC1091` matches `tests/test.sh`).
+- Changed `dotfiles/.chezmoiignore` → `docker compose -f tests/compose.yml run --rm test`; the full container gate includes the chezmoi check.
 
 ## Declared container check (trusted checkout)
 
@@ -75,16 +78,17 @@ This local command and every CI trigger build from the root `Dockerfile`; the
 published GHCR image is only a build cache, never the image the suite runs in —
 an unreachable cache degrades to a cold build, not a stale image. A nightly
 cache-free rebuild validates apt and upstream packages and refreshes that cache,
-so keep that workflow green when changing the toolchain
-([ADR 0010](../../../docs/decisions/0010-ci-test-image-provisioning.md),
-[ADR 0017](../../../docs/decisions/0017-ci-test-image-freshness.md)). One-time
+so keep that workflow green when changing the toolchain (ADR 0010:
+`docs/decisions/0010-ci-test-image-provisioning.md`; ADR 0017:
+`docs/decisions/0017-ci-test-image-freshness.md`). One-time
 setup: make the `ubuntu-workstation-test` GHCR package public so fork PRs can use the
 cache without credentials.
 
 ## Full e2e (host prerequisites)
 
-Host-only tools: Multipass, `git`, `curl`, `tar`, and the Go toolchain pinned in
-`go.mod`. The declared container supplies every other check dependency.
+Host tools: Docker Engine with Compose, Multipass, `git`, `curl`, `tar`, and the
+Go toolchain pinned in `go.mod`. The full static and functional gate runs in
+Docker before the fresh-install checks run in Multipass.
 
 ```sh
 ./tests/test.sh --vm          # fresh VM, non-interactive CHEZMOI_NAME/EMAIL, SKIP_UPGRADE=1
