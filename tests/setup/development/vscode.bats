@@ -9,6 +9,7 @@
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
 SRC="${VSCODE_SRC:-$ROOT/setup/development/vscode.sh}"
+REPO_SRC="${VSCODE_REPOSITORY_SRC:-$ROOT/setup/repository/vscode/vscode.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2
@@ -124,7 +125,7 @@ reset_case() {
 
 invoke() {
 	run env PATH="$T/bin:$T/sysbin" STUB_DIR="$STUB_DIR" FAKE_ROOT="$FAKE_ROOT" \
-		REAL_RM="$REAL_RM" bash "$SRC" repository </dev/null 2>&1
+		REAL_RM="$REAL_RM" bash "$REPO_SRC" repository </dev/null 2>&1
 	rc=$status
 	out=$output
 }
@@ -163,7 +164,7 @@ invoke() {
 @test 'sourcing the repository script writes nothing' {
 	reset_case
 	env PATH="$T/bin:$T/sysbin" STUB_DIR="$STUB_DIR" FAKE_ROOT="$FAKE_ROOT" \
-		REAL_RM="$REAL_RM" bash "$T/source-only.sh" "$SRC" >/dev/null 2>&1
+		REAL_RM="$REAL_RM" bash "$T/source-only.sh" "$REPO_SRC" >/dev/null 2>&1
 	source_rc=$?
 	[[ $source_rc -eq 0 && ! -e $KEY && ! -e $SOURCE && ! -e $SIBLING ]] ||
 		diagnose "source-only (rc=$source_rc)"

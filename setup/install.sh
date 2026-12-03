@@ -18,6 +18,7 @@ SCRIPT_DIR=$(dirname "$0")
 ESSENTIALS_DIR="$SCRIPT_DIR/essentials"
 DESKTOP_APPS_DIR="$SCRIPT_DIR/desktop-apps"
 DEVELOPMENT_DIR="$SCRIPT_DIR/development"
+REPOSITORY_DIR="$SCRIPT_DIR/repository"
 DOTFILES_DIR="$SCRIPT_DIR/../dotfiles"
 
 # ponytail: SECONDS wall-clock per step, no external profiler.
@@ -29,6 +30,15 @@ if [[ -n ${OBSERVABILITY_RECORD_DIR:-} ]]; then
 		printf 'warning: e2e observability initialization failed\n' >&2
 	observability_phase_begin install.sh
 fi
+
+source "$REPOSITORY_DIR/chrome/chrome.sh"
+source "$REPOSITORY_DIR/cursor/cursor.sh"
+source "$REPOSITORY_DIR/docker/docker.sh"
+source "$REPOSITORY_DIR/fsearch/fsearch.sh"
+source "$REPOSITORY_DIR/github-cli/github-cli.sh"
+source "$REPOSITORY_DIR/spotify/spotify.sh"
+source "$REPOSITORY_DIR/vscode/vscode.sh"
+source "$REPOSITORY_DIR/beekeeper-studio/beekeeper-studio.sh"
 
 source "$ESSENTIALS_DIR/make.sh"
 source "$ESSENTIALS_DIR/curl.sh"

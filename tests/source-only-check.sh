@@ -57,8 +57,9 @@ while IFS= read -r line || [[ -n $line ]]; do
 
 	[[ $line =~ ^[[:space:]]*$ || $line =~ ^[[:space:]]*# ]] && continue
 
-	# Sourcing a helper only defines functions; helpers are source-only by design.
-	if [[ $line == source*helpers/* || $line == .\ *helpers/* ]]; then
+	# Sourcing a shared helper or repository only defines functions; both are
+	# source-only by design.
+	if [[ $line == source*helpers/* || $line == .\ *helpers/* || $line == source*repository/* || $line == .\ *repository/* ]]; then
 		continue
 	fi
 

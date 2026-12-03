@@ -8,6 +8,7 @@
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
 SRC="${CHROME_SRC:-$ROOT/setup/desktop-apps/chrome.sh}"
+REPO_SRC="${CHROME_REPOSITORY_SRC:-$ROOT/setup/repository/chrome/chrome.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2
@@ -132,7 +133,8 @@ reset_case() {
 }
 
 invoke() {
-	local command=$1 with_chrome=$2 path
+	local command=$1 with_chrome=$2 path script=$SRC
+	[[ $command == repository ]] && script=$REPO_SRC
 	OUT=""
 	ERR=""
 	RC=0
@@ -142,7 +144,7 @@ invoke() {
 		path="$T/bin:$T/sysbin"
 	fi
 	if OUT="$(env PATH="$path" STUB_DIR="$STUB_DIR" FAKE_ROOT="$FAKE_ROOT" \
-		REAL_RM="$REAL_RM" bash "$SRC" "$command" 2>"$T/stderr")"; then
+		REAL_RM="$REAL_RM" bash "$script" "$command" 2>"$T/stderr")"; then
 		RC=0
 	else
 		RC=$?
