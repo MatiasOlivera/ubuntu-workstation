@@ -41,7 +41,7 @@ pnpm_install_verified() (
     staged=""
     trap 'rm -rf -- "$tmp"; [[ -z $staged ]] || rm -f -- "$staged"' EXIT
 
-    if ! curl -fsSL "$api_url" -o "$tmp/release.json"; then
+    if ! download_with_retry "$tmp/release.json" "$api_url"; then
         printf 'error: pnpm: cannot download release metadata\n' >&2
         return 1
     fi
@@ -51,7 +51,7 @@ pnpm_install_verified() (
     IFS=$'\t' read -r tag download_url expected_digest <<< "$raw_info"
 
     artifact="$tmp/$asset"
-    if ! curl -fsSL "$download_url" -o "$artifact"; then
+    if ! download_with_retry "$artifact" "$download_url"; then
         printf 'error: pnpm: cannot download %s\n' "$asset" >&2
         return 1
     fi

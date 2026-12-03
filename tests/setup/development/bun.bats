@@ -22,8 +22,9 @@ setup() {
 	cat > "$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 dest="" prev="" url=""
+printf '%s\n' "$*" >> "$STUB_DIR/curl-args"
 for a in "$@"; do
-	[[ $prev == -o ]] && dest=$a
+	[[ $prev == -o || $prev == --output ]] && dest=$a
 	case $a in *://*) url=$a ;; esac
 	prev=$a
 done
@@ -202,7 +203,8 @@ no_install() { [[ ! -e $(binary) ]]; }
 		[[ $(wc -l < "$STUB_DIR/curl-calls") -eq 3 ]] &&
 		grep -Fxq "https://api.github.com/repos/oven-sh/bun/releases/latest" "$STUB_DIR/curl-calls" &&
 		grep -Fxq "https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/SHASUMS256.txt" "$STUB_DIR/curl-calls" &&
-		grep -Fxq "https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip" "$STUB_DIR/curl-calls" ||
+		grep -Fxq "https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip" "$STUB_DIR/curl-calls" &&
+		[[ $(grep -cF -- '--retry 3 --retry-all-errors' "$STUB_DIR/curl-args") -eq 3 ]] ||
 		diagnose "verified x86_64 install (rc=$RC out=[$OUT] err=[$ERR])"
 }
 
@@ -216,7 +218,8 @@ no_install() { [[ ! -e $(binary) ]]; }
 		[[ $(wc -l < "$STUB_DIR/curl-calls") -eq 3 ]] &&
 		grep -Fxq "https://api.github.com/repos/oven-sh/bun/releases/latest" "$STUB_DIR/curl-calls" &&
 		grep -Fxq "https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/SHASUMS256.txt" "$STUB_DIR/curl-calls" &&
-		grep -Fxq "https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-aarch64.zip" "$STUB_DIR/curl-calls" ||
+		grep -Fxq "https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-aarch64.zip" "$STUB_DIR/curl-calls" &&
+		[[ $(grep -cF -- '--retry 3 --retry-all-errors' "$STUB_DIR/curl-args") -eq 3 ]] ||
 		diagnose "verified aarch64 install (rc=$RC out=[$OUT] err=[$ERR])"
 }
 

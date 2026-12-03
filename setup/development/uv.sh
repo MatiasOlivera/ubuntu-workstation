@@ -40,8 +40,8 @@ uv_install_verified() {
     # same release, and no redirect string is parsed as a version.
     metadata_script="$(dirname "${BASH_SOURCE[0]}")/uv_release.py"
     release_json="$tmp/release.json"
-    curl -fsSL -H 'Accept: application/vnd.github+json' \
-        https://api.github.com/repos/astral-sh/uv/releases/latest -o "$release_json" ||
+    download_with_retry "$release_json" -H 'Accept: application/vnd.github+json' \
+        https://api.github.com/repos/astral-sh/uv/releases/latest ||
         { printf 'error: uv: cannot download release metadata\n' >&2; return 1; }
     tag="$(python3 "$metadata_script" "$asset" "$release_json")"
     [[ -n $tag ]] || {
@@ -50,9 +50,9 @@ uv_install_verified() {
     }
 
     base="https://github.com/astral-sh/uv/releases/download/$tag"
-    curl -fsSL "$base/$asset.sha256" -o "$tmp/$asset.sha256" ||
+    download_with_retry "$tmp/$asset.sha256" "$base/$asset.sha256" ||
         { printf 'error: uv: cannot download checksum\n' >&2; return 1; }
-    curl -fsSL "$base/$asset" -o "$tmp/$asset" ||
+    download_with_retry "$tmp/$asset" "$base/$asset" ||
         { printf 'error: uv: cannot download %s\n' "$asset" >&2; return 1; }
     (cd "$tmp" && sha256sum -c "$asset.sha256") ||
         { printf 'error: uv: checksum mismatch for %s\n' "$asset" >&2; return 1; }

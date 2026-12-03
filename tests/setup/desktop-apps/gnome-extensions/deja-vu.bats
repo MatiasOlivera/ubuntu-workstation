@@ -41,9 +41,10 @@ EOF
 dest=""
 prev=""
 for a in "$@"; do
-	[[ $prev == "-o" ]] && dest="$a"
+		[[ $prev == "-o" || $prev == "--output" ]] && dest="$a"
 	prev="$a"
 done
+	printf '%s\n' "$*" >> "$STUB_DIR/curl-calls"
 [[ -f $STUB_DIR/fail-curl ]] && exit 1
 cp "$STUB_DIR/fixture.zip" "$dest"
 EOF
@@ -212,7 +213,8 @@ phases_through() {
 
 @test 'a fresh install ships a usable v17 extension' {
 	phases_through 1
-	[[ $rc -eq 0 && $(live_version) == "17" && -f $LIVE/extension.js && -f $LIVE/metadata.json && -f $LIVE/schemas/gschemas.compiled && -z $(litter) ]] ||
+	[[ $rc -eq 0 && $(live_version) == "17" && -f $LIVE/extension.js && -f $LIVE/metadata.json && -f $LIVE/schemas/gschemas.compiled && -z $(litter) ]] &&
+		grep -qF -- '--retry 3 --retry-all-errors' "$STUB_DIR/curl-calls" ||
 		diagnose "fresh install ships usable v17 (rc=$rc out=$out)"
 }
 

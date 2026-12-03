@@ -48,11 +48,11 @@ handy_install_verified() {
 		printf 'error: handy: cannot decode publisher public key\n' >&2
 		return 1
 	}
-	curl -fsSL --retry 3 "$base/$asset" -o "$deb" || {
+	download_with_retry "$deb" "$base/$asset" || {
 		printf 'error: handy: cannot download %s\n' "$asset" >&2
 		return 1
 	}
-	curl -fsSL --retry 3 "$base/$asset.sig" -o "$sig_b64" || {
+	download_with_retry "$sig_b64" "$base/$asset.sig" || {
 		printf 'error: handy: cannot download signature for %s\n' "$asset" >&2
 		return 1
 	}

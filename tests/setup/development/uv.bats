@@ -28,8 +28,9 @@ setup() {
 	cat > "$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 dest="" prev="" url=""
+printf '%s\n' "$*" >> "$STUB_DIR/curl-args"
 for a in "$@"; do
-	[[ $prev == "-o" ]] && dest=$a
+	[[ $prev == "-o" || $prev == "--output" ]] && dest=$a
 	case $a in *://*) url=$a ;; esac
 	prev=$a
 done
@@ -156,7 +157,8 @@ no_install() {
 	call
 	[[ "$(wc -l < "$T/stubs/curl-calls" 2>/dev/null)" -eq 3 ]] &&
 		! grep -vqE '(api\.github\.com/repos/astral-sh/uv/releases/latest|uv-(x86_64|aarch64)-unknown-linux-gnu\.tar\.gz(\.sha256)?)$' \
-			"$T/stubs/curl-calls" ||
+			"$T/stubs/curl-calls" &&
+		[[ $(grep -cF -- '--retry 3 --retry-all-errors' "$T/stubs/curl-args") -eq 3 ]] ||
 		diagnose "download discipline (calls=[$(cat "$T/stubs/curl-calls" 2>/dev/null)])"
 }
 

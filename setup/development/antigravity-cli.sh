@@ -47,7 +47,7 @@ antigravity_cli_install_verified() {
 	}
 	metadata_script="$(dirname "${BASH_SOURCE[0]}")/antigravity_cli_metadata.py"
 	manifest_url="https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_${arch}.json"
-	curl -fsSL "$manifest_url" -o "$tmp/manifest.json" || {
+	download_with_retry "$tmp/manifest.json" "$manifest_url" || {
 		printf 'error: antigravity-cli: cannot download publisher manifest\n' >&2
 		return 1
 	}
@@ -73,8 +73,8 @@ antigravity_cli_install_verified() {
 			arm64) asset=agy_cli_linux_arm64.tar.gz ;;
 		esac
 		github_api="https://api.github.com/repos/google-antigravity/antigravity-cli/releases/tags/$version"
-		curl -fsSL -H 'Accept: application/vnd.github+json' \
-			"$github_api" -o "$tmp/github-release.json" || {
+		download_with_retry "$tmp/github-release.json" \
+			-H 'Accept: application/vnd.github+json' "$github_api" || {
 			printf 'error: antigravity-cli: cannot download GitHub release metadata for %s\n' "$version" >&2
 			return 1
 		}
@@ -85,7 +85,7 @@ antigravity_cli_install_verified() {
 		IFS=$'\t' read -r artifact_url digest < "$tmp/github-metadata"
 		checksum_tool=sha256sum
 	fi
-	curl -fsSL "$artifact_url" -o "$tmp/$asset" || {
+	download_with_retry "$tmp/$asset" "$artifact_url" || {
 		printf 'error: antigravity-cli: cannot download %s\n' "$asset" >&2
 		return 1
 	}

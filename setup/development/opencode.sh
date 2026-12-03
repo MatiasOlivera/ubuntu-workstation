@@ -58,7 +58,7 @@ opencode_install_verified() {
         return 1
     }
 
-    curl -fsSL "$formula_url" -o "$tmp/opencode-v2.rb" || {
+    download_with_retry "$tmp/opencode-v2.rb" "$formula_url" || {
         printf 'error: opencode: cannot download V2 formula\n' >&2
         return 1
     }
@@ -72,7 +72,7 @@ opencode_install_verified() {
     IFS=$'\t' read -r artifact_url digest <<< "$metadata"
     asset="${artifact_url##*/}"
 
-    curl -fsSL "$artifact_url" -o "$tmp/$asset" || {
+    download_with_retry "$tmp/$asset" "$artifact_url" || {
         printf 'error: opencode: cannot download %s\n' "$asset" >&2
         return 1
     }

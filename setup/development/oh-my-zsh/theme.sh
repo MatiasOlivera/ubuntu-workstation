@@ -8,7 +8,8 @@ install_oh_my_zsh_theme() {
         printf 'skip: powerlevel10k already installed (%s)\n' "$installed_ver"
         return 0
     fi
-    git clone --depth=1 https://github.com/romkatv/powerlevel10k.git "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/powerlevel10k"
+    git_clone_with_retry https://github.com/romkatv/powerlevel10k.git \
+        "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/powerlevel10k" --depth=1
 }
 
 oh_my_zsh_theme_version() {

@@ -22,8 +22,9 @@ setup() {
 	cat > "$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 dest="" prev="" url=""
+printf '%s\n' "$*" >> "$STUB_DIR/curl-args"
 for a in "$@"; do
-	[[ $prev == -o ]] && dest=$a
+	[[ $prev == -o || $prev == --output ]] && dest=$a
 	case $a in *://*) url=$a ;; esac
 	prev=$a
 done
@@ -139,7 +140,8 @@ no_install() { [[ ! -e $(binary) ]]; }
 		"$($(binary) --version)" == "fake-pnpm 12.21.0" ]] &&
 		[[ $(wc -l < "$STUB_DIR/curl-calls") -eq 2 ]] &&
 		grep -Fxq "https://api.github.com/repos/pnpm/pnpm/releases/latest" "$STUB_DIR/curl-calls" &&
-		grep -Fxq "https://github.com/pnpm/pnpm/releases/download/v12.21.0/pnpm-linux-x64.tar.gz" "$STUB_DIR/curl-calls" ||
+		grep -Fxq "https://github.com/pnpm/pnpm/releases/download/v12.21.0/pnpm-linux-x64.tar.gz" "$STUB_DIR/curl-calls" &&
+		[[ $(grep -cF -- '--retry 3 --retry-all-errors' "$STUB_DIR/curl-args") -eq 2 ]] ||
 		diagnose "verified x86_64 install (rc=$RC out=[$OUT] err=[$ERR])"
 }
 
@@ -151,7 +153,8 @@ no_install() { [[ ! -e $(binary) ]]; }
 		"$($(binary) --version)" == "fake-pnpm 12.21.0" ]] &&
 		[[ $(wc -l < "$STUB_DIR/curl-calls") -eq 2 ]] &&
 		grep -Fxq "https://api.github.com/repos/pnpm/pnpm/releases/latest" "$STUB_DIR/curl-calls" &&
-		grep -Fxq "https://github.com/pnpm/pnpm/releases/download/v12.21.0/pnpm-linux-arm64.tar.gz" "$STUB_DIR/curl-calls" ||
+		grep -Fxq "https://github.com/pnpm/pnpm/releases/download/v12.21.0/pnpm-linux-arm64.tar.gz" "$STUB_DIR/curl-calls" &&
+		[[ $(grep -cF -- '--retry 3 --retry-all-errors' "$STUB_DIR/curl-args") -eq 2 ]] ||
 		diagnose "verified aarch64 install (rc=$RC out=[$OUT] err=[$ERR])"
 }
 

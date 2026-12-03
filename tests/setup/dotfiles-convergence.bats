@@ -26,7 +26,7 @@ setup() {
 #!/usr/bin/env bash
 out= prev=
 for arg in "$@"; do
-	[[ $prev == -o ]] && out=$arg
+	[[ $prev == -o || $prev == --output ]] && out=$arg
 	prev=$arg
 done
 [[ -n $out ]] || exit 2
