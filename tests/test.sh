@@ -178,12 +178,14 @@ run_static_checks() {
 		fail "python3 -m unittest"
 	fi
 
-	# 8. functional tests: every *.bats under tests/ must pass.
+	# 8. functional tests: every *.bats under tests/ and setup capabilities must pass.
 	# Stubs included: tests must mock secrets/network (never touch the real thing).
 	if ! command -v bats >/dev/null 2>&1; then
 		fail "bats not installed (install bats or run: docker compose -f tests/compose.yml run --rm test)"
 	else
-		mapfile -t FUNCTIONAL_TESTS < <(find "$ROOT/tests" -name '*.bats' -not -path "$ROOT/.git/*" | sort)
+		mapfile -t FUNCTIONAL_TESTS < <(
+			find "$ROOT/tests" "$ROOT/setup" -name '*.bats' -not -path "$ROOT/.git/*" | sort
+		)
 		if [[ ${#FUNCTIONAL_TESTS[@]} -eq 0 ]]; then
 			fail "no functional tests found under $ROOT/tests"
 		else

@@ -65,3 +65,14 @@ steps() {
 		}
 	done < <(find "$ROOT/setup" -type f -name '*config*.sh' -printf '%P\n' | sort)
 }
+
+@test 'product bats tests are colocated with capabilities' {
+	local test
+	while IFS= read -r test; do
+		[[ $test == development/version-paths.bats ]] && continue
+		printf 'old capability test location: %s\n' "$test" >&2
+		exit 1
+	done < <(find "$ROOT/tests/setup" -type f -name '*.bats' \
+		\( -path '*/desktop-apps/*' -o -path '*/development/*' -o -path '*/essentials/*' -o -path '*/security/*' \) \
+		-printf '%P\n' | sort)
+}
