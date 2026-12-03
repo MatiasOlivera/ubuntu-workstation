@@ -1,0 +1,3 @@
+version	fnm	fnm_version
+version	node	node_version
+config	node-default	fnm_config_guard
