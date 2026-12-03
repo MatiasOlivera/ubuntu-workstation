@@ -4,7 +4,7 @@
 | --- | ---- | ---- | ---------- | --------- | ------------ |
 | 1   | [x]  | File the three follow-ups: #225 domain alignment and #226 helpers rename in the structure milestone (parallel after this issue), #227 Go migration in the backlog (blocked by both) | - | Manual | Issues #225, #226 and #227 exist with the agreed titles, labels and milestones |
 | 2   | [x]  | Red: write hermetic fixtures for a text-only dependency checker covering allowed and rejected source directions | - | Automated | `tests/dependency-check.bats` fails before the checker exists |
-| 3   | [ ]  | Implement `tests/dependency-check.sh` so the fixtures pass; keep it fail-closed and text-only | 2 | Automated | `tests/dependency-check.bats` |
+| 3   | [x]  | Implement `tests/dependency-check.sh` so the fixtures pass; keep it fail-closed and text-only | 2 | Automated | `tests/dependency-check.bats` |
 | 4   | [ ]  | Wire the checker into the static tier of `tests/test.sh` | 3 | Automated | `tests/test.sh` reports and runs the new tier |
 | 5   | [ ]  | Red: write a text-only manifest validator fixture for malformed rows, duplicate labels and checkers owned by another capability | - | Automated | `tests/reports/manifests.bats` fails before the validator exists |
 | 6   | [ ]  | Implement the manifest validator and pass its fixtures | 5 | Automated | `tests/reports/manifests.bats` |

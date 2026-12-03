@@ -51,7 +51,7 @@ EOF
 
 @test 'a repository may source a shared helper' {
 	cat >"$T/setup/repository/db/db.sh" <<'EOF'
-source "$(dirname "${BASH_SOURCE[0]}")/../helpers/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../helpers/common.sh"
 install_db_repository() { :; }
 EOF
 	check_tree
