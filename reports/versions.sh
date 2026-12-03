@@ -64,7 +64,8 @@ src application/gnome-browser-connector/gnome-browser-connector.sh
 src application/deja-vu/deja-vu.sh
 src application/git/git.sh
 src application/github-cli/github-cli.sh
-src development/cursor.sh
+src application/cursor-cli/cursor-cli.sh
+src application/cursor-ide/cursor-ide.sh
 src application/gitkraken/gitkraken.sh
 src application/vscode/vscode.sh
 src application/fonts/fonts.sh

@@ -7,7 +7,7 @@
 # real apt directories, no host changes. CURSOR_SRC overrides the script.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${CURSOR_SRC:-$ROOT/setup/development/cursor.sh}"
+SRC="${CURSOR_SRC:-$ROOT/setup/application/cursor-ide/cursor-ide.sh}"
 REPO_SRC="${CURSOR_REPOSITORY_SRC:-$ROOT/setup/repository/cursor/cursor.sh}"
 
 diagnose() {
