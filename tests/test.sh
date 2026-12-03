@@ -140,6 +140,13 @@ run_static_checks() {
 		fail "dependency direction"
 	fi
 
+	# 3c. report manifests are well-formed and owned by their capability.
+	if bash "$ROOT/tests/reports/manifest-check.sh"; then
+		pass "report manifests"
+	else
+		fail "report manifests"
+	fi
+
 	# 4. every *config*.sh works standalone (BASH_SOURCE guard via tests/contract-check.sh)
 	while IFS= read -r f; do
 		if reason="$(bash "$ROOT/tests/contract-check.sh" guard "$f" 2>&1)"; then
