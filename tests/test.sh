@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # [Architecture] Uses Facade
 #
-# test.sh — static + source-only by default, Multipass e2e with --vm.
+# test.sh — Docker static gate by default, plus Multipass e2e with --vm.
 # Fail-closed: any failure exits 1.
 
 UBUNTU_IMAGE="26.04"
@@ -54,12 +54,6 @@ if [[ $RUN_VM -eq 1 ]]; then
 	printf 'e2e VM for this worktree: %s\n' "$VM_NAME"
 fi
 
-printf 'versions: bash=%s bats=%s shellcheck=%s multipass=%s\n' \
-	"$BASH_VERSION" \
-	"$(command -v bats >/dev/null 2>&1 && bats --version 2>/dev/null | head -n 1 || echo missing)" \
-	"$(command -v shellcheck >/dev/null 2>&1 && shellcheck --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || echo missing)" \
-	"$(command -v multipass >/dev/null 2>&1 && multipass version | head -n 1 || echo missing)"
-
 fail() {
 	printf 'FAIL: %s\n' "$1" >&2
 	FAILURES=$((FAILURES + 1))
@@ -94,93 +88,116 @@ ensure_snapshot() {
 	multipass snapshot "$VM_NAME" --name "$SNAPSHOT" >/dev/null 2>&1 || true
 }
 
-mapfile -t ALL_SCRIPTS < <(find "$SETUP_DIR" -name '*.sh' -not -path "$ROOT/.git/*" | sort)
+run_static_checks() {
+	printf 'versions: bash=%s bats=%s shellcheck=%s\n' \
+		"$BASH_VERSION" \
+		"$(command -v bats >/dev/null 2>&1 && bats --version 2>/dev/null | head -n 1 || echo missing)" \
+		"$(command -v shellcheck >/dev/null 2>&1 && shellcheck --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || echo missing)"
 
-# 1. syntax: bash -n over every script
-for f in "${ALL_SCRIPTS[@]}"; do
-	if bash -n "$f"; then
-		pass "bash -n $f"
+	mapfile -t ALL_SCRIPTS < <(find "$SETUP_DIR" -name '*.sh' -not -path "$ROOT/.git/*" | sort)
+
+	# 1. syntax: bash -n over every script
+	for f in "${ALL_SCRIPTS[@]}"; do
+		if bash -n "$f"; then
+			pass "bash -n $f"
+		else
+			fail "bash -n $f"
+		fi
+	done
+
+	# 2. every library script is sourced by install.sh or post-install.sh.
+	for f in "${ALL_SCRIPTS[@]}"; do
+		case "$f" in
+		"$SETUP_DIR/install.sh" | "$SETUP_DIR/post-install.sh") continue ;;
+		"$SETUP_DIR/helpers/"*) continue ;;
+		esac
+		if reason="$(bash "$ROOT/tests/contract-check.sh" sourced "$SETUP_DIR/install.sh" "$SETUP_DIR/post-install.sh" "$f" 2>&1)"; then
+			pass "sourced $f"
+		else
+			fail "${reason:-not sourced: $f}"
+		fi
+	done
+
+	# 3. source-only: each library script defines >=1 install_*/config_* function
+	# at top level and has no top-level commands. Parsed as text — scripts are
+	# never sourced here, so the check cannot execute untrusted repo code.
+	for f in "${ALL_SCRIPTS[@]}"; do
+		case "$f" in
+		"$SETUP_DIR/install.sh" | "$SETUP_DIR/post-install.sh") continue ;;
+		"$SETUP_DIR/helpers/"*) continue ;;
+		esac
+		if reason="$(bash "$ROOT/tests/source-only-check.sh" "$f" 2>&1)"; then
+			pass "source-only $f"
+		else
+			fail "source-only $f: ${reason:-check failed}"
+		fi
+	done
+
+	# 4. every *config*.sh works standalone (BASH_SOURCE guard via tests/contract-check.sh)
+	while IFS= read -r f; do
+		if reason="$(bash "$ROOT/tests/contract-check.sh" guard "$f" 2>&1)"; then
+			pass "standalone guard $f"
+		else
+			fail "${reason:-standalone guard missing in $f}"
+		fi
+	done < <(find "$SETUP_DIR" -name '*config*.sh' -not -path "$ROOT/.git/*" | sort)
+
+	# 5. shellcheck is declared: a missing tool must fail, never turn into a skip.
+	# SC1091 (can't follow $VAR sources) excluded: check 2 verifies targets exist.
+	if command -v shellcheck >/dev/null 2>&1 && shellcheck -e SC1091 "${ALL_SCRIPTS[@]}"; then
+		pass "shellcheck"
 	else
-		fail "bash -n $f"
+		fail "shellcheck (shellcheck required)"
 	fi
-done
 
-# 2. every library script is sourced by install.sh or post-install.sh.
-for f in "${ALL_SCRIPTS[@]}"; do
-	case "$f" in
-	"$SETUP_DIR/install.sh" | "$SETUP_DIR/post-install.sh") continue ;;
-	"$SETUP_DIR/helpers/"*) continue ;;
-	esac
-	if reason="$(bash "$ROOT/tests/contract-check.sh" sourced "$SETUP_DIR/install.sh" "$SETUP_DIR/post-install.sh" "$f" 2>&1)"; then
-		pass "sourced $f"
+	# 6. Go unit tests: pinned toolchain, offline, no host mutation.
+	if bash "$ROOT/tests/go-test.sh"; then
+		pass "go test ./..."
 	else
-		fail "${reason:-not sourced: $f}"
+		fail "go test ./..."
 	fi
-done
 
-# 3. source-only: each library script defines >=1 install_*/config_* function
-# at top level and has no top-level commands. Parsed as text — scripts are
-# never sourced here, so the check cannot execute untrusted repo code.
-for f in "${ALL_SCRIPTS[@]}"; do
-	case "$f" in
-	"$SETUP_DIR/install.sh" | "$SETUP_DIR/post-install.sh") continue ;;
-	"$SETUP_DIR/helpers/"*) continue ;;
-	esac
-	if reason="$(bash "$ROOT/tests/source-only-check.sh" "$f" 2>&1)"; then
-		pass "source-only $f"
+	# 7. Python metadata parser unit tests: hermetic, no network, no host mutation.
+	if (cd "$ROOT" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/python -v); then
+		pass "python3 -m unittest"
 	else
-		fail "source-only $f: ${reason:-check failed}"
+		fail "python3 -m unittest"
 	fi
-done
 
-# 4. every *config*.sh works standalone (BASH_SOURCE guard via tests/contract-check.sh)
-while IFS= read -r f; do
-	if reason="$(bash "$ROOT/tests/contract-check.sh" guard "$f" 2>&1)"; then
-		pass "standalone guard $f"
+	# 8. functional tests: every *.bats under tests/ must pass.
+	# Stubs included: tests must mock secrets/network (never touch the real thing).
+	if ! command -v bats >/dev/null 2>&1; then
+		fail "bats not installed (install bats or run: docker compose -f tests/compose.yml run --rm test)"
 	else
-		fail "${reason:-standalone guard missing in $f}"
+		mapfile -t FUNCTIONAL_TESTS < <(find "$ROOT/tests" -name '*.bats' -not -path "$ROOT/.git/*" | sort)
+		if [[ ${#FUNCTIONAL_TESTS[@]} -eq 0 ]]; then
+			fail "no functional tests found under $ROOT/tests"
+		else
+			for f in "${FUNCTIONAL_TESTS[@]}"; do
+				if bats "$f"; then
+					pass "functional $f"
+				else
+					fail "functional $f"
+				fi
+			done
+		fi
 	fi
-done < <(find "$SETUP_DIR" -name '*config*.sh' -not -path "$ROOT/.git/*" | sort)
+}
 
-# 5. shellcheck is declared: a missing tool must fail, never turn into a skip.
-# SC1091 (can't follow $VAR sources) excluded: check 2 verifies targets exist.
-if command -v shellcheck >/dev/null 2>&1 && shellcheck -e SC1091 "${ALL_SCRIPTS[@]}"; then
-	pass "shellcheck"
+if [[ ${TESTS_IN_CONTAINER:-0} != 1 ]]; then
+	if [[ $RUN_VM -eq 1 ]]; then
+		if docker compose -f "$ROOT/tests/compose.yml" run --rm test; then
+			pass "Docker test gate"
+		else
+			fail "Docker test gate"
+		fi
+	else
+		exec docker compose -f "$ROOT/tests/compose.yml" run --rm test
+	fi
+elif [[ $RUN_VM -eq 1 ]]; then
+	fail "Multipass e2e must be started outside the test container"
 else
-	fail "shellcheck (shellcheck required)"
-fi
-
-# 6. Go unit tests: pinned toolchain, offline, no host mutation.
-if bash "$ROOT/tests/go-test.sh"; then
-	pass "go test ./..."
-else
-	fail "go test ./..."
-fi
-
-# 7. Python metadata parser unit tests: hermetic, no network, no host mutation.
-if (cd "$ROOT" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/python -v); then
-	pass "python3 -m unittest"
-else
-	fail "python3 -m unittest"
-fi
-
-# 8. functional tests: every *.bats under tests/ must pass.
-# Stubs included: tests must mock secrets/network (never touch the real thing).
-if ! command -v bats >/dev/null 2>&1; then
-	fail "bats not installed (install bats or run: docker compose -f tests/compose.yml run --rm test)"
-else
-	mapfile -t FUNCTIONAL_TESTS < <(find "$ROOT/tests" -name '*.bats' -not -path "$ROOT/.git/*" | sort)
-	if [[ ${#FUNCTIONAL_TESTS[@]} -eq 0 ]]; then
-		fail "no functional tests found under $ROOT/tests"
-	else
-		for f in "${FUNCTIONAL_TESTS[@]}"; do
-			if bats "$f"; then
-				pass "functional $f"
-			else
-				fail "functional $f"
-			fi
-		done
-	fi
+	run_static_checks
 fi
 
 # Phase 2 — Multipass e2e on a fresh Ubuntu VM (only with --vm).

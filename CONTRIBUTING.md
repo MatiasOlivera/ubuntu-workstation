@@ -9,8 +9,9 @@ Installing the workstation itself is unrelated — see [README.md](README.md).
 
 - Docker Engine.
 - Dev Containers CLI: `npm install -g @devcontainers/cli`.
-- For `e2e` only: Multipass, `git`, `curl`, `tar`, and the Go toolchain declared in
-  `go.mod`. Static checks need none of these on the host.
+- For `e2e` only: Docker Compose, Multipass, `git`, `curl`, `tar`, and the Go
+  toolchain declared in `go.mod`. The static and functional gate runs in Docker;
+  the fresh-install checks run in Multipass.
 
 ## Commands
 
@@ -19,7 +20,7 @@ Installing the workstation itself is unrelated — see [README.md](README.md).
 | `bash scripts/dev.sh config` | Validate the dev container configuration. |
 | `bash scripts/dev.sh check` | Run the full gate in the declared container; this is what CI runs. |
 | `bash scripts/dev.sh compose` | Run the isolated Compose fallback, e.g. for an untrusted checkout. |
-| `bash scripts/dev.sh e2e [--reuse \| --keep]` | Run host Multipass e2e; flags require e2e. |
+| `bash scripts/dev.sh e2e [--reuse \| --keep]` | Run the Docker gate followed by Multipass e2e; flags require e2e. |
 
 The gate includes syntax, contract and source-only checks, mandatory shellcheck,
 the pinned Go check and unit tests, Python unit tests, and every functional test.

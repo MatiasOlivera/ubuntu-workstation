@@ -29,7 +29,7 @@ teardown() {
 	DEV_LOG="$T/log" PATH="$T/bin:$PATH" bash "$ROOT/scripts/dev.sh" check &&
 		grep -qx 'up' "$T/log" &&
 		grep -qx 'exec' "$T/log" &&
-		grep -qF './tests/test.sh && bash tests/docker/chezmoi-ignore-check.sh' "$T/log"
+		grep -qF 'TESTS_IN_CONTAINER=1 ./tests/test.sh && bash tests/docker/chezmoi-ignore-check.sh' "$T/log"
 }
 
 @test 'compose calls the isolated fallback' {

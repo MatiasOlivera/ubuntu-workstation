@@ -30,6 +30,12 @@ ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
 		grep -qE 'go-toolchain-test\.sh' "$ROOT/tests/go-test.sh"
 }
 
+@test 'the Multipass path runs the full test gate in Docker first' {
+	grep -qF 'docker compose -f "$ROOT/tests/compose.yml" run --rm test' "$ROOT/tests/test.sh" &&
+		grep -qF 'run_static_checks' "$ROOT/tests/test.sh" &&
+		grep -qF 'fail "bats not installed' "$ROOT/tests/test.sh"
+}
+
 @test 'no live configuration or document names the old image path' {
 	run grep -rl --exclude=dev-environment.bats -- 'tests/Dockerfile' \
 		"$ROOT/.github" "$ROOT/tests" "$ROOT/.agents" \
