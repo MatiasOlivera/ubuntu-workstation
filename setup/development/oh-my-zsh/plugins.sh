@@ -10,10 +10,12 @@ install_oh_my_zsh_plugins() {
         return 0
     fi
     # zsh-autosuggestions
-    [ -d "$base/zsh-autosuggestions" ] || git clone https://github.com/zsh-users/zsh-autosuggestions "$base/zsh-autosuggestions"
+    [ -d "$base/zsh-autosuggestions" ] ||
+        git_clone_with_retry https://github.com/zsh-users/zsh-autosuggestions "$base/zsh-autosuggestions" || return 1
 
     # zsh-syntax-highlighting
-    [ -d "$base/zsh-syntax-highlighting" ] || git clone https://github.com/zsh-users/zsh-syntax-highlighting "$base/zsh-syntax-highlighting"
+    [ -d "$base/zsh-syntax-highlighting" ] ||
+        git_clone_with_retry https://github.com/zsh-users/zsh-syntax-highlighting "$base/zsh-syntax-highlighting" || return 1
 }
 
 oh_my_zsh_plugins_version() {
