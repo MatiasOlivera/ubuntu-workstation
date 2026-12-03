@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-source "$(dirname "${BASH_SOURCE[0]}")/../../helpers/dispatcher.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 
 # Pinned EGO release: v17 (version_tag 76198) covers Shell 46-51.
 # UUID keeps the upstream name; repo-side identifiers use deja-vu.

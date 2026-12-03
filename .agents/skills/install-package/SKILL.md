@@ -16,7 +16,7 @@ End-to-end workflow for adding a package/tool to this repo so `tests/test.sh` st
 | application | install/config/version, parser and tests for one product | `setup/application/<product>/` |
 | repository | apt source/key definition shared by applications | `setup/repository/<repo>/` |
 | setup-step | standalone advisory or imperative step | `setup/setup-step/<step>/` |
-| shared helper | source-only infrastructure used by capabilities | `setup/helpers/` |
+| shared helper | source-only infrastructure used by capabilities | `setup/shared/` |
 
 Colocate the script, parser, functional test and `report.tsv` in the same
 application or setup-step capability.

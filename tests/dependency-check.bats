@@ -9,9 +9,9 @@ setup() {
 	T="$(mktemp -d)"
 	mkdir -p "$T/setup/application/alpha" "$T/setup/application/beta" \
 		"$T/setup/repository/db" "$T/setup/repository/net" \
-		"$T/setup/setup-step/sync" "$T/setup/helpers"
-	: >"$T/setup/helpers/common.sh"
-	: >"$T/setup/helpers/dispatcher.sh"
+		"$T/setup/setup-step/sync" "$T/setup/shared"
+	: >"$T/setup/shared/common.sh"
+	: >"$T/setup/shared/dispatcher.sh"
 }
 
 teardown() {
@@ -24,7 +24,7 @@ check_tree() {
 
 @test 'an application may source a shared helper' {
 	cat >"$T/setup/application/alpha/alpha.sh" <<'EOF'
-source "$(dirname "${BASH_SOURCE[0]}")/../../helpers/dispatcher.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 install_alpha() { :; }
 EOF
 	check_tree
@@ -51,7 +51,7 @@ EOF
 
 @test 'a repository may source a shared helper' {
 	cat >"$T/setup/repository/db/db.sh" <<'EOF'
-source "$(dirname "${BASH_SOURCE[0]}")/../../helpers/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/common.sh"
 install_db_repository() { :; }
 EOF
 	check_tree

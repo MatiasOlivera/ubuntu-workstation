@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-source "$(dirname "${BASH_SOURCE[0]}")/../../helpers/dispatcher.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 
 FNM_BIN_DIR="$HOME/.local/share/fnm"
 FNM_NODE_VERSION=24

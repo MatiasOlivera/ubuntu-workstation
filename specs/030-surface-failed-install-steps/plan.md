@@ -5,7 +5,7 @@
 Two entry points share one source-only runner; no other component changes.
 
 ```
-setup/helpers/steps.sh (new, shared)
+setup/shared/steps.sh (new, shared)
   ├─ step(label, cmd...)         time → run → capture status → print timing
   │                                ├─ success → return 0
   │                                └─ failure → print FAILED(line), record label
@@ -99,7 +99,7 @@ No change to dispatchers, `reports/versions.sh`, per-app scripts, or to
    accumulating failures with later steps still executed, `FAIL_FAST=1`
    stopping at the first failure with that step's status, advisory step exempt
    from counting and fail-fast, and a labelled command with arguments.
-2. Green: add `setup/helpers/steps.sh`; replace both private `step()`s with the
+2. Green: add `setup/shared/steps.sh`; replace both private `step()`s with the
    source line; switch credential sync to `advisory_step`; add the final
    `report_failed_steps || exit 1` to both scripts.
 3. Document default failure behavior and `FAIL_FAST=1` in `README.md`.

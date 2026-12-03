@@ -9,14 +9,14 @@ kept at their current paths (`workstation/internal/command/command.go:84`,
 | Tree | Responsibility |
 | --- | --- |
 | `setup/install.sh`, `setup/post-install.sh` | Orchestration: source capabilities, run steps in the same order. Paths unchanged. |
-| `setup/helpers/` | Shared source-only libraries, unchanged (`dispatcher.sh`, `download.sh`, `apt-source.sh`, `remote-installer.sh`, `steps.sh`, `observability.sh`, shims). |
+| `setup/shared/` | Shared source-only libraries, unchanged (`dispatcher.sh`, `download.sh`, `apt-source.sh`, `remote-installer.sh`, `steps.sh`, `observability.sh`, shims). |
 | `setup/repository/<repo>/` | Shared repository definition, one per apt source; a repository may serve several applications. |
 | `setup/application/<product>/` | One product capability: install/version/config functions, metadata parser, functional test, report manifest. |
 | `setup/setup-step/<step>/` | Standalone imperative step with no install or version semantics (credential sync), with its test and manifest. |
 
 Data flow: orchestrators source capability scripts and call their functions;
 capabilities source only their own files, shared repository definitions and
-`helpers/`; reports source capability scripts and read their manifests; the new
+`shared/`; reports source capability scripts and read their manifests; the new
 static check parses source lines and manifests as text without sourcing them.
 
 Allowed source direction (one-way):
@@ -24,8 +24,8 @@ Allowed source direction (one-way):
 | From | To | Result |
 | --- | --- | --- |
 | phase entry points | any tree | allowed |
-| application / setup-step capability | its own files, `repository/`, `helpers/` | allowed |
-| repository module | its own files, `helpers/` | allowed |
+| application / setup-step capability | its own files, `repository/`, `shared/` | allowed |
+| repository module | its own files, `shared/` | allowed |
 | application / setup-step | another application or setup-step | rejected |
 | repository | another repository | rejected |
 | any capability | a file inside another capability | rejected |
@@ -95,7 +95,7 @@ Sequencing (each phase leaves the tree checkable):
   phase orchestration; may source helpers only; used by one or more products.
 - Dependency check: reads every script under the capability trees as text;
   exit 0 when all sources point inside the same capability, `repository/` or
-  `helpers/`, or are entry-point sources; exit 1 with file and line for any
+  `shared/`, or are entry-point sources; exit 1 with file and line for any
   other target. Hermetic bats fixtures cover allowed and rejected sources.
 - Report aggregators: `versions.sh` and `config.sh` emit the same headers,
   labels and values as before, with rows discovered from manifests; no new
@@ -125,12 +125,12 @@ Sequencing (each phase leaves the tree checkable):
 - **Mechanical breakage**: roughly 50 version rows, 5 config rows, 30 bats
   tests and 8 Python fixtures name the old paths. Mitigation: focused checks
   during each phase and the full gate before review.
-- **Layout literals in checks**: `tests/test.sh:112,126` exempts `helpers/` by
+- **Layout literals in checks**: `tests/test.sh:112,126` exempts `shared/` by
   path, `tests/test.sh:143` finds `*config*.sh` by filename, and
   `tests/contract-check.sh:25-28` matches source targets by basename. Keep the
   helpers path, keep `config` in config filenames and keep unique script
   basenames.
-- **Dispatcher namespace**: `setup/helpers/dispatcher.sh:31-40` falls back to a
+- **Dispatcher namespace**: `setup/shared/dispatcher.sh:31-40` falls back to a
   function-name scan across every sourced script. Unique function names and the
   existing direct-invocation bats cases mitigate a wrong selection.
 - **Strict split of shared installs**: separating OBS plugins and the Docker
@@ -149,11 +149,11 @@ Sequencing (each phase leaves the tree checkable):
 - The split products can be installed separately with the same end state:
   source and verification are recorded in `spec.md` Assumptions.
 - The eight `apt_source_write` callers are the complete repository set: source
-  is the `source .../helpers/apt-source.sh` lines in `setup/`; verification is
+  is the `source .../shared/apt-source.sh` lines in `setup/`; verification is
   a grep-based check that no other script calls `apt_source_write`.
 - Report row order changes but content does not: source is the `src`/`chk`
   lists in `reports/versions.sh` and `reports/config.sh`; verification is a
   before/after output comparison in the report functional tests.
 - The dispatcher fallback resolves each function after the move: source is
-  `setup/helpers/dispatcher.sh:31-40`; verification is the existing bats cases
+  `setup/shared/dispatcher.sh:31-40`; verification is the existing bats cases
   that invoke scripts directly.

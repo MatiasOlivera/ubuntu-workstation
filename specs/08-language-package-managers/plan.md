@@ -52,7 +52,7 @@ install, as with uv.
 ## API contracts
 
 - Dispatcher: `install_*` / `*_version` functions plus the `BASH_SOURCE` guard
-  (`setup/helpers/dispatcher.sh:3-56`; contract enforced by `tests/test.sh:94-121`).
+  (`setup/shared/dispatcher.sh:3-56`; contract enforced by `tests/test.sh:94-121`).
 - Report: one `src <path>` and one `chk "<label>" <stem>_version` pair per
   manager (`reports/versions.sh:31-33`, `:83-133`).
 - Test suites stub `curl`, extraction tools, and `uname`; unexpected network

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-source "$(dirname "${BASH_SOURCE[0]}")/../../helpers/dispatcher.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 
 HANDY_VERSION="0.10.2"
 # cjpais/Handy v0.10.2 src-tauri/tauri.conf.json → plugins.updater.pubkey.

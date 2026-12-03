@@ -12,7 +12,7 @@ The approach was settled with the owner before specification. Capability code
 moves under four domain-named trees in `setup/`: `application/` (one product per
 capability), `repository/` (shared repository definitions, one to many with
 applications), `setup-step/` (standalone imperative steps such as credential
-sync), and `helpers/` (shared source-only libraries, unchanged). A product's
+sync), and `shared/` (shared source-only libraries, unchanged). A product's
 config/default scripts stay inside its application capability; they are still
 reported under Configuration. `docs/domain/` gains one `repository.md` model so
 the vocabulary matches the tree. Each capability colocates its script, metadata
@@ -28,7 +28,7 @@ treating repositories as capabilities with an exception to the rule; generated
 report manifests; declaring report rows in code instead of a manifest.
 
 Three follow-ups were agreed: align the implementation to all `docs/domain/`
-models (#225), rename the unchanged `helpers/` tree to a clearer shared-layer
+models (#225), rename the unchanged `shared/` tree to a clearer shared-layer
 name (#226), and migrate the legacy Bash/Python implementation to Go (#227).
 They were filed after the decision record was accepted; this issue is
 implemented first because it establishes the capability boundary they all need.
@@ -125,9 +125,9 @@ Scenario: documentation matches the layout
 
 ## Constraints
 
-- [ ] `setup/install.sh`, `setup/post-install.sh` and `setup/helpers/` keep
+- [ ] `setup/install.sh`, `setup/post-install.sh` and `setup/shared/` keep
       their paths: the Go CLI resolves `setup/<phase>.sh`, `reports/gaps.sh`
-      greps `setup/` recursively, the static gate exempts `helpers/` by path,
+      greps `setup/` recursively, the static gate exempts `shared/` by path,
       and `opencode.json` permission globs assume the `setup/` tree.
 - [ ] Source-only contract: capability scripts declare functions with no
       top-level commands; manifests are data files, never sourced.
@@ -143,7 +143,7 @@ Scenario: documentation matches the layout
       direction, repository model and report-row ownership, recorded before
       any file is moved.
 - [ ] Out of scope: chezmoi dotfiles; the structure of `specs/` and
-      `docs/decisions/`; rewriting setup in Go or Python; renaming `helpers/`;
+      `docs/decisions/`; rewriting setup in Go or Python; renaming `shared/`;
       changing what is installed; full domain alignment, the Go migration and
       the helpers rename (follow-ups).
 
@@ -156,7 +156,7 @@ Scenario: documentation matches the layout
   fresh-VM report in `tests/test.sh`.
 - Eight setup scripts are the only ones that write an apt source, so they are
   the complete set of initial repository modules. Source: the `source
-  .../helpers/apt-source.sh` lines in `setup/`; verification: the dependency
+  .../shared/apt-source.sh` lines in `setup/`; verification: the dependency
   check enumerates them and no other script calls `apt_source_write`.
 - Report row order will follow capability path order instead of the current
   grouped order; row content stays the same. Source: the `src`/`chk` lists in
@@ -164,5 +164,5 @@ Scenario: documentation matches the layout
   output before and after the move in a functional test.
 - The dispatcher's `declare -F` fallback still resolves each function when
   scripts are sourced from the new paths. Source:
-  `setup/helpers/dispatcher.sh:31-40`; verification: existing bats cases that
+  `setup/shared/dispatcher.sh:31-40`; verification: existing bats cases that
   invoke scripts directly.

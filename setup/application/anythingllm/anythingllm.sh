@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-source "$(dirname "${BASH_SOURCE[0]}")/../../helpers/dispatcher.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 
 ANYTHINGLLM_REPO='Mintplex-Labs/anything-llm'
 ANYTHINGLLM_APP='AnythingLLMDesktop.AppImage'

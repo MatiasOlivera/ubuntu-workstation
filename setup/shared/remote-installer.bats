@@ -2,8 +2,8 @@
 # remote-installer.bats — hermetic tests for the shared remote installer runner.
 # curl and the interpreter are stubs; TMPDIR is sandboxed. No network, no host changes.
 
-ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${REMOTE_INSTALLER_SRC:-$ROOT/setup/helpers/remote-installer.sh}"
+ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+SRC="${REMOTE_INSTALLER_SRC:-$ROOT/setup/shared/remote-installer.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

@@ -175,7 +175,7 @@ Scenario: static checks stay green
 - [ ] The chosen option and its rejected alternatives are recorded in an MADR
       decision record under `docs/decisions/`.
 - [ ] The existing `[+Ns] <label>` and `FAILED: <label> (status n)` console
-      output of `setup/helpers/steps.sh` keeps its exact format; specs 030 and
+      output of `setup/shared/steps.sh` keeps its exact format; specs 030 and
       082 depend on it and the functional tests assert it.
 - [ ] Instrumentation is source-only where it lives in setup helpers, stays
       shellcheck-clean, and does not disturb the sudo keepalive or EXIT traps.

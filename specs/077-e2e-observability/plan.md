@@ -20,17 +20,17 @@ host
                          └─ Grafana (waterfall, logs, dashboards)
 
 VM (only while e2e observability is enabled)
-  setup/helpers/observability.sh  span/log/byte emitters + no-op defaults
-  setup/helpers/steps.sh          guarded hooks around existing step timing
+  setup/shared/observability.sh  span/log/byte emitters + no-op defaults
+  setup/shared/steps.sh          guarded hooks around existing step timing
   PATH shims: curl, wget, git, sudo
     ├─ curl/wget/git → download child spans + /proc/net/dev delta
     └─ sudo apt|apt-get|snap|flatpak → package-manager child spans
   app-paths.tsv → du per declared path; dpkg-query diff per step
 ```
 
-Instrumentation lives only in `setup/helpers/` (exempt from the sourced and
+Instrumentation lives only in `setup/shared/` (exempt from the sourced and
 source-only contract checks) and in new `tests/observability/` assets; no new
-setup library outside `helpers/` is added. When observability is not
+setup library outside `shared/` is added. When observability is not
 initialized, every hook is a no-op and `step()`/`advisory_step()` take their
 exact current code path, so normal setup runs and the existing spec 030/082
 tests are unaffected.
@@ -102,7 +102,7 @@ the collector inside the VM (Docker is not installed until late in the run).
 - e2e runs two opaque install commands and only prints per-phase times:
   `tests/test.sh:57-65`, `tests/test.sh:200-214`, total at `tests/test.sh:224`.
 - Per-step timing and failure output already exists and must be preserved:
-  `setup/helpers/steps.sh:8-23`, `setup/helpers/steps.sh:26-33`; format declared
+  `setup/shared/steps.sh:8-23`, `setup/shared/steps.sh:26-33`; format declared
   stable in `specs/030-surface-failed-install-steps/plan.md:64-66` and
   `specs/082-chezmoi-apply-prompts-on-rerun/plan.md:49`.
 - Existing whole-run log helper and its sole agent-facing references:

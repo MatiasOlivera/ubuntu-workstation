@@ -22,9 +22,9 @@ DOTFILES_DIR="$SCRIPT_DIR/../dotfiles"
 
 # ponytail: SECONDS wall-clock per step, no external profiler.
 install_start=$SECONDS
-source "$SCRIPT_DIR/helpers/steps.sh"
+source "$SCRIPT_DIR/shared/steps.sh"
 if [[ -n ${OBSERVABILITY_RECORD_DIR:-} ]]; then
-	source "$SCRIPT_DIR/helpers/observability.sh"
+	source "$SCRIPT_DIR/shared/observability.sh"
 	observability_init "${OBSERVABILITY_RUN_ID:-unknown}" "${OBSERVABILITY_COLLECTOR:-}" ||
 		printf 'warning: e2e observability initialization failed\n' >&2
 	observability_phase_begin install.sh

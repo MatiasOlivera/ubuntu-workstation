@@ -4,8 +4,8 @@
 # Real binaries are stubbed through OBSERVABILITY_E2E_REAL_*; no network or sudo is used.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-OBSERVABILITY_SRC="$ROOT/setup/helpers/observability.sh"
-SHIM_DIR="$ROOT/setup/helpers/observability-shims"
+OBSERVABILITY_SRC="$ROOT/setup/shared/observability.sh"
+SHIM_DIR="$ROOT/setup/shared/observability-shims"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2
@@ -53,7 +53,7 @@ EOF
 	cat > "$T/run.sh" <<EOF
 #!/usr/bin/env bash
 source "$OBSERVABILITY_SRC"
-source "$ROOT/setup/helpers/steps.sh"
+source "$ROOT/setup/shared/steps.sh"
 observability_init shims-run http://127.0.0.1:1
 # keepalive must not produce a child span
 sudo -n true

@@ -2,9 +2,9 @@
 
 ## Architecture
 
-Add a source-only `setup/helpers/download.sh` with file-download and Git-clone
-retry functions. Setup modules already load `setup/helpers/dispatcher.sh`; have
-the dispatcher load the new helper. `setup/helpers/remote-installer.sh` also
+Add a source-only `setup/shared/download.sh` with file-download and Git-clone
+retry functions. Setup modules already load `setup/shared/dispatcher.sh`; have
+the dispatcher load the new helper. `setup/shared/remote-installer.sh` also
 loads it so its download contract remains self-contained when sourced directly.
 
 The file-download function takes an output path and curl arguments, applies
@@ -42,7 +42,7 @@ Propagate failed font downloads and extraction from
 `setup/development/fonts.sh:23-32`; those commands currently have no failure
 guards and the later `fc-cache` can make the function return success. Keep the
 existing checksum, signature, archive, and extracted-binary checks in the
-other installers. Do not change the step runner: `setup/helpers/steps.sh:15-33`
+other installers. Do not change the step runner: `setup/shared/steps.sh:15-33`
 already records a nonzero step status and returns it to the phase.
 
 ## Data models
