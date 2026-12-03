@@ -70,7 +70,7 @@ config_sync_credentials() {
 		return 0
 	fi
 	if [[ ! -t 0 ]]; then
-		printf 'pending: %d secret(s) missing from keyring; run setup/security/credential-sync.sh in a terminal\n' "${#missing[@]}"
+		printf 'pending: %d secret(s) missing from keyring; run setup/setup-step/credential-sync/credential-sync.sh in a terminal\n' "${#missing[@]}"
 		printf '  %s\n' "${missing[@]}"
 		return 0
 	fi

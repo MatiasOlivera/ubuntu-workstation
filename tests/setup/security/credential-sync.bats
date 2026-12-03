@@ -1,12 +1,12 @@
 #!/usr/bin/env bats
 #
-# credential-sync.bats — functional test for setup/security/credential-sync.sh.
+# credential-sync.bats — functional test for setup/setup-step/credential-sync/credential-sync.sh.
 # Stubs secret-tool/bw on PATH with file-backed fakes, so no real keyring,
 # vault, or network is ever touched. Stored values are obvious dummies.
 # Fail-closed: any failure exits 1.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="$ROOT/setup/security/credential-sync.sh"
+SRC="$ROOT/setup/setup-step/credential-sync/credential-sync.sh"
 export SRC
 
 diagnose() {

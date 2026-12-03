@@ -92,7 +92,7 @@ source "$APPLICATION_DIR/ollama/ollama.sh"
 source "$APPLICATION_DIR/homebrew/homebrew.sh"
 source "$APPLICATION_DIR/bitwarden-cli/bitwarden-cli.sh"
 source "$APPLICATION_DIR/copilot/copilot.sh"
-source "$SCRIPT_DIR/security/credential-sync.sh"
+source "$SCRIPT_DIR/setup-step/credential-sync/credential-sync.sh"
 
 # Essentials
 step install_make

@@ -15,7 +15,7 @@
 | 11  | [x]  | Red: add a stubbed Flatpak test for the plugins product, then split `obs.sh` into `obs` and `obs-plugins` | 8 | Automated | new `obs.bats`; `tests/reports/versions.bats` |
 | 12  | [x]  | Split `docker.sh` into `docker` and `docker-compose`, keeping the shared repository in `setup/repository/docker/` | 8 | Automated | `tests/setup/development/docker.bats`; `tests/reports/versions.bats` |
 | 13  | [x]  | Move each config script into its product's application capability | 9 | Automated | `tests/reports/config.bats`; `tests/test.sh` guard tier |
-| 14  | [ ]  | Move `credential-sync.sh` to `setup/setup-step/`, keeping its advisory invocation | 9 | Automated | `tests/setup/security/credential-sync.bats` |
+| 14  | [x]  | Move `credential-sync.sh` to `setup/setup-step/`, keeping its advisory invocation | 9 | Automated | `tests/setup/security/credential-sync.bats` |
 | 15  | [ ]  | Move capability bats tests beside their scripts and extend `tests/test.sh` functional discovery to the capability trees | 9, 10, 11, 12, 13, 14 | Automated | `tests/test.sh` functional tier; `tests/reports/coverage.bats` |
 | 16  | [ ]  | Move metadata parsers and their tests into their capabilities and extend unittest discovery to the capability trees | 15 | Automated | `python3 -m unittest discover` tier in `tests/test.sh` |
 | 17  | [ ]  | Replace the central `src`/`chk` lists in `reports/versions.sh` and `reports/config.sh` with manifest discovery | 6, 15, 16 | Automated | `tests/reports/versions.bats`, `tests/reports/config.bats`, `tests/reports/summary.bats` |
