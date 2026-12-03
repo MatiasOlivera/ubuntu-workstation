@@ -137,5 +137,5 @@ State vocabulary for table rows:
 - Report scripts always exit 0: `.agents/skills/reports/SKILL.md`. Verification:
   every new bats case asserts status 0 with missing or mismatched fixtures.
 - No observability consumer hard-codes the `versions` step label:
-  `setup/helpers/observability.sh` and `tests/observability/` use recorded step
+  `setup/shared/observability.sh` and `tests/observability/` use recorded step
   data generically. Verification: full gate with the e2e observability checks.

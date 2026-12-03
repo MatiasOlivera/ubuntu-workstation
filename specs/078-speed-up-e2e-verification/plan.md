@@ -6,7 +6,7 @@ Two phases, in sequencing order.
 
 **Phase 1 — measurement (shipped).**
 
-1. `setup/helpers/observability.sh` — `observability_phase_begin <label>` and
+1. `setup/shared/observability.sh` — `observability_phase_begin <label>` and
    `observability_phase_end <status>` emit one `kind="phase"` span per setup
    phase without touching `steps.sh`.
 2. `setup/install.sh` and `setup/post-install.sh` — begin/end the phase at their
