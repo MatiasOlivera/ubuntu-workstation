@@ -7,7 +7,7 @@
 # overrides the script under test.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${CHROME_SRC:-$ROOT/setup/desktop-apps/chrome.sh}"
+SRC="${CHROME_SRC:-$ROOT/setup/application/chrome/chrome.sh}"
 REPO_SRC="${CHROME_REPOSITORY_SRC:-$ROOT/setup/repository/chrome/chrome.sh}"
 
 diagnose() {

@@ -9,7 +9,7 @@
 # Fail-closed: any failure exits 1.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${UV_SRC:-$ROOT/setup/development/uv.sh}"
+SRC="${UV_SRC:-$ROOT/setup/application/uv/uv.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

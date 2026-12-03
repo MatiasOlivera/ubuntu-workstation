@@ -8,7 +8,7 @@
 # exits 1.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${BEEKEEPER_SRC:-$ROOT/setup/development/beekeeper-studio.sh}"
+SRC="${BEEKEEPER_SRC:-$ROOT/setup/application/beekeeper-studio/beekeeper-studio.sh}"
 REPO_SRC="${BEEKEEPER_REPOSITORY_SRC:-$ROOT/setup/repository/beekeeper-studio/beekeeper-studio.sh}"
 
 diagnose() {

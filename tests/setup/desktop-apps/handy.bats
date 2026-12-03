@@ -7,7 +7,7 @@
 # HANDY_SRC overrides the script under test.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${HANDY_SRC:-$ROOT/setup/desktop-apps/handy/handy.sh}"
+SRC="${HANDY_SRC:-$ROOT/setup/application/handy/handy.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

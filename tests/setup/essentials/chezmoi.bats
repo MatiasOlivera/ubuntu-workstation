@@ -8,7 +8,7 @@
 # CHEZMOI_SRC overrides the script under test.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${CHEZMOI_SRC:-$ROOT/setup/essentials/chezmoi.sh}"
+SRC="${CHEZMOI_SRC:-$ROOT/setup/application/chezmoi/chezmoi.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${FONTS_SRC:-$ROOT/setup/development/fonts.sh}"
+SRC="${FONTS_SRC:-$ROOT/setup/application/fonts/fonts.sh}"
 
 setup() {
 	T="$(mktemp -d)"

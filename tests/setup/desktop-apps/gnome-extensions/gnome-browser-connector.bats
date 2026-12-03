@@ -7,7 +7,7 @@
 # Fail-closed: any failure exits 1.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../../.." && pwd)"
-SRC="${CONNECTOR_SRC:-$ROOT/setup/desktop-apps/gnome-extensions/gnome-browser-connector.sh}"
+SRC="${CONNECTOR_SRC:-$ROOT/setup/application/gnome-browser-connector/gnome-browser-connector.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

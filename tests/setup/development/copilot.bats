@@ -9,7 +9,7 @@
 # failure exits 1.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${COPILOT_SRC:-$ROOT/setup/development/copilot.sh}"
+SRC="${COPILOT_SRC:-$ROOT/setup/application/copilot/copilot.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

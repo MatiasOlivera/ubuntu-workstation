@@ -7,7 +7,7 @@
 # BUN_SRC can override the script under test. Fail-closed: any failure exits 1.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${BUN_SRC:-$ROOT/setup/development/bun.sh}"
+SRC="${BUN_SRC:-$ROOT/setup/application/bun/bun.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

@@ -38,7 +38,7 @@ STUB
 	export PATH="$T/stubs:$PATH"
 	export OMZ_ARGS_FILE="$T/omz-args"
 
-	source "$ROOT/setup/development/oh-my-zsh/oh-my-zsh.sh"
+	source "$ROOT/setup/application/oh-my-zsh/oh-my-zsh.sh"
 
 	run install_oh_my_zsh 2>&1
 	rc=$status

@@ -9,7 +9,7 @@
 # apt, keyring or session is ever touched. Fail-closed: any failure exits 1.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../../.." && pwd)"
-SRC="${DEJA_VU_SRC:-$ROOT/setup/desktop-apps/gnome-extensions/deja-vu.sh}"
+SRC="${DEJA_VU_SRC:-$ROOT/setup/application/deja-vu/deja-vu.sh}"
 UUID="deja-window@mcast.gnomext.com"
 
 diagnose() {

@@ -8,12 +8,13 @@ import unittest
 # These tests only parse local fixture data; they never access the network.
 sys.path.insert(
     0,
-    str(pathlib.Path(__file__).resolve().parents[2] / "setup" / "development"),
+    str(pathlib.Path(__file__).resolve().parents[2] / "setup" / "application" / "antigravity-cli"),
 )
 HELPER = (
     pathlib.Path(__file__).resolve().parents[2]
     / "setup"
-    / "development"
+    / "application"
+    / "antigravity-cli"
     / "antigravity_cli_metadata.py"
 )
 

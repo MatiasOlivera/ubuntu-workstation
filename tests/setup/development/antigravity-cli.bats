@@ -2,7 +2,7 @@
 # antigravity-cli.bats — hermetic behavior tests for the Antigravity CLI installer.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${ANTIGRAVITY_CLI_SRC:-$ROOT/setup/development/antigravity-cli.sh}"
+SRC="${ANTIGRAVITY_CLI_SRC:-$ROOT/setup/application/antigravity-cli/antigravity-cli.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

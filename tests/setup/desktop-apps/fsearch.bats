@@ -8,7 +8,7 @@
 # Fail-closed: any failure exits 1.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${FSEARCH_SRC:-$ROOT/setup/desktop-apps/fsearch.sh}"
+SRC="${FSEARCH_SRC:-$ROOT/setup/application/fsearch/fsearch.sh}"
 REPO_SRC="${FSEARCH_REPOSITORY_SRC:-$ROOT/setup/repository/fsearch/fsearch.sh}"
 
 diagnose() {

@@ -7,7 +7,7 @@
 # PNPM_SRC can override the script under test. Fail-closed: any failure exits 1.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${PNPM_SRC:-$ROOT/setup/development/pnpm.sh}"
+SRC="${PNPM_SRC:-$ROOT/setup/application/pnpm/pnpm.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

@@ -8,7 +8,7 @@
 # BW_SRC overrides the script under test.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${BW_SRC:-$ROOT/setup/development/bitwarden-cli.sh}"
+SRC="${BW_SRC:-$ROOT/setup/application/bitwarden-cli/bitwarden-cli.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

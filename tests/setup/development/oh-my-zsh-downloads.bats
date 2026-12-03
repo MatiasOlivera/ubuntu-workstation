@@ -45,8 +45,8 @@ EOF
 
 	chmod +x "$T/bin/"*
 	export PATH="$T/bin:$PATH"
-	source "$ROOT/setup/development/oh-my-zsh/plugins.sh"
-	source "$ROOT/setup/development/oh-my-zsh/theme.sh"
+	source "$ROOT/setup/application/oh-my-zsh/plugins.sh"
+	source "$ROOT/setup/application/oh-my-zsh/theme.sh"
 }
 
 teardown() {

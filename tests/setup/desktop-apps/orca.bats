@@ -6,7 +6,7 @@
 # No network, no host changes. ORCA_SRC overrides the script under test.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-ORIG_SRC="${ORCA_SRC:-$ROOT/setup/desktop-apps/orca.sh}"
+ORIG_SRC="${ORCA_SRC:-$ROOT/setup/application/orca/orca.sh}"
 VERSION="1.4.206"
 ASSET="orca-ide_${VERSION}_amd64.deb"
 # Provenance: gh api repos/stablyai/orca/releases/tags/v1.4.206 — the digest
@@ -37,10 +37,10 @@ setup() {
 	# The script pins the real upstream digest; point a test copy at the fixture's
 	# digest so the real sha256sum can decide which bytes are installable. Keep the
 	# copy beside a dispatcher copy so its relative source line still resolves.
-	mkdir -p "$T/setup/desktop-apps" "$T/setup/helpers"
+	mkdir -p "$T/setup/application/orca" "$T/setup/helpers"
 	cp "$ROOT/setup/helpers/dispatcher.sh" "$T/setup/helpers/dispatcher.sh"
 	cp "$ROOT/setup/helpers/download.sh" "$T/setup/helpers/download.sh"
-	SRC="$T/setup/desktop-apps/orca.sh"
+	SRC="$T/setup/application/orca/orca.sh"
 	sed "s|^ORCA_SHA256=.*|ORCA_SHA256=\"$GOOD_SHA\"|" "$ORIG_SRC" >"$SRC"
 
 	cat >"$T/bin/curl" <<'EOF'

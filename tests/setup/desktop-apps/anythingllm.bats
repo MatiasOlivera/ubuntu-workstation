@@ -9,7 +9,7 @@
 # Fail-closed: any failure exits 1.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${ANYTHINGLLM_SRC:-$ROOT/setup/desktop-apps/anythingllm.sh}"
+SRC="${ANYTHINGLLM_SRC:-$ROOT/setup/application/anythingllm/anythingllm.sh}"
 TAG="v1.19.0"
 ASSET="AnythingLLMDesktop.AppImage"
 ARM_ASSET="AnythingLLMDesktop-Arm64.AppImage"

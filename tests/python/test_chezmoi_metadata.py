@@ -9,7 +9,8 @@ import unittest
 HELPER = (
     pathlib.Path(__file__).resolve().parents[2]
     / "setup"
-    / "essentials"
+    / "application"
+    / "chezmoi"
     / "chezmoi_metadata.py"
 )
 

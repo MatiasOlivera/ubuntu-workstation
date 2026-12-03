@@ -8,7 +8,7 @@ CONFIG_DIR="$(cd "$(dirname "$0")" && pwd)"
 SETUP_DIR="$CONFIG_DIR/../setup"
 src() { source "$SETUP_DIR/$1" || true; }
 src desktop-apps/handy/handy-config.sh
-src desktop-apps/gnome-extensions/deja-vu.sh
+src application/deja-vu/deja-vu.sh
 src development/zsh/zsh-config.sh
 src development/ghostty/ghostty-config.sh
 src development/fnm/fnm-config.sh

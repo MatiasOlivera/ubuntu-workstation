@@ -7,7 +7,7 @@
 # system directories are touched. FNM_SRC can override the script under test.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${FNM_SRC:-$ROOT/setup/development/fnm/install-fnm.sh}"
+SRC="${FNM_SRC:-$ROOT/setup/application/fnm/install-fnm.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

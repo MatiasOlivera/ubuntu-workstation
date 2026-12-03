@@ -7,12 +7,13 @@ import unittest
 # These tests only parse local fixture data; they never access the network.
 sys.path.insert(
     0,
-    str(pathlib.Path(__file__).resolve().parents[2] / "setup" / "development"),
+    str(pathlib.Path(__file__).resolve().parents[2] / "setup" / "application" / "opencode"),
 )
 HELPER = (
     pathlib.Path(__file__).resolve().parents[2]
     / "setup"
-    / "development"
+    / "application"
+    / "opencode"
     / "opencode_metadata.py"
 )
 

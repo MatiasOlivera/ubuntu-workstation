@@ -3,7 +3,7 @@
 # Network is stubbed; files install only under a temporary HOME.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${OPENCODE_SRC:-$ROOT/setup/development/opencode.sh}"
+SRC="${OPENCODE_SRC:-$ROOT/setup/application/opencode/opencode.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

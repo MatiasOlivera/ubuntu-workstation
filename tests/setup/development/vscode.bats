@@ -8,7 +8,7 @@
 # Fail-closed: any failure exits 1.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${VSCODE_SRC:-$ROOT/setup/development/vscode.sh}"
+SRC="${VSCODE_SRC:-$ROOT/setup/application/vscode/vscode.sh}"
 REPO_SRC="${VSCODE_REPOSITORY_SRC:-$ROOT/setup/repository/vscode/vscode.sh}"
 
 diagnose() {
