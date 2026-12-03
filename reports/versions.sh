@@ -59,7 +59,7 @@ src application/anythingllm/anythingllm.sh
 src application/spotify/spotify.sh
 src application/discord/discord.sh
 src application/handy/handy.sh
-src desktop-apps/handy/handy-config.sh
+src application/handy/handy-config.sh
 src application/orca/orca.sh
 src application/gnome-browser-connector/gnome-browser-connector.sh
 src application/deja-vu/deja-vu.sh
@@ -87,7 +87,7 @@ src application/oh-my-zsh/plugins.sh
 src application/oh-my-zsh/theme.sh
 src application/antigravity-cli/antigravity-cli.sh
 src application/fnm/install-fnm.sh
-src development/fnm/fnm-config.sh
+src application/fnm/fnm-config.sh
 src application/ollama/ollama.sh
 src application/homebrew/homebrew.sh
 src application/bitwarden-cli/bitwarden-cli.sh

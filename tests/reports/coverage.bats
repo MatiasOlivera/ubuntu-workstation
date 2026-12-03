@@ -55,3 +55,13 @@ steps() {
 		fi
 	done < <(steps)
 }
+
+@test 'config scripts are colocated with application capabilities' {
+	local script
+	while IFS= read -r script; do
+		[[ $script == application/*/*config*.sh ]] || {
+			printf 'config script outside application capability: %s\n' "$script" >&2
+			exit 1
+		}
+	done < <(find "$ROOT/setup" -type f -name '*config*.sh' -printf '%P\n' | sort)
+}

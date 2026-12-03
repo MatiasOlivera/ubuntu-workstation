@@ -34,14 +34,12 @@ fi
 # ponytail: SECONDS wall-clock per step, no external profiler.
 post_start=$SECONDS
 
-DEVELOPMENT_DIR="$SCRIPT_DIR/development"
-
 source "$APPLICATION_DIR/oh-my-zsh/oh-my-zsh.sh"
 source "$APPLICATION_DIR/oh-my-zsh/plugins.sh"
 source "$APPLICATION_DIR/oh-my-zsh/theme.sh"
 source "$APPLICATION_DIR/antigravity-cli/antigravity-cli.sh"
 source "$APPLICATION_DIR/fnm/install-fnm.sh"
-source "$DEVELOPMENT_DIR/fnm/fnm-config.sh"
+source "$APPLICATION_DIR/fnm/fnm-config.sh"
 
 # Development
 step install_oh_my_zsh

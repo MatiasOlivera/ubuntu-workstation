@@ -7,11 +7,11 @@
 CONFIG_DIR="$(cd "$(dirname "$0")" && pwd)"
 SETUP_DIR="$CONFIG_DIR/../setup"
 src() { source "$SETUP_DIR/$1" || true; }
-src desktop-apps/handy/handy-config.sh
+src application/handy/handy-config.sh
 src application/deja-vu/deja-vu.sh
-src development/zsh/zsh-config.sh
-src development/ghostty/ghostty-config.sh
-src development/fnm/fnm-config.sh
+src application/zsh/zsh-config.sh
+src application/ghostty/ghostty-config.sh
+src application/fnm/fnm-config.sh
 
 config_total=0
 config_present=0
