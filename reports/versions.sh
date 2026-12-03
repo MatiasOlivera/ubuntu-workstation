@@ -52,7 +52,8 @@ src application/chezmoi/chezmoi.sh
 src application/timeshift/timeshift.sh
 src application/fsearch/fsearch.sh
 src application/chrome/chrome.sh
-src desktop-apps/obs.sh
+src application/obs/obs.sh
+src application/obs-plugins/obs-plugins.sh
 src application/obsidian/obsidian.sh
 src application/anythingllm/anythingllm.sh
 src application/spotify/spotify.sh

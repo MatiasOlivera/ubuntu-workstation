@@ -56,7 +56,8 @@ source "$APPLICATION_DIR/timeshift/timeshift.sh"
 source "$APPLICATION_DIR/fsearch/fsearch.sh"
 source "$APPLICATION_DIR/chrome/chrome.sh"
 source "$APPLICATION_DIR/discord/discord.sh"
-source "$DESKTOP_APPS_DIR/obs.sh"
+source "$APPLICATION_DIR/obs/obs.sh"
+source "$APPLICATION_DIR/obs-plugins/obs-plugins.sh"
 source "$APPLICATION_DIR/obsidian/obsidian.sh"
 source "$APPLICATION_DIR/anythingllm/anythingllm.sh"
 source "$APPLICATION_DIR/spotify/spotify.sh"
@@ -123,6 +124,7 @@ step install_fsearch
 step install_chrome
 step install_discord
 step install_obs
+step install_obs_plugins
 step install_obsidian
 step install_anythingllm
 step install_spotify
