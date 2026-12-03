@@ -133,6 +133,13 @@ run_static_checks() {
 		fi
 	done
 
+	# 3b. capability sources point only down the allowed dependency direction.
+	if bash "$ROOT/tests/dependency-check.sh"; then
+		pass "dependency direction"
+	else
+		fail "dependency direction"
+	fi
+
 	# 4. every *config*.sh works standalone (BASH_SOURCE guard via tests/contract-check.sh)
 	while IFS= read -r f; do
 		if reason="$(bash "$ROOT/tests/contract-check.sh" guard "$f" 2>&1)"; then
