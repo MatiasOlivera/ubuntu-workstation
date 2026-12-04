@@ -6,7 +6,7 @@
 set -u
 
 root=${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
-setup_root="$root/setup"
+provision_root="$root/provision"
 
 status=0
 declare -A seen=()
@@ -16,8 +16,8 @@ fail() {
 	status=1
 }
 
-for tree in application setup-step; do
-	tree_root="$setup_root/$tree"
+for tree in application task; do
+	tree_root="$provision_root/$tree"
 	[[ -d $tree_root ]] || continue
 	while IFS= read -r manifest; do
 		cap_dir=${manifest%/*}

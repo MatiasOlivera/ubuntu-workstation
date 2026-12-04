@@ -2,7 +2,7 @@
 
 ## Architecture
 
-Documentation and tracker work only. No file under `setup/`, `dotfiles/` or
+Documentation and tracker work only. No file under `provision/`, `dotfiles/` or
 `tests/` changes, and no new test harness is introduced. The base tip is
 `bdfaaf8687c6015daae599ccdd6e5feb5b847a3a`; re-check it before the first edit.
 
@@ -32,7 +32,7 @@ Components, in dependency order:
    states only its current install method. ollama and cursor-cli are excluded:
    they already have entries in the integrity-exception register.
 
-Confirmed deviation list (from a `grep` over `setup/` at the base tip;
+Confirmed deviation list (from a `grep` over `provision/` at the base tip;
 re-check each before filing): chrome, discord, obsidian, gitkraken, handy, orca
 (raw `.deb`); bw, postman (snap); obs (flatpak); chezmoi, openusage, oh-my-zsh,
 homebrew (unverifiable script, no exception entry). No script is edited to carry
@@ -87,7 +87,7 @@ follow-up" scenario in `spec.md`. No code interface changes.
   `docs/decisions/` immediately before creating the record.
 - Three prose pointers (skill, AGENTS.md, README) can drift apart. Only the
   skill carries the rungs; the other two are one-line links.
-- If any `setup/` file is touched by accident, the docs-only verification is no
+- If any `provision/` file is touched by accident, the docs-only verification is no
   longer sufficient; run the full static, Docker and VM chain instead.
 - Verified-artifact installs need publisher integrity material. If a publisher
   stops providing it, the step fails closed by the existing contract; that is
@@ -99,7 +99,7 @@ follow-up" scenario in `spec.md`. No code interface changes.
   `git rev-parse HEAD`. Verification: re-check before editing.
 - ADR 0003 and 0007 already carry the integrity rules. Source: their files in
   `docs/decisions/`. Verification: the new record only refers to them.
-- The 13 deviations are current at the base tip. Source: `grep` over `setup/`
+- The 13 deviations are current at the base tip. Source: `grep` over `provision/`
   plus `docs/integrity-exceptions.md`. Verification: re-read each script before
   filing its issue.
 - `tests/test.sh` discovers plain documentation changes safely on a trusted

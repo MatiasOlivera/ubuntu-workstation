@@ -6,8 +6,8 @@ Issue: [#8](https://github.com/MatiasOlivera/ubuntu-config/issues/8)
 
 The issue asks for one documented policy per language ecosystem so future setup
 scripts do not each invent a manager choice. At the current base (`bdfaaf8`),
-`setup/development/uv.sh` already installs a checksum-verified uv and
-`setup/install.sh` runs it, but the older `setup/essentials/pip.sh` and
+`provision/development/uv.sh` already installs a checksum-verified uv and
+`provision/install.sh` runs it, but the older `provision/essentials/pip.sh` and
 `pipx.sh` are still installed while no script calls either. `dotfiles/dot_zshrc`
 carries bun completions and `BUN_INSTALL` exports while no script installs bun.
 
@@ -98,14 +98,14 @@ Scenario: live policy document records the picks and alternatives
 
 - [ ] Add pnpm and bun following the install-package contract: one
       source-only script per manager with an `install_*` guard and `*_version()`
-      function, wired into `setup/install.sh` (source + step), plus `src`/`chk`
+      function, wired into `provision/install.sh` (source + step), plus `src`/`chk`
       rows in `reports/versions.sh` and README mentions.
 - [ ] Verify each downloaded artifact against available publisher or release
       integrity material before installing; fail closed on missing or
       mismatched checksum, transport failure, or missing asset. Never execute a
       remote install script.
 - [ ] Keep every existing install script source-only, rerun-safe, and wired
-      through `setup/install.sh` or `setup/post-install.sh`.
+      through `provision/install.sh` or `provision/post-install.sh`.
 - [ ] Keep pip.sh, pipx.sh, fnm, and the bun lines in `dot_zshrc` unchanged;
       this issue changes policy docs and adds two managers, not removals.
 - [ ] Cover both new install paths with self-contained, network-stubbed

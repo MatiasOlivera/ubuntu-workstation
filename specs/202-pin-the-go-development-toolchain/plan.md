@@ -52,7 +52,7 @@ Sequence:
    why the pin exists without restating the version (the code owns that fact).
    Add rules to `AGENTS.md`: `README.md`
    requires explicit authorization before modification, and docs state why
-   while code is the source of truth for what. No `setup/` file changes; no
+   while code is the source of truth for what. No `provision/` file changes; no
    workstation dependency.
 
 ## Data models

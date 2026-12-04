@@ -15,16 +15,16 @@ environment.
 | `reports/config.sh`          | Configuration rows from paired guard functions and chezmoi verify    |
 | `reports/summary.sh`         | Turn result lines into the overall statement; exit 0                  |
 | `reports/gaps.sh`            | Unchanged, standalone decision-support inventory                      |
-| `setup/*.sh`                 | Host the read-only guard functions beside their `config_*` steps     |
-| `setup/install.sh`, `post-install.sh` | Call the entry point instead of `versions.sh`                 |
+| `provision/*.sh`                 | Host the read-only guard functions beside their `config_*` steps     |
+| `provision/install.sh`, `post-install.sh` | Call the entry point instead of `versions.sh`                 |
 | `tests/reports/*.bats`       | Hermetic coverage of each report and the entry point                  |
 | `tests/test.sh`              | One Multipass assertion that the verdict is present after both phases |
 
 Data flow:
 
 ```
-setup/install.sh  ─┐
-setup/post-install.sh ─┴─> report.sh
+provision/install.sh  ─┐
+provision/post-install.sh ─┴─> report.sh
                             ├─ versions.sh ── app rows ──┐
                             ├─ config.sh ─── config rows ┼─> results file -> summary.sh
                             └─ summary.sh <-─────────────┘
@@ -121,15 +121,15 @@ State vocabulary for table rows:
 
 ## Assumptions
 
-- Setup phases call the version report today: `setup/install.sh:170` and
-  `setup/post-install.sh:52`. Verification: the wiring task changes only those
+- Setup phases call the version report today: `provision/install.sh:170` and
+  `provision/post-install.sh:52`. Verification: the wiring task changes only those
   two lines; full gate and e2e still run both phases.
 - Version functions are the single source used by install guards and the
   report: `reports/versions.sh:28-31` and the install scripts' `*_version()`
   definitions. Verification: the coverage test fails when a `chk` row is
   missing.
 - `config_deja_vu` no-ops without `gnome-extensions`:
-  `setup/desktop-apps/gnome-extensions/deja-vu.sh`. Verification: e2e verdict
+  `provision/desktop-apps/gnome-extensions/deja-vu.sh`. Verification: e2e verdict
   is complete with its row `NOT VERIFIABLE`.
 - Read-only chezmoi verification and the `--source` flag: Context7
   `/websites/chezmoi_io`, queried 2026-11-30. Verification: bats stubs a
@@ -137,5 +137,5 @@ State vocabulary for table rows:
 - Report scripts always exit 0: `.agents/skills/reports/SKILL.md`. Verification:
   every new bats case asserts status 0 with missing or mismatched fixtures.
 - No observability consumer hard-codes the `versions` step label:
-  `setup/shared/observability.sh` and `tests/observability/` use recorded step
+  `provision/shared/observability.sh` and `tests/observability/` use recorded step
   data generically. Verification: full gate with the e2e observability checks.

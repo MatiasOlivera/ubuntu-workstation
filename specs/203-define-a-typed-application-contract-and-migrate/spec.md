@@ -11,15 +11,15 @@ branch.
 The approach was settled with the owner before specification: define a typed
 application contract as source-only Go, implement the new metadata-resolution
 path from scratch against the domain models, and verify behavior parity with
-the current scripts. `setup/` and what it installs stay unchanged; no Go enters
+the current scripts. `provision/` and what it installs stay unchanged; no Go enters
 the install path and no binary is distributed here (that remains #210).
 
 The application model was refined during planning: scripts with several products
 or components map to several Applications, imperative work outside application
-installation is a Setup step, and credential sync is an exception left out of
+installation is a Task, and credential sync is an exception left out of
 scope. `Application` is a struct with an install-method value, not an interface.
-A Setup step has `Name`, `Target` and `Guard` properties and an `Apply`
-capability, as recorded in `docs/domain/setup-step.md`. Packages follow the
+A Task has `Name`, `Target` and `Guard` properties and an `Apply`
+capability, as recorded in `docs/domain/task.md`. Packages follow the
 domain (`app`, `artifact`, `integrity`, `metadata`), with `workstation/internal/resolve` as
 the metadata-resolution layer between the CLI and those models.
 
@@ -72,7 +72,7 @@ Scenario: multi-product scripts map to several applications
 Scenario: setup steps are not applications
   Given an imperative step that sets a machine default during setup
   When I read the domain model
-  Then it is a Setup step
+  Then it is a Task
   And it is not an Application
 
 Scenario: migrated parsers resolve metadata the same way
@@ -143,7 +143,7 @@ Scenario: the installed workstation gains no development toolchain
       runner tiers, with Go checks in local gate and CI.
 - [ ] `Application` is a struct with an install-method value; multi-product
       scripts map to several Applications; imperative work outside application
-      installation is a Setup step; credential sync is out of scope.
+      installation is a Task; credential sync is out of scope.
 - [ ] Go packages follow the domain: `workstation/internal/app`, `workstation/internal/artifact`,
       `workstation/internal/integrity`, `workstation/internal/metadata`, with `workstation/internal/resolve` as the
       resolution layer.
@@ -164,16 +164,16 @@ Scenario: the installed workstation gains no development toolchain
       record. Documentation lands with behavior.
 - [ ] Out of scope: changing install behavior or installed applications;
       resumable installs; verified binary distribution; physical splits of
-      setup scripts (deferred to #190); rewriting `setup/` in Go or Python.
+      setup scripts (deferred to #190); rewriting `provision/` in Go or Python.
 
 ## Assumptions
 
-- The domain vocabulary is in `docs/domain/`: Application, Setup step, Artifact,
+- The domain vocabulary is in `docs/domain/`: Application, Task, Artifact,
   Integrity, Checksums file, Metadata and its three forms. Source: committed
   files on this branch; verification: each contract type traces to one model.
-- The setup tree has roughly 47 application scripts with shared
+- The provisioning tree has roughly 47 application scripts with shared
   `install_<pkg>` / `<pkg>_version` conventions and several multi-product
-  exceptions. Source: the `setup/` tree; verification: each Application entry
+  exceptions. Source: the `provision/` tree; verification: each Application entry
   maps to existing function pairs without changing the scripts.
 - #204 ships a source-only Go CLI with delivery deferred to #210 (ADR 0021);
   ADR 0023 will record the new commands. Source: those decision records;

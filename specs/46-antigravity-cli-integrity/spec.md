@@ -4,7 +4,7 @@
 
 Issue: [#46](https://github.com/MatiasOlivera/ubuntu-config/issues/46)
 
-`setup/development/antigravity-cli.sh` currently pipes Google's remote
+`provision/development/antigravity-cli.sh` currently pipes Google's remote
 `install.sh` into Bash. That executes mutable remote code during setup without
 checking its integrity, contrary to constitution axiom 3 and
 `docs/decisions/0003-remote-installer-integrity.md`.

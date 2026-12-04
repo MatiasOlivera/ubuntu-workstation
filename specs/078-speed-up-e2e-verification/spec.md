@@ -195,8 +195,8 @@ Scenario: static gate stays green
 
 - [ ] Phase 1 scope was the provisioned dashboard, observability helper, both
       setup entry scripts, the cookbook and hermetic emission tests; it is done.
-- [ ] Phase 2 scope is the two stream redirections in `setup/install.sh` and
-      `setup/post-install.sh`, one hermetic regression test, the e2e harness
+- [ ] Phase 2 scope is the two stream redirections in `provision/install.sh` and
+      `provision/post-install.sh`, one hermetic regression test, the e2e harness
       only if the measured fix requires it, and agent-facing docs if the
       workflow changes. No dashboard, CI workflow or VM naming changes.
 - [ ] The stream fix applies to every setup run, while the measured win is

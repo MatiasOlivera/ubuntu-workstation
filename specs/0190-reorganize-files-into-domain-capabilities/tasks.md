@@ -9,13 +9,13 @@
 | 5   | [x]  | Red: write a text-only manifest validator fixture for malformed rows, duplicate labels and checkers owned by another capability | - | Automated | `tests/reports/manifests.bats` fails before the validator exists |
 | 6   | [x]  | Implement the manifest validator and pass its fixtures | 5 | Automated | `tests/reports/manifests.bats` |
 | 7   | [x]  | Add the Repository domain model and its index entry | - | Manual | `docs/domain/AGENTS.md` review: concept only, no implementation detail |
-| 8   | [x]  | Move the eight repository definitions to `setup/repository/<repo>/` and update phase sources and relative helper sources | 4 | Automated | `tests/setup/shared/apt-source.bats`; `tests/test.sh` sourced and source-only tiers |
-| 9   | [x]  | Move single-product scripts to `setup/application/<product>/`, preserving function names and step labels | 8 | Automated | `tests/test.sh` sourced, source-only and guard tiers; per-product bats |
+| 8   | [x]  | Move the eight repository definitions to `provision/repository/<repo>/` and update phase sources and relative helper sources | 4 | Automated | `tests/setup/shared/apt-source.bats`; `tests/test.sh` sourced and source-only tiers |
+| 9   | [x]  | Move single-product scripts to `provision/application/<product>/`, preserving function names and step labels | 8 | Automated | `tests/test.sh` sourced, source-only and guard tiers; per-product bats |
 | 10  | [x]  | Split `cursor.sh` into `cursor-cli` and `cursor-ide`, leaving the repository function with the IDE | 8 | Automated | `cursor.bats`; `tests/reports/versions.bats` |
 | 11  | [x]  | Red: add a stubbed Flatpak test for the plugins product, then split `obs.sh` into `obs` and `obs-plugins` | 8 | Automated | new `obs.bats`; `tests/reports/versions.bats` |
-| 12  | [x]  | Split `docker.sh` into `docker` and `docker-compose`, keeping the shared repository in `setup/repository/docker/` | 8 | Automated | `tests/setup/development/docker.bats`; `tests/reports/versions.bats` |
+| 12  | [x]  | Split `docker.sh` into `docker` and `docker-compose`, keeping the shared repository in `provision/repository/docker/` | 8 | Automated | `tests/setup/development/docker.bats`; `tests/reports/versions.bats` |
 | 13  | [x]  | Move each config script into its product's application capability | 9 | Automated | `tests/reports/config.bats`; `tests/test.sh` guard tier |
-| 14  | [x]  | Move `credential-sync.sh` to `setup/setup-step/`, keeping its advisory invocation | 9 | Automated | `tests/setup/security/credential-sync.bats` |
+| 14  | [x]  | Move `credential-sync.sh` to `provision/task/`, keeping its advisory invocation | 9 | Automated | `tests/setup/security/credential-sync.bats` |
 | 15  | [x]  | Move capability bats tests beside their scripts and extend `tests/test.sh` functional discovery to the capability trees | 9, 10, 11, 12, 13, 14 | Automated | `tests/test.sh` functional tier; `tests/reports/coverage.bats` |
 | 16  | [x]  | Move metadata parsers and their tests into their capabilities and extend unittest discovery to the capability trees | 15 | Automated | `python3 -m unittest discover` tier in `tests/test.sh` |
 | 17  | [x]  | Replace the central `src`/`chk` lists in `reports/versions.sh` and `reports/config.sh` with manifest discovery | 6, 15, 16 | Automated | `tests/reports/versions.bats`, `tests/reports/config.bats`, `tests/reports/summary.bats` |

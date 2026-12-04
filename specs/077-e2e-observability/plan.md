@@ -6,7 +6,7 @@
 host
   tests/test.sh --vm
     ├─ derive run id, host address, E2E_OBSERVABILITY_DIR (XDG fallback)
-    ├─ tests/e2e-observability.sh <phase> multipass exec ... setup/install.sh
+    ├─ tests/e2e-observability.sh <phase> multipass exec ... provision/install.sh
     │    ├─ tee transcript to host record dir (status preserved)
     │    ├─ VM writes spans.jsonl, logs/<span_id>.log, run.json, summary.tsv
     │    └─ copy VM record dir out after each phase and on failure trap
@@ -20,15 +20,15 @@ host
                          └─ Grafana (waterfall, logs, dashboards)
 
 VM (only while e2e observability is enabled)
-  setup/shared/observability.sh  span/log/byte emitters + no-op defaults
-  setup/shared/steps.sh          guarded hooks around existing step timing
+  provision/shared/observability.sh  span/log/byte emitters + no-op defaults
+  provision/shared/steps.sh          guarded hooks around existing step timing
   PATH shims: curl, wget, git, sudo
     ├─ curl/wget/git → download child spans + /proc/net/dev delta
     └─ sudo apt|apt-get|snap|flatpak → package-manager child spans
   app-paths.tsv → du per declared path; dpkg-query diff per step
 ```
 
-Instrumentation lives only in `setup/shared/` (exempt from the sourced and
+Instrumentation lives only in `provision/shared/` (exempt from the sourced and
 source-only contract checks) and in new `tests/observability/` assets; no new
 setup library outside `shared/` is added. When observability is not
 initialized, every hook is a no-op and `step()`/`advisory_step()` take their
@@ -102,7 +102,7 @@ the collector inside the VM (Docker is not installed until late in the run).
 - e2e runs two opaque install commands and only prints per-phase times:
   `tests/test.sh:57-65`, `tests/test.sh:200-214`, total at `tests/test.sh:224`.
 - Per-step timing and failure output already exists and must be preserved:
-  `setup/shared/steps.sh:8-23`, `setup/shared/steps.sh:26-33`; format declared
+  `provision/shared/steps.sh:8-23`, `provision/shared/steps.sh:26-33`; format declared
   stable in `specs/030-surface-failed-install-steps/plan.md:64-66` and
   `specs/082-chezmoi-apply-prompts-on-rerun/plan.md:49`.
 - Existing whole-run log helper and its sole agent-facing references:
@@ -110,15 +110,15 @@ the collector inside the VM (Docker is not installed until late in the run).
   `.agents/skills/run-tests/SKILL.md:8-18`. Historical spec references in
   `specs/080-*` are left untouched as records of past work.
 - Static check coverage: `tests/test.sh:82-141` builds `ALL_SCRIPTS` from
-  `setup/**/*.sh`; helpers are exempt from the sourced/source-only checks but
+  `provision/**/*.sh`; helpers are exempt from the sourced/source-only checks but
   included in `bash -n` and shellcheck. Functional checks auto-run every
   `tests/**/*-test.sh` at `tests/test.sh:143-151`.
 - XDG variables are already used in this repo:
-  `setup/desktop-apps/anythingllm.sh:8`, `dotfiles/dot_zshrc:4`.
+  `provision/desktop-apps/anythingllm.sh:8`, `dotfiles/dot_zshrc:4`.
 - No shared download helper exists; download patterns are per-installer
   (`curl | sh`, `.deb` + apt, verified artifacts, keys, fonts, git clone) and
   apt/snap/flatpak bundle download and install internally (exploration of
-  `setup/`). Shims at the common command boundary avoid editing ~30 installers.
+  `provision/`). Shims at the common command boundary avoid editing ~30 installers.
 - Disk snapshot spike: `dpkg-query` ~19.6 ms, `du` over real roots ~7.2 s;
   manifest `du` ~3.5-14.4 ms in a controlled sandbox. Source: read-only spike
   run during specification; reproducible from the recorded commands.

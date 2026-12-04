@@ -4,13 +4,13 @@
 
 Issue: #6
 
-`setup/development/copilot.sh` installs GitHub Copilot CLI by piping a remote
+`provision/development/copilot.sh` installs GitHub Copilot CLI by piping a remote
 installer script (`https://gh.io/copilot-install`) straight into `bash`. The
 served file is mutable branch content with no local pinning, GitHub publishes no
 checksum or signature for it, and there is no `pipefail` — a failed or
 truncated download still executes whatever bytes arrived. If the publisher or
 the delivery path is compromised, arbitrary code runs on the setup host one
-step from root (the sudo keepalive is live during `setup/install.sh`), with SSH
+step from root (the sudo keepalive is live during `provision/install.sh`), with SSH
 keys, the keyring, and any exported GitHub token in reach. HTTPS alone does not
 pin content. The goal is to remove the unverifiable-remote-code execution
 surface, not to defend against every publisher compromise.
@@ -70,7 +70,7 @@ Scenario: unsupported machine
 
 Scenario: failure is contained to its step
   Given Copilot integrity verification fails for any reason
-  When the full `setup/install.sh` run executes
+  When the full `provision/install.sh` run executes
   Then only the Copilot step reports the failure
   And later setup steps still run
 ```
@@ -86,7 +86,7 @@ Scenario: failure is contained to its step
 - [ ] Rerun-safe and source-only per AGENTS.md: the script defines its
       install/version functions without running them when sourced; standalone
       execution keeps the existing dispatcher contract.
-- [ ] Integration points: `setup/install.sh` step and `reports/versions.sh`
+- [ ] Integration points: `provision/install.sh` step and `reports/versions.sh`
       rows keep working unchanged; the functional test
       `tests/setup/development/copilot-test.sh` runs hermetically (stubbed
       network, temp `PREFIX`, no system writes) and is picked up by
@@ -94,7 +94,7 @@ Scenario: failure is contained to its step
 - [ ] Support matrix: `copilot-linux-x64`, `copilot-linux-arm64`,
       `copilot-darwin-x64`, `copilot-darwin-arm64` artifacts.
 - [ ] Install location: system-wide `/usr/local/bin` by default (sudo is
-      already kept alive during `setup/install.sh`), overridable via the
+      already kept alive during `provision/install.sh`), overridable via the
       installer's documented `PREFIX` knob.
 - [ ] Failure semantics: a verification failure fails the step loudly and
       lets the rest of the run continue — same per-step behavior as today; no

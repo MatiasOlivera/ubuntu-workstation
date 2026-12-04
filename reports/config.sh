@@ -5,8 +5,8 @@
 # (dynamic sources are repo-local; guard functions are called by name)
 
 CONFIG_DIR="$(cd "$(dirname "$0")" && pwd)"
-SETUP_DIR="$CONFIG_DIR/../setup"
-for script in "$SETUP_DIR"/application/*/*.sh "$SETUP_DIR"/setup-step/*/*.sh; do
+PROVISION_DIR="$CONFIG_DIR/../provision"
+for script in "$PROVISION_DIR"/application/*/*.sh "$PROVISION_DIR"/task/*/*.sh; do
 	[[ -f $script ]] || continue
 	source "$script" || true
 done
@@ -70,7 +70,7 @@ printf '| Config | Status |\n'
 printf '|---|---|\n'
 chk_config "dotfiles" dotfiles_config_guard
 chk_config "git-identity" git_identity_config_guard
-for manifest in "$SETUP_DIR"/application/*/report.tsv "$SETUP_DIR"/setup-step/*/report.tsv; do
+for manifest in "$PROVISION_DIR"/application/*/report.tsv "$PROVISION_DIR"/task/*/report.tsv; do
 	[[ -f $manifest ]] || continue
 	while IFS=$'\t' read -r kind label checker; do
 		[[ $kind == config ]] && chk_config "$label" "$checker"
@@ -80,7 +80,7 @@ done
 printf '\n| Informational | Status |\n'
 printf '|---|---|\n'
 printf '| credential-sync | advisory: interactive vault sign-in |\n'
-printf '| manual-steps | see setup/manual-steps.md |\n'
+printf '| manual-steps | see provision/manual-steps.md |\n'
 
 if [[ -n ${UW_REPORT_RESULTS:-} ]]; then
 	missing="$(IFS=,; printf '%s' "${config_missing[*]}")"

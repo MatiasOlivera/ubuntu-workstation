@@ -2,7 +2,7 @@
 
 `dotfiles/` is a chezmoi source state: `dot_*` files map to `$HOME`, and `*.tmpl`
 files are rendered from `~/.config/chezmoi/chezmoi.toml`. Apply it with
-`chezmoi apply --source dotfiles/`; `setup/install.sh` does this as part of setup.
+`chezmoi apply --source dotfiles/`; `provision/install.sh` does this as part of setup.
 
 ## Secrets
 

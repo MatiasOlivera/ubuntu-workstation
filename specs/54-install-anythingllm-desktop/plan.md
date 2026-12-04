@@ -3,7 +3,7 @@
 ## Architecture
 
 One new script plus three wiring edits. Nothing else in the install pipeline
-changes: `setup/install.sh` sources and steps it (`:51`, `:114`, desktop-apps
+changes: `provision/install.sh` sources and steps it (`:51`, `:114`, desktop-apps
 phase after obsidian), `reports/versions.sh` gains a `src`/`chk` pair (`:49`,
 `:98`), `reports/gaps.sh` classifies the artifact as managed, and
 `README.md` lists the app.
@@ -45,7 +45,7 @@ Design properties:
   an existing profile or `.desktop` file belongs to the user (their machine may
   have run the vendor installer). AppArmor degrades to `skip:`/`warn:` because
   a non-AppArmor host is a supported configuration, not a failure.
-- No EXIT trap is set: `setup/install.sh` owns the process trap for the sudo
+- No EXIT trap is set: `provision/install.sh` owns the process trap for the sudo
   keepalive, and `step` containment must stay intact.
 
 ## Data models
@@ -93,7 +93,7 @@ Repo contract (inbound, per AGENTS.md / `install-package` skill):
   `anythingllm_*`, which matches no dispatcher pattern (`install_*`/`config_*`/
   `*_version`), so they cannot be routed to as phantom `<component> <command>`
   targets and `tests/test.sh` stays green on the source-only checks.
-- Standalone interface: `bash setup/desktop-apps/anythingllm.sh install|version`.
+- Standalone interface: `bash provision/desktop-apps/anythingllm.sh install|version`.
 - stdout markers: `skip: anythingllm already installed (<ver>)`,
   `skip: apparmor not detected (…)`, `warn: apparmor_parser missing; …`,
   `warn: profile written but not loaded: …`
@@ -126,7 +126,7 @@ table so a mis-parse shows up as a failed row rather than a silent gap list.
    in the spec phase (issue #54 defines intent only; the how is decided here).
 2. Functional test (red): fresh-install, digest-mismatch, null-digest,
    absent-asset, arm64 and marker scenarios all fail against the empty repo.
-3. `setup/desktop-apps/anythingllm.sh` (green) + wiring in `install.sh`,
+3. `provision/desktop-apps/anythingllm.sh` (green) + wiring in `install.sh`,
    `versions.sh`, `README.md`.
 4. `reports/gaps.sh` fixes so the managed AppImage stops reporting as a gap:
    candidates reduced to basenames line-wise (`xargs -n1` split paths on
@@ -194,5 +194,5 @@ assumptions remain.
   and the `.desktop` keys copied here, and pulls lemond/llama.cpp/ollama bundles
   (~2 GB). Evidence: the script fetched from the CDN, plus the release asset list.
 - `libfuse2t64` (needed to run an AppImage) is installed earlier in the same run
-  by `setup/essentials/fuse.sh`; `python3` is in the vendored desktop baseline
+  by `provision/essentials/fuse.sh`; `python3` is in the vendored desktop baseline
   manifest and in `tests/Dockerfile`. Evidence: those files.

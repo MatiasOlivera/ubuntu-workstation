@@ -46,7 +46,7 @@ declared tool is checked, a missing or wrong tool fails by name, and no tier rep
 silent skip. Acceptance scenarios map as follows: fresh-checkout and single-environment
 scenarios → CI job and dev container wiring plus the guard test; missing-tool scenario →
 fail-closed facade changes; host-requirements and unchanged-state scenarios → docs and the
-absence of `setup/`/`dotfiles/` edits; relocated-definition scenario → path updates and
+absence of `provision/`/`dotfiles/` edits; relocated-definition scenario → path updates and
 the guard test's stale-path check.
 
 ## Decisions

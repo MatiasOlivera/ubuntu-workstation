@@ -113,7 +113,7 @@ Scenario: the installed workstation is unchanged
       system-mutating install.
 - [ ] The full test gate stays green.
 - [ ] Documentation changes land in the same change as the behavior.
-- [ ] Out of scope: changing `setup/` or what it installs, building a CLI,
+- [ ] Out of scope: changing `provision/` or what it installs, building a CLI,
       migrating existing tooling, adding a dev container or a version manager,
       and adding Go source or dependencies.
 

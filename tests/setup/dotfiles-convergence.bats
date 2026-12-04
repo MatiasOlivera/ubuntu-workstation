@@ -38,7 +38,7 @@ STUB
 	export PATH="$T/stubs:$PATH"
 	export OMZ_ARGS_FILE="$T/omz-args"
 
-	source "$ROOT/setup/application/oh-my-zsh/oh-my-zsh.sh"
+	source "$ROOT/provision/application/oh-my-zsh/oh-my-zsh.sh"
 
 	run install_oh_my_zsh 2>&1
 	rc=$status
@@ -79,5 +79,5 @@ teardown() {
 }
 
 @test 'the chezmoi step applies dotfiles with --force' {
-	grep -qF 'chezmoi apply --force --source' "$ROOT/setup/install.sh" || diagnose 'chezmoi step: missing --force on the apply command'
+	grep -qF 'chezmoi apply --force --source' "$ROOT/provision/install.sh" || diagnose 'chezmoi step: missing --force on the apply command'
 }

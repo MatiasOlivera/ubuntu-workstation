@@ -4,7 +4,7 @@
 # step runs. No network, no apt, no host changes.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-SRC="$ROOT/setup/post-install.sh"
+SRC="$ROOT/provision/post-install.sh"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

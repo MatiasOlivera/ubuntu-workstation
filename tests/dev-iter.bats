@@ -11,11 +11,11 @@ setup() {
 	REPO="$T/repo"
 	LOG="$T/multipass.log"
 
-	mkdir -p "$REPO/setup/application/example" "$T/state"
-	printf '#!/usr/bin/env bash\n' > "$REPO/setup/application/example/foo.sh"
-	printf '#!/usr/bin/env bash\n' > "$REPO/setup/application/example/baz.sh"
+	mkdir -p "$REPO/provision/application/example" "$T/state"
+	printf '#!/usr/bin/env bash\n' > "$REPO/provision/application/example/foo.sh"
+	printf '#!/usr/bin/env bash\n' > "$REPO/provision/application/example/baz.sh"
 	git -C "$REPO" init -q
-	git -C "$REPO" add setup
+	git -C "$REPO" add provision
 	git -C "$REPO" -c user.name=Test -c user.email=test@example.com commit -qm init
 
 	printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "$MULTIPASS_LOG"\n' > "$T/multipass"
@@ -28,7 +28,7 @@ setup() {
 	seed_status=$status
 	seed_output=$output
 
-	printf '#!/usr/bin/env bash\necho changed\n' > "$REPO/setup/application/example/foo.sh"
+	printf '#!/usr/bin/env bash\necho changed\n' > "$REPO/provision/application/example/foo.sh"
 	run bash "$HELPER"
 	run_status=$status
 	run_output=$output

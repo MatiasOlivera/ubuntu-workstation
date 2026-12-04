@@ -36,13 +36,13 @@ printf '|---|---|\n'
 # capability manifests. The source-only gate rejects top-level commands,
 # so sourcing a library script has no side effects.
 VERIFY_DIR="$(cd "$(dirname "$0")" && pwd)"
-SETUP_DIR="$VERIFY_DIR/../setup"
-for script in "$SETUP_DIR"/application/*/*.sh "$SETUP_DIR"/setup-step/*/*.sh; do
+PROVISION_DIR="$VERIFY_DIR/../provision"
+for script in "$PROVISION_DIR"/application/*/*.sh "$PROVISION_DIR"/task/*/*.sh; do
 	[[ -f $script ]] || continue
 	source "$script" || true
 done
 
-for manifest in "$SETUP_DIR"/application/*/report.tsv "$SETUP_DIR"/setup-step/*/report.tsv; do
+for manifest in "$PROVISION_DIR"/application/*/report.tsv "$PROVISION_DIR"/task/*/report.tsv; do
 	[[ -f $manifest ]] || continue
 	while IFS=$'\t' read -r kind label checker; do
 		[[ $kind == version ]] && chk "$label" "$checker"

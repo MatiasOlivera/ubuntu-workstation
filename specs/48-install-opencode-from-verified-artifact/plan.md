@@ -2,9 +2,9 @@
 
 ## Architecture
 
-Change `setup/development/opencode.sh` and add the hermetic functional test
-`tests/setup/development/opencode-test.sh`. `setup/install.sh` already sources
-the script and runs `install_opencode` (`setup/install.sh:73,139`);
+Change `provision/development/opencode.sh` and add the hermetic functional test
+`tests/setup/development/opencode-test.sh`. `provision/install.sh` already sources
+the script and runs `install_opencode` (`provision/install.sh:73,139`);
 `reports/versions.sh` already sources it and checks `opencode_version`
 (`reports/versions.sh:69,121`). The test runner automatically executes each
 `*-test.sh` under `tests/` (`tests/test.sh:144-152`). No wiring changes are
@@ -31,7 +31,7 @@ Install flow:
    move it into place. The V2 upstream installer uses this install directory;
    the existing zsh config adds it to `PATH` (`dotfiles/dot_zshrc:150-151`).
 5. Keep install internals in a subshell, matching the Copilot installer
-   pattern, so temporary cleanup does not replace `setup/install.sh`'s EXIT
+   pattern, so temporary cleanup does not replace `provision/install.sh`'s EXIT
    trap. The outer function removes the temporary directory and returns the
    inner status.
 

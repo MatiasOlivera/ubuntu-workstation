@@ -29,6 +29,6 @@ teardown() {
 	actual=$(bash -c '
 		source "$1"
 		"$2"
-	' _ "$ROOT/setup/application/opencode/opencode.sh" opencode_version 2>/dev/null)
+	' _ "$ROOT/provision/application/opencode/opencode.sh" opencode_version 2>/dev/null)
 	[[ $actual == *"v2.4.1"* ]] || diagnose "opencode: not detected (got: ${actual:-nothing})"
 }

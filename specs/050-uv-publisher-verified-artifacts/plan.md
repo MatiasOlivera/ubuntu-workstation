@@ -2,9 +2,9 @@
 
 ## Architecture
 
-Three code files change: `setup/development/uv.sh`, a new
-`setup/development/uv_release.py` helper, and the new hermetic test; the
-wiring is already in place. `setup/install.sh`
+Three code files change: `provision/development/uv.sh`, a new
+`provision/development/uv_release.py` helper, and the new hermetic test; the
+wiring is already in place. `provision/install.sh`
 sources `development/uv.sh` and calls `step install_uv`, and
 `reports/versions.sh` has both `src development/uv.sh` and
 `chk "uv" uv_version` (observed at base tip `1b7e335`). No changes to those
@@ -88,7 +88,7 @@ format or state file is introduced.
 - Resolve the tag from the GitHub `releases/latest` API rather than the
   `Location` header of a redirect. Human decision after noting a redirect can
   point somewhere other than a tag; the API exposes `tag_name` explicitly.
-  `python3` is already used by `setup/development/antigravity_cli_metadata.py`
+  `python3` is already used by `provision/development/antigravity_cli_metadata.py`
   and installed in `tests/Dockerfile`.
 - Install both `uv` and `uvx` to preserve upstream installer behavior. Human
   decision; both binaries are present in the release tarball.
@@ -119,7 +119,7 @@ format or state file is introduced.
   `tar -tzf` listing). Verification: re-check the selected release at
   implementation time; any change is a named failure, not a silent install.
 - `python3` is present in the build and test images
-  (`setup/development/antigravity_cli_metadata.py`, `tests/Dockerfile:3`).
+  (`provision/development/antigravity_cli_metadata.py`, `tests/Dockerfile:3`).
   Verification: the functional test runs under `./tests/test.sh` and the
   isolated compose test in CI.
 - `tests/test.sh` discovers every `*-test.sh` under `tests/`

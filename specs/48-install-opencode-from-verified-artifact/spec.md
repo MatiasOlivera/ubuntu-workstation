@@ -4,7 +4,7 @@
 
 Issue: [#48](https://github.com/MatiasOlivera/ubuntu-config/issues/48)
 
-`setup/development/opencode.sh` currently executes the remote installer at
+`provision/development/opencode.sh` currently executes the remote installer at
 `https://opencode.ai/install`, which is the legacy OpenCode 1 installer. The
 user's intended version is OpenCode 2. The setup step must install V2 from a
 verified artifact without executing the remote installer, consistent with

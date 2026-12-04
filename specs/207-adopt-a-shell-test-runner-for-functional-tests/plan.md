@@ -17,7 +17,7 @@ Components touched:
   into named cases with the runner's assertion vocabulary. Every existing
   case, stub, fixture and `*_SRC` override is preserved. Repo-root discovery
   uses the runner's test-file location variable rather than `$0`. Shared
-  stubs and temporary state move into per-file or per-case setup/teardown so
+  stubs and temporary state move into per-file or per-case provision/teardown so
   each case starts clean.
 - `tests/Dockerfile`: adds the runner to the apt-installed test toolchain, so
   the isolated check and every CI image build get it from the checkout.
@@ -31,7 +31,7 @@ Components touched:
   adoption).
 - `docs/decisions/0022-shell-functional-test-runner.md`: records the choice.
 
-Not touched: `setup/`, `dotfiles/`, `reports/` production scripts, Python unit
+Not touched: `provision/`, `dotfiles/`, `reports/` production scripts, Python unit
 tests, and `tests/docker/chezmoi-ignore-check.sh` (container-only, not
 facade-discovered).
 
@@ -86,7 +86,7 @@ state is introduced.
   gate must stay green.
 - Per-case process isolation can expose state that previously leaked between
   sequential checks. Mitigation: move shared stubs and fixtures into
-  setup/teardown during migration; the isolation acceptance scenario catches
+  provision/teardown during migration; the isolation acceptance scenario catches
   regressions.
 - Cases that depend on combined versus separate stdout/stderr, or on their own
   `EXIT` traps, can behave differently under the runner. Mitigation: preserve

@@ -18,7 +18,7 @@ unusable as the setup path for three independent reasons:
   axiom 3 and `docs/decisions/0003-remote-installer-integrity.md` forbid.
 - It is `set -eu` with `read -p` prompts whose number depends on on-disk state
   (existing artifact, existing AppArmor profile), so it cannot be driven
-  non-interactively from `setup/install.sh`.
+  non-interactively from `provision/install.sh`.
 - Besides the ~905 MB artifact it unconditionally downloads local-model engine
   bundles (lemond, llama.cpp CPU/Vulkan/CUDA, sometimes ollama) totalling
   roughly 2 GB.
@@ -136,7 +136,7 @@ Scenario: unsupported machine
 
 Scenario: failure is contained to its step
   Given the AnythingLLM verification fails for any reason
-  When the full `setup/install.sh` run executes
+  When the full `provision/install.sh` run executes
   Then only the AnythingLLM step reports the failure
   And later setup steps still run
 ```
@@ -154,7 +154,7 @@ Scenario: failure is contained to its step
       (`install`, `version`).
 - [ ] Cheap idempotent state (AppArmor profile, launcher entry) runs on every
       invocation but never overwrites an existing file.
-- [ ] Integration points: `setup/install.sh` step, `reports/versions.sh`
+- [ ] Integration points: `provision/install.sh` step, `reports/versions.sh`
       `src`/`chk` rows, and `reports/gaps.sh` AppImage classification all keep
       working; the functional test is picked up by `./tests/test.sh` with no
       registration.
@@ -182,7 +182,7 @@ Scenario: failure is contained to its step
   release. Source: v1.17.0 through v1.19.0 asset lists. Verification step: the
   "artifact absent from the release is rejected" scenario covers a rename.
 - The AppImage runs with `libfuse2t64`, installed by
-  `setup/essentials/fuse.sh` in the earlier essentials phase.
+  `provision/essentials/fuse.sh` in the earlier essentials phase.
 - `python3` exists for release-metadata parsing. Source: it is in the vendored
   Ubuntu desktop baseline manifest (`reports/baselines/`, `python3`) and in
   `tests/Dockerfile`. Verification step: its absence fails the step closed

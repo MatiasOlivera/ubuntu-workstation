@@ -2,10 +2,10 @@
 
 ## Architecture
 
-No setup code changes. `setup/development/ollama.sh` already executes the
+No setup code changes. `provision/development/ollama.sh` already executes the
 official installer behind the version skip guard and dispatcher, which is the
 behavior the approved spec requires; it stays exactly as it is
-(`setup/development/ollama.sh`).
+(`provision/development/ollama.sh`).
 
 The only repository change is documentation:
 

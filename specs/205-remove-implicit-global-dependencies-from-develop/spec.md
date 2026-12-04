@@ -61,7 +61,7 @@ Scenario: Host e2e requirements are visible before a VM run
   And the static checks are documented as runnable without those host tools
 
 Scenario: Installed workstation state is unchanged
-  Given a checkout with no changes under setup/ or dotfiles/
+  Given a checkout with no changes under provision/ or dotfiles/
   When the full documented gate runs
   Then no setup script mutates the host during static checks
   And the workstation state and its version report are unchanged
@@ -75,7 +75,7 @@ Scenario: The relocated environment definition resolves everywhere
 
 ## Constraints
 
-- [ ] No changes under `setup/`, `dotfiles/`, or to what the workstation installs.
+- [ ] No changes under `provision/`, `dotfiles/`, or to what the workstation installs.
 - [ ] No `README.md` modification without explicit authorization.
 - [ ] No toolchain version choice or change; existing declarations stay authoritative.
 - [ ] Checks stay hermetic and fail closed: no silent skip, no host-mutating setup on the

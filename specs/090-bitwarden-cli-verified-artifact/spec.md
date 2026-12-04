@@ -123,7 +123,7 @@ Scenario: An existing snap install is preserved
   use it instead of the digest.
 - GitHub exposes a SHA-256 digest per release asset. Source: the `sha256:` value
   shown on each release asset and the existing GitHub-fallback parser in
-  `setup/development/antigravity_cli_metadata.py`. Verification: confirm the
+  `provision/development/antigravity_cli_metadata.py`. Verification: confirm the
   digest field in a live release response during implementation.
 - `bw -v` prints a single-line version. Source: the Version Test step in
   Bitwarden's `build-cli.yml` (fetched 2026-11-26). Verification: run it against

@@ -97,7 +97,7 @@ Scenario: the full gate stays green
 - [ ] The bootstrap lives at the repository root as `uw.sh`, is invoked as `bash uw.sh`, and fetches the latest published release.
 - [ ] Bootstrap verifies with the recorded checksum before installing or executing anything and fails closed on missing or mismatching material.
 - [ ] Bootstrap is rerun-safe: an already-installed CLI is left unchanged.
-- [ ] Keep Go off the installed workstation (ADR 0020); leave `setup/`, `dotfiles/` and install behavior unchanged.
+- [ ] Keep Go off the installed workstation (ADR 0020); leave `provision/`, `dotfiles/` and install behavior unchanged.
 - [ ] No compiled binary is committed to the repository and no credential or token is stored in it.
 - [ ] `README.md` may be edited: installation instructions show the bootstrap step and one CLI command per phase. The CLI's help remains the source of truth for its command list.
 - [ ] Gate additions are hermetic: static checks read files or use stubs; no live release, network or credentials.

@@ -12,22 +12,22 @@ import (
 	"testing"
 
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/command"
-	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/setup"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/task"
 )
 
-func cliAt(t *testing.T) (exe, setupDir string) {
+func cliAt(t *testing.T) (exe, provisionDir string) {
 	t.Helper()
 	dir := t.TempDir()
-	setupDir = filepath.Join(dir, "setup")
-	if err := os.Mkdir(setupDir, 0o755); err != nil {
+	provisionDir = filepath.Join(dir, "provision")
+	if err := os.Mkdir(provisionDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return filepath.Join(dir, "uw"), setupDir
+	return filepath.Join(dir, "uw"), provisionDir
 }
 
-func writePhase(t *testing.T, setupDir, name, body string) {
+func writePhase(t *testing.T, provisionDir, name, body string) {
 	t.Helper()
-	path := filepath.Join(setupDir, name+".sh")
+	path := filepath.Join(provisionDir, name+".sh")
 	if err := os.WriteFile(path, []byte("#!/usr/bin/env bash\n"+body), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -84,8 +84,8 @@ func TestMissingAndUnknownCommandsFailWithUsage(t *testing.T) {
 }
 
 func TestPhaseDoesNotUseBashFromPATH(t *testing.T) {
-	exe, setupDir := cliAt(t)
-	writePhase(t, setupDir, "install", "printf 'real-shell'\n")
+	exe, provisionDir := cliAt(t)
+	writePhase(t, provisionDir, "install", "printf 'real-shell'\n")
 
 	binDir := t.TempDir()
 	marker := filepath.Join(t.TempDir(), "hijacked")
@@ -109,7 +109,7 @@ func TestPhaseDoesNotUseBashFromPATH(t *testing.T) {
 }
 
 func TestPhasesForwardArgsEnvironmentAndStreams(t *testing.T) {
-	exe, setupDir := cliAt(t)
+	exe, provisionDir := cliAt(t)
 	t.Setenv("CLI_TEST_VALUE", "from-test")
 
 	body := `printf 'phase:__PHASE__\n'
@@ -119,7 +119,7 @@ cat
 `
 	for _, phase := range []string{"install", "post-install"} {
 		t.Run(phase, func(t *testing.T) {
-			writePhase(t, setupDir, phase, strings.ReplaceAll(body, "__PHASE__", phase))
+			writePhase(t, provisionDir, phase, strings.ReplaceAll(body, "__PHASE__", phase))
 
 			code, stdout, stderr := invoke([]string{phase, "one", "two"}, exe, "stdin-data\n")
 			if code != 0 {
@@ -143,8 +143,8 @@ cat
 }
 
 func TestPhaseRunsWithoutExecutableBit(t *testing.T) {
-	exe, setupDir := cliAt(t)
-	path := filepath.Join(setupDir, "install.sh")
+	exe, provisionDir := cliAt(t)
+	path := filepath.Join(provisionDir, "install.sh")
 	if err := os.WriteFile(path, []byte("printf 'no-exec-bit'\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -159,8 +159,8 @@ func TestPhaseRunsWithoutExecutableBit(t *testing.T) {
 }
 
 func TestPhaseKilledBySignalReturnsFailureStatus(t *testing.T) {
-	exe, setupDir := cliAt(t)
-	writePhase(t, setupDir, "install", "kill -TERM $$\n")
+	exe, provisionDir := cliAt(t)
+	writePhase(t, provisionDir, "install", "kill -TERM $$\n")
 
 	code, _, stderr := invoke([]string{"install"}, exe, "")
 	if code != 1 {
@@ -169,8 +169,8 @@ func TestPhaseKilledBySignalReturnsFailureStatus(t *testing.T) {
 }
 
 func TestPhaseExitStatusIsForwarded(t *testing.T) {
-	exe, setupDir := cliAt(t)
-	writePhase(t, setupDir, "install", "exit 7\n")
+	exe, provisionDir := cliAt(t)
+	writePhase(t, provisionDir, "install", "exit 7\n")
 
 	code, _, _ := invoke([]string{"install"}, exe, "")
 	if code != 7 {
@@ -179,8 +179,8 @@ func TestPhaseExitStatusIsForwarded(t *testing.T) {
 }
 
 func TestMissingPhaseReportsItsPath(t *testing.T) {
-	exe, setupDir := cliAt(t)
-	expected := filepath.Join(setupDir, "install.sh")
+	exe, provisionDir := cliAt(t)
+	expected := filepath.Join(provisionDir, "install.sh")
 
 	code, stdout, stderr := invoke([]string{"install"}, exe, "")
 	if code != 1 {
@@ -195,14 +195,14 @@ func TestMissingPhaseReportsItsPath(t *testing.T) {
 }
 
 func TestArtifactResolveReportsTheSelectionWithoutInstalling(t *testing.T) {
-	exe, setupDir := cliAt(t)
+	exe, provisionDir := cliAt(t)
 	path := filepath.Join(t.TempDir(), "release.json")
 	const digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	raw := `{"tag_name":"bun-v9.9.9","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip","digest":"sha256:` + digest + `"}]}`
 	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	writePhase(t, setupDir, "install", "printf installed\n")
+	writePhase(t, provisionDir, "install", "printf installed\n")
 
 	code, stdout, stderr := invoke([]string{"artifact", "resolve", path, "bun-linux-x64.zip"}, exe, "")
 	if code != 0 {
@@ -287,7 +287,7 @@ func TestV2InstallSkipsAnInstalledApplication(t *testing.T) {
 	}
 }
 
-func TestV2InstallFetchesInParallelThenInstallsAndRunsSetupStep(t *testing.T) {
+func TestV2InstallFetchesInParallelThenInstallsAndRunsTask(t *testing.T) {
 	artifactBytes := []byte("verified artifact bytes")
 	sum := sha256.Sum256(artifactBytes)
 	digest := hex.EncodeToString(sum[:])
@@ -302,12 +302,12 @@ func TestV2InstallFetchesInParallelThenInstallsAndRunsSetupStep(t *testing.T) {
 		}
 		return artifactBytes, nil
 	}}
-	var stepCalls []string
-	step := setup.SetupStep{Name: "default login shell", Target: "zsh"}.WithRunner(func(_ context.Context, name string) (bool, error) {
-		stepCalls = append(stepCalls, name)
+	var taskCalls []string
+	installTask := task.Task{Name: "default login shell", Target: "zsh"}.WithRunner(func(_ context.Context, name string) (bool, error) {
+		taskCalls = append(taskCalls, name)
 		return name == "apply", nil
 	})
-	c.SetupSteps = []setup.SetupStep{step}
+	c.Tasks = []task.Task{installTask}
 	location := filepath.Join(t.TempDir(), "bun")
 
 	type result struct {
@@ -334,8 +334,8 @@ func TestV2InstallFetchesInParallelThenInstallsAndRunsSetupStep(t *testing.T) {
 	if !bytes.Equal(installed, artifactBytes) {
 		t.Fatalf("installed bytes = %q", installed)
 	}
-	if len(stepCalls) != 2 || stepCalls[0] != "guard" || stepCalls[1] != "apply" {
-		t.Fatalf("setup step calls = %v, want guard then apply", stepCalls)
+	if len(taskCalls) != 2 || taskCalls[0] != "guard" || taskCalls[1] != "apply" {
+		t.Fatalf("task calls = %v, want guard then apply", taskCalls)
 	}
 }
 

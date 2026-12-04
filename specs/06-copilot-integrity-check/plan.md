@@ -2,8 +2,8 @@
 
 ## Architecture
 
-One script changes: `setup/development/copilot.sh`. Everything else in the
-install pipeline (`setup/install.sh` step wiring at `:79`/`:144`, the
+One script changes: `provision/development/copilot.sh`. Everything else in the
+install pipeline (`provision/install.sh` step wiring at `:79`/`:144`, the
 dispatcher contract, `reports/versions.sh` `src`/`chk` rows at `:80`/`:131`)
 is untouched and must keep working unchanged.
 
@@ -30,7 +30,7 @@ Design properties:
 - Every step is fail-closed with an `error: copilot: …` stderr line naming the
   failed stage; partial state is never installed.
 - Workdir cleanup is explicit caller-side code, not an EXIT trap:
-  `setup/install.sh` owns the process EXIT trap for the sudo keepalive
+  `provision/install.sh` owns the process EXIT trap for the sudo keepalive
   (`install.sh:3-13`) and must not have it overwritten. The heavy lifting runs
   in a disposable subshell so `exit 1` aborts only the copilot step (spec:
   "failure is contained to its step").

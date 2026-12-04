@@ -155,12 +155,12 @@ Scenario: the full gate proves the fresh-machine claim
   queried 2026-11-30 (`verify` and global `--source` references). Verification:
   the report captures the status and still exits 0; a bats case stubs a mutating
   command and asserts it is never called.
-- Setup phases call `reports/versions.sh` today at `setup/install.sh:170` and
-  `setup/post-install.sh:52`. Verification: the wiring task changes only those
+- Setup phases call `reports/versions.sh` today at `provision/install.sh:170` and
+  `provision/post-install.sh:52`. Verification: the wiring task changes only those
   two lines and the full gate confirms both phases still run.
 - `config_deja_vu` deliberately no-ops without `gnome-extensions`, so the
   headless e2e VM cannot verify that item. Source:
-  `setup/desktop-apps/gnome-extensions/deja-vu.sh` (`config_deja_vu`).
+  `provision/desktop-apps/gnome-extensions/deja-vu.sh` (`config_deja_vu`).
   Verification: the e2e verdict is complete with that row `NOT VERIFIABLE`.
 - Reports always exit 0 by convention. Source: `.agents/skills/reports/SKILL.md`
   (`versions.sh` and `gaps.sh` are report-only). Verification: every new

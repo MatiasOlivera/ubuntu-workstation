@@ -29,5 +29,5 @@ the pinned Go check and unit tests, Python unit tests, and every functional test
 
 - Check tiers and scoped commands: [tests/README.md](tests/README.md).
 - Go toolchain pin: `go.mod`; environment choice: ADR 0020 and ADR 0024.
-- Install-time behavior: `setup/`, `dotfiles/` and their own policies; it is not
+- Install-time behavior: `provision/`, `dotfiles/` and their own policies; it is not
   changed by development tooling work.

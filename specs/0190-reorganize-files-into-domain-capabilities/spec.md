@@ -3,22 +3,22 @@
 ## Context
 
 Issue #190: finding everything that belongs to a feature means looking across
-`setup/`, `tests/`, `reports/` and Python test folders. The split by file type
+`provision/`, `tests/`, `reports/` and Python test folders. The split by file type
 (`essentials`, `desktop-apps`, `development`, `security`) hides which scripts,
 tests and report entries belong together. This is a navigation and
 maintainability problem; installed behaviour must not change.
 
 The approach was settled with the owner before specification. Capability code
-moves under four domain-named trees in `setup/`: `application/` (one product per
+moves under four domain-named trees in `provision/`: `application/` (one product per
 capability), `repository/` (shared repository definitions, one to many with
-applications), `setup-step/` (standalone imperative steps such as credential
+applications), `task/` (standalone imperative steps such as credential
 sync), and `shared/` (shared source-only libraries, unchanged). A product's
 config/default scripts stay inside its application capability; they are still
 reported under Configuration. `docs/domain/` gains one `repository.md` model so
 the vocabulary matches the tree. Each capability colocates its script, metadata
 parser, functional test and a hand-maintained `report.tsv` declaring its report
 rows. A text-only check enforces one-way sourcing:
-`install.sh`/`post-install.sh` → `application`/`setup-step` → `repository` →
+`install.sh`/`post-install.sh` → `application`/`task` → `repository` →
 `helpers`, never between application capabilities.
 
 Rejected alternatives: a top-level `capabilities/` tree; keeping the current
@@ -64,13 +64,13 @@ Scenario: locate a capability from one place
 
 Scenario: multi-product scripts become one capability per product
   Given the Cursor CLI and Cursor IDE are installed by different mechanisms
-  When I look under setup/application
+  When I look under provision/application
   Then each is a separate capability folder
   And OBS with its plugins and Docker with its compose plugin are likewise separated
-  And the repository registration each needs lives in setup/repository
+  And the repository registration each needs lives in provision/repository
 
 Scenario: one repository serves several applications
-  Given a repository definition under setup/repository
+  Given a repository definition under provision/repository
   When two application capabilities declare use of it
   Then both install from the same definition
   And no application capability contains a second copy of that definition
@@ -84,7 +84,7 @@ Scenario: configuration defaults stay with their product
 Scenario: advisory work is not an application
   Given credential sync has no install or version semantics
   When I look under setup
-  Then it is a standalone setup-step capability
+  Then it is a standalone task capability
   And it is reported as informational, not as an installed application
 
 Scenario: the domain records the repository concept
@@ -125,10 +125,10 @@ Scenario: documentation matches the layout
 
 ## Constraints
 
-- [ ] `setup/install.sh`, `setup/post-install.sh` and `setup/shared/` keep
-      their paths: the Go CLI resolves `setup/<phase>.sh`, `reports/gaps.sh`
-      greps `setup/` recursively, the static gate exempts `shared/` by path,
-      and `opencode.json` permission globs assume the `setup/` tree.
+- [ ] `provision/install.sh`, `provision/post-install.sh` and `provision/shared/` keep
+      their paths: the Go CLI resolves `provision/<phase>.sh`, `reports/gaps.sh`
+      greps `provision/` recursively, the static gate exempts `shared/` by path,
+      and `opencode.json` permission globs assume the `provision/` tree.
 - [ ] Source-only contract: capability scripts declare functions with no
       top-level commands; manifests are data files, never sourced.
 - [ ] One source of truth per fact: a report row is declared only in the
@@ -151,12 +151,12 @@ Scenario: documentation matches the layout
 
 - Splitting `obs.sh` and `docker.sh` into separate product installs preserves
   the end state: the split uses the existing `*_version` guards and the same
-  Flatpak/apt targets. Source: `setup/desktop-apps/obs.sh`,
-  `setup/development/docker.sh`; verification: their functional tests plus the
+  Flatpak/apt targets. Source: `provision/desktop-apps/obs.sh`,
+  `provision/development/docker.sh`; verification: their functional tests plus the
   fresh-VM report in `tests/test.sh`.
 - Eight setup scripts are the only ones that write an apt source, so they are
   the complete set of initial repository modules. Source: the `source
-  .../shared/apt-source.sh` lines in `setup/`; verification: the dependency
+  .../shared/apt-source.sh` lines in `provision/`; verification: the dependency
   check enumerates them and no other script calls `apt_source_write`.
 - Report row order will follow capability path order instead of the current
   grouped order; row content stays the same. Source: the `src`/`chk` lists in
@@ -164,5 +164,5 @@ Scenario: documentation matches the layout
   output before and after the move in a functional test.
 - The dispatcher's `declare -F` fallback still resolves each function when
   scripts are sourced from the new paths. Source:
-  `setup/shared/dispatcher.sh:31-40`; verification: existing bats cases that
+  `provision/shared/dispatcher.sh:31-40`; verification: existing bats cases that
   invoke scripts directly.

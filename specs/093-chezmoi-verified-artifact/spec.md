@@ -5,7 +5,7 @@
 Issue: [#93](https://github.com/MatiasOlivera/ubuntu-config/issues/93).
 
 Setup installs chezmoi by fetching `get.chezmoi.io` and piping it into `sh`
-(`setup/essentials/chezmoi.sh`). [ADR 0008](../../docs/decisions/0008-install-method-priority.md)
+(`provision/essentials/chezmoi.sh`). [ADR 0008](../../docs/decisions/0008-install-method-priority.md)
 says remote install scripts are not a rung and that executing them is allowed
 only through the exception path; [ADR 0003](../../docs/decisions/0003-remote-installer-integrity.md)
 forbids unverifiable execution on the setup path. This issue is one of the
@@ -121,7 +121,7 @@ Scenario: Versions report sees the new install
   (fetched 2026-11-26). Verification: extract it in the hermetic test and run
   it in the e2e VM.
 - `chezmoi --version` prints exactly one version line. Source: the existing
-  `chezmoi_version()` in `setup/essentials/chezmoi.sh`. Verification: the
+  `chezmoi_version()` in `provision/essentials/chezmoi.sh`. Verification: the
   hermetic version assertion and the versions report in the e2e VM.
 - GitHub's `releases/latest` response is newest-first and the global latest
   release is the one to install (chezmoi publishes a single product, unlike
