@@ -86,27 +86,31 @@ func TestResolveDeduplicatesSharedPackage(t *testing.T) {
 func TestResolveOrdersApplicationDependenciesFirst(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "provision/application/obs-plugins/dependencies.json", declJSON("", `"obs"`))
+	write(t, root, "provision/application/obs/dependencies.json", declJSON("", `"flatpak"`))
 	write(t, root, "provision/application/obs-plugins/obs-plugins.sh", "")
 	write(t, root, "provision/application/obs/obs.sh", "")
+	write(t, root, "provision/application/flatpak/flatpak.sh", "")
 
 	targets, err := Resolve(root)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
-	obs, plugins := -1, -1
+	flatpak, obs, plugins := -1, -1, -1
 	for i, target := range targets {
 		if target.Kind != ApplicationKind {
 			continue
 		}
 		switch target.Name {
+		case "flatpak":
+			flatpak = i
 		case "obs":
 			obs = i
 		case "obs-plugins":
 			plugins = i
 		}
 	}
-	if obs < 0 || plugins < 0 || obs >= plugins {
-		t.Fatalf("want obs before obs-plugins, got %v", targets)
+	if flatpak < 0 || obs < 0 || plugins < 0 || flatpak >= obs || obs >= plugins {
+		t.Fatalf("want flatpak before obs before obs-plugins, got %v", targets)
 	}
 }
 
