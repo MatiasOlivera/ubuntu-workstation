@@ -3,7 +3,7 @@
 | ID  | Done | Task | Depends on | Type      | Verification |
 | --- | ---- | ---- | ---------- | --------- | ------------ |
 | 1   | [x]  | Record the graph-ownership and install-boundary decisions in `docs/decisions/0028` and `0029` | - | Manual | Both records are accepted, option-neutral, and name the superseded point in ADR 0027 |
-| 2   | [ ]  | Add the Package model and the dependency relationship with cardinality to `docs/domain/` | 1 | Manual | Read `docs/domain/package.md` and `docs/domain/README.md`; concepts only, no implementation detail |
+| 2   | [x]  | Add the Package model and the dependency relationship with cardinality to `docs/domain/` | 1 | Manual | Read `docs/domain/package.md` and `docs/domain/README.md`; concepts only, no implementation detail |
 | 3   | [ ]  | Write failing Go tests for declaration parsing, deduplication, cycle detection and unknown targets | 1 | Automated | `cd workstation && go test ./internal/dependency/...` fails red on the missing model |
 | 4   | [ ]  | Implement the Go graph model and resolver | 3 | Automated | `cd workstation && go test ./internal/dependency/...` passes green |
 | 5   | [ ]  | Write failing CLI tests for dependency resolution, install ordering and the stale-binary guard | 4 | Automated | `cd workstation && go test ./internal/command/...` fails red |
