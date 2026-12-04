@@ -77,7 +77,19 @@ application.
   }
   ```
   Never gate cheap state (`groupadd`/`usermod`/`gsettings`/`chsh`/`remote-add`/`ensurepath`, `chezmoi apply`, `versions.sh`, `apt update`, repo functions, node pin) — those run every time.
-- **System dependencies**: if the package needs apt packages beyond what other scripts already manage, define an imperative `<pkg>_dependencies()` in the same file and call it inside `install_<pkg>()` after the skip-guard (see `provision/application/homebrew/homebrew.sh`). Keeps the script self-contained. `apt install` is idempotent, so this stays rerun-safe.
+- **Dependencies**: declare support packages and application prerequisites in
+  the capability's colocated `dependencies.json`:
+  ```json
+  {
+    "dependsOn": {
+      "package": ["unzip"],
+      "application": ["obs"]
+    }
+  }
+  ```
+  Package targets live under `provision/package/<package>/` with one guarded
+  `install_<package>()` leaf. Capability scripts must not install support
+  packages directly; application prerequisites are resolved through the graph.
 - **Rerun-safe**: guard repeated runs, `groupadd -f`, overwrite apt sources.
 - **`config_*` scripts** must also run standalone:
   ```bash
