@@ -13,5 +13,5 @@
 | 9   | [x]  | Add the text-only declaration check to the static gate with malformed-input fixtures | 8 | Automated | `bats tests/dependency-declaration.bats` green; `./tests/test.sh` static tiers pass |
 | 10  | [x]  | Remove imperative dependency functions and inline support-package installs from capabilities | 8, 9 | Automated | `./tests/test.sh` full static and functional gate passes with unchanged reports |
 | 11  | [x]  | Replace the imperative dependency rule in the setup skill contract | 10 | Manual | Read `.agents/skills/install-package/SKILL.md`: declarations and leaves are described, old rule is gone |
-| 12  | [ ]  | Run the full gate including Docker and a fresh VM | 11 | Automated | `./tests/test.sh`, `docker compose -f tests/compose.yml run --rm test`, `./tests/test.sh --vm` |
+| 12  | [x]  | Run the full gate including Docker and a fresh VM | 11 | Automated | `./tests/test.sh`, `docker compose -f tests/compose.yml run --rm test`, `./tests/test.sh --vm` |
 | 13  | [ ]  | Verify the published CLI after the promotion release | 12 | Manual | Remove `./uw`, run `bash uw.sh`, then `./uw help` lists the dependency command and a fresh install succeeds |
