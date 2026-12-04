@@ -149,3 +149,26 @@ func TestResolveAcceptsNoDeclarations(t *testing.T) {
 		t.Fatalf("want no targets, got %v", targets)
 	}
 }
+
+func TestResolveRejectsMalformedDeclaration(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "provision/application/bun/dependencies.json", "{not json")
+
+	_, err := Resolve(root)
+	if err == nil {
+		t.Fatal("Resolve accepted malformed JSON")
+	}
+	if !strings.Contains(err.Error(), "bun") {
+		t.Fatalf("error should name the owner: %v", err)
+	}
+}
+
+func TestResolveRejectsUnknownKind(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "provision/application/bun/dependencies.json", `{"dependsOn":{"binary":["unzip"]}}`)
+
+	_, err := Resolve(root)
+	if err == nil || !strings.Contains(err.Error(), "binary") {
+		t.Fatalf("error should name the unknown kind: %v", err)
+	}
+}

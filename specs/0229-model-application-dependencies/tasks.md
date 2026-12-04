@@ -10,7 +10,7 @@
 | 6   | [x]  | Add the `dependency install` command, wire it before the install phase, and guard direct phase invocation | 5 | Automated | `go test ./workstation/...` green; `bats tests/dependency-install.bats` green |
 | 7   | [x]  | Add one guarded Bash leaf per support package under `provision/package/` | 2, 6 | Automated | `bats tests/dependency-install.bats` asserts install-once and skip-on-rerun for a leaf |
 | 8   | [x]  | Write colocated dependency declarations for application, repository and task capabilities | 7 | Automated | `tests/dependency-declaration-check.sh` lists each declaration's owner and target without errors |
-| 9   | [ ]  | Add the text-only declaration check to the static gate with malformed-input fixtures | 8 | Automated | `bats tests/dependency-declaration.bats` green; `./tests/test.sh` static tiers pass |
+| 9   | [x]  | Add the text-only declaration check to the static gate with malformed-input fixtures | 8 | Automated | `bats tests/dependency-declaration.bats` green; `./tests/test.sh` static tiers pass |
 | 10  | [ ]  | Remove imperative dependency functions and inline support-package installs from capabilities | 8, 9 | Automated | `./tests/test.sh` full static and functional gate passes with unchanged reports |
 | 11  | [ ]  | Replace the imperative dependency rule in the setup skill contract | 10 | Manual | Read `.agents/skills/install-package/SKILL.md`: declarations and leaves are described, old rule is gone |
 | 12  | [ ]  | Run the full gate including Docker and a fresh VM | 11 | Automated | `./tests/test.sh`, `docker compose -f tests/compose.yml run --rm test`, `./tests/test.sh --vm` |
