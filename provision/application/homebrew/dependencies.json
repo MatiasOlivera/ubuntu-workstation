@@ -1,0 +1,6 @@
+{
+  "dependsOn": {
+    "package": ["build_essential", "procps", "file"],
+    "application": ["curl", "git"]
+  }
+}
