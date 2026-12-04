@@ -2,10 +2,6 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 
-fnm_dependencies() {
-    sudo apt install -y unzip
-}
-
 install_fnm() {
     local installed_ver
     if installed_ver="$(fnm_version 2>/dev/null)"; then
@@ -22,10 +18,6 @@ install_fnm() {
         *) printf 'error: fnm: unsupported architecture: %s\n' "$arch" >&2; return 1 ;;
     esac
 
-    if ! fnm_dependencies; then
-        printf 'error: fnm: dependency installation failed\n' >&2
-        return 1
-    fi
     fnm_install_verified "$asset"
 }
 

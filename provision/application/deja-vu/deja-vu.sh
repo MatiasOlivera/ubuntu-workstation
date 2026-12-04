@@ -41,7 +41,6 @@ install_deja_vu() {
 		printf 'skip: deja-vu already installed (%s)\n' "$installed_ver"
 		return 0
 	fi
-	sudo apt-get install -y unzip libglib2.0-bin || return 1
 	local extension_root work zip stage dir
 	extension_root="$HOME/.local/share/gnome-shell/extensions"
 	mkdir -p "$extension_root" || return 1

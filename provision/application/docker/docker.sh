@@ -9,7 +9,6 @@ install_docker() {
         printf 'skip: docker already installed (%s)\n' "$installed_ver"
     else
         sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin
-        docker_dependencies
     fi
 
     # Manage Docker as a non-root user

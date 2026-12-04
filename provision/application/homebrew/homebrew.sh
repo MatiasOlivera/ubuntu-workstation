@@ -3,17 +3,12 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/remote-installer.sh"
 
-homebrew_dependencies() {
-    sudo apt install -y build-essential procps curl file git
-}
-
 install_homebrew() {
     local installed_ver
     if installed_ver="$(brew_version 2>/dev/null)"; then
         printf 'skip: homebrew already installed (%s)\n' "$installed_ver"
         return 0
     fi
-    homebrew_dependencies
     NONINTERACTIVE=1 remote_install https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh bash
 }
 

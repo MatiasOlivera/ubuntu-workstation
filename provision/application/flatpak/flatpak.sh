@@ -7,7 +7,7 @@ install_flatpak() {
 	if installed_ver="$(flatpak_version 2>/dev/null)"; then
 		printf 'skip: flatpak already installed (%s)\n' "$installed_ver"
 	else
-		sudo apt install -y flatpak gnome-software-plugin-flatpak
+		sudo apt install -y flatpak
 	fi
 	sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 }

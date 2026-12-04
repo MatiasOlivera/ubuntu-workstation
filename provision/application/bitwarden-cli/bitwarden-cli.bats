@@ -206,7 +206,7 @@ curl_urls() { sed 's/?.*//' "$STUB_DIR/curl-calls" 2>/dev/null | sort; }
 		[[ "$("$T/home/.local/bin/bw" --version)" == "verified-bw 2026.11.1" ]] &&
 		[[ "$(env PATH="$T/root/usr/local/bin:$T/sysbin" bw --version 2>/dev/null)" == "verified-bw 2026.11.1" ]] &&
 		grep -qF -- "-sf $T/home/.local/bin/bw /usr/local/bin/bw" "$STUB_DIR/ln-calls" &&
-		grep -qF 'install -y unzip' "$STUB_DIR/apt-calls" && tmp_empty ||
+		tmp_empty ||
 		diagnose "fresh amd64 (rc=$RC out=[$OUT] err=[$ERR])"
 }
 

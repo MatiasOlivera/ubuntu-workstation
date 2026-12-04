@@ -38,7 +38,7 @@ steps() {
 			printf 'unreported version function: %s\n' "$name" >&2
 			exit 1
 		fi
-	done < <(grep -rhoE '^[a-z0-9_]+_version\(\)' "$ROOT/provision" --include='*.sh' | sort -u)
+	done < <(grep -rhoE '^[a-z0-9_]+_version\(\)' "$ROOT/provision/application" "$ROOT/provision/task" --include='*.sh' | sort -u)
 }
 
 @test 'every automated config step has a status check in the report' {
@@ -66,7 +66,8 @@ steps() {
 			printf 'config script outside application capability: %s\n' "$script" >&2
 			exit 1
 		}
-	done < <(find "$ROOT/provision" -type f -name '*config*.sh' -printf '%P\n' | sort)
+	done < <(find "$ROOT/provision" -type f -name '*config*.sh' \
+		-not -path "$ROOT/provision/package/*" -printf '%P\n' | sort)
 }
 
 @test 'product bats tests are colocated with capabilities' {

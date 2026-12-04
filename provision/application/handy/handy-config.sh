@@ -7,7 +7,8 @@ config_handy() {
     if installed_ver="$(handy_config_version 2>/dev/null)"; then
         printf 'skip: ydotool already installed (%s)\n' "$installed_ver"
     else
-        sudo apt install -y ydotool
+        printf 'error: ydotool is required; refresh the CLI with bash uw.sh\n' >&2
+        return 1
     fi
     sudo usermod -aG input "$USER"
     systemctl --user enable --now ydotool
