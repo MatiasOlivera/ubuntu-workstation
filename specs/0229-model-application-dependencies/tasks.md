@@ -4,10 +4,10 @@
 | --- | ---- | ---- | ---------- | --------- | ------------ |
 | 1   | [x]  | Record the graph-ownership and install-boundary decisions in `docs/decisions/0028` and `0029` | - | Manual | Both records are accepted, option-neutral, and name the superseded point in ADR 0027 |
 | 2   | [x]  | Add the Package model and the dependency relationship with cardinality to `docs/domain/` | 1 | Manual | Read `docs/domain/package.md` and `docs/domain/README.md`; concepts only, no implementation detail |
-| 3   | [x]  | Write failing Go tests for declaration parsing, deduplication, cycle detection and unknown targets | 1 | Automated | `cd workstation && go test ./internal/dependency/...` fails red on the missing model |
-| 4   | [x]  | Implement the Go graph model and resolver | 3 | Automated | `cd workstation && go test ./internal/dependency/...` passes green |
-| 5   | [ ]  | Write failing CLI tests for dependency resolution, install ordering and the stale-binary guard | 4 | Automated | `cd workstation && go test ./internal/command/...` fails red |
-| 6   | [ ]  | Add the `dependency install` command, wire it before the install phase, and guard direct phase invocation | 5 | Automated | `cd workstation && go test ./internal/command/...` green; `bats tests/dependency-install.bats` green |
+| 3   | [x]  | Write failing Go tests for declaration parsing, deduplication, cycle detection and unknown targets | 1 | Automated | `go test ./workstation/internal/dependency/...` fails red on the missing model |
+| 4   | [x]  | Implement the Go graph model and resolver | 3 | Automated | `go test ./workstation/internal/dependency/...` passes green |
+| 5   | [x]  | Write failing CLI tests for dependency resolution, install ordering and the stale-binary guard | 4 | Automated | `go test ./workstation/cmd/uw/...` fails red |
+| 6   | [x]  | Add the `dependency install` command, wire it before the install phase, and guard direct phase invocation | 5 | Automated | `go test ./workstation/...` green; `bats tests/dependency-install.bats` green |
 | 7   | [ ]  | Add one guarded Bash leaf per support package under `provision/package/` | 2, 6 | Automated | `bats tests/dependency-install.bats` asserts install-once and skip-on-rerun for a leaf |
 | 8   | [ ]  | Write colocated dependency declarations for application, repository and task capabilities | 7 | Automated | `tests/dependency-declaration-check.sh` lists each declaration's owner and target without errors |
 | 9   | [ ]  | Add the text-only declaration check to the static gate with malformed-input fixtures | 8 | Automated | `bats tests/dependency-declaration.bats` green; `./tests/test.sh` static tiers pass |
