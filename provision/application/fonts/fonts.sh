@@ -2,25 +2,12 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 
-fonts_dependencies() {
-	sudo apt install -y unzip fontconfig
-}
-
 install_fonts() {
 	local installed_ver
 	if installed_ver="$(fonts_version 2>/dev/null)"; then
 		printf 'skip: fonts already installed (%s)\n' "$installed_ver"
 		return 0
 	fi
-	fonts_dependencies || {
-		printf 'error: fonts: dependency installation failed\n' >&2
-		return 1
-	}
-	sudo apt install -y fonts-firacode || {
-		printf 'error: fonts: dependency installation failed\n' >&2
-		return 1
-	}
-
 	local dir="$HOME/.local/share/fonts"
 	mkdir -p "$dir/Iosevka" "$dir/MesloLGS_NF" || {
 		printf 'error: fonts: cannot create font directories\n' >&2

@@ -5,6 +5,7 @@ long glossary. A term is added once its name is settled; only settled terms
 appear. The code owns what a term does, these files own what we call it.
 
 - [Application](application.md) — software the workstation definition manages
+- [Package](package.md) — an installable unit that satisfies a dependency
 - [Repository](repository.md) — a configured package source shared by applications
 - [Task](task.md) — imperative work outside installing an application
 - [Artifact](artifact.md) — a concrete downloadable file
@@ -26,6 +27,10 @@ flowchart LR
     CF -->|Resolve digest supplies| Integrity
     Meta[Metadata] -->|Resolve artifact supplies| Artifact
     Repo[Repository] -->|serves many| App
+    App -->|depends on| Pkg[Package]
+    App -->|depends on| OtherApp[Application]
+    Repo -->|depends on| Pkg
+    Step -->|depends on| Pkg
     Proc[Install process] -->|installs| App
     Proc -->|runs| Step[Task]
 ```
@@ -40,6 +45,11 @@ diagram shows the family only.
 | Application → Artifact | one to many over time (per version and architecture) |
 | Repository → Application | one source can serve many applications |
 | Application → Repository | zero or more sources used per application |
+| Application → Package | zero or more packages used per application |
+| Application → Application | zero or more applications used per application |
+| Repository → Package | zero or more packages used per repository |
+| Task → Package | zero or more packages used per task |
+| Package → dependent | one package can serve many applications, repositories or tasks |
 | Artifact → Integrity | one to one |
 | Artifact → Checksums file | zero or one used per artifact |
 | Checksums file → Artifact | one file can serve many artifacts |

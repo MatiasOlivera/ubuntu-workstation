@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/app"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/dependency"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/resolve"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/task"
 )
@@ -22,6 +23,7 @@ const usage = `Usage: uw <command>
 Commands:
   install          Run the install phase
   post-install     Run the post-install phase
+  dependency install Satisfy declared dependencies
   artifact resolve Show the artifact selected from metadata
   v2-install       Run the install phase through the new contract path
   help             Show this help
@@ -34,6 +36,7 @@ type Context struct {
 	Stderr io.Writer
 	Fetch  func(context.Context, string) ([]byte, error)
 	Tasks  []task.Task
+	Env    []string
 }
 
 type resolved struct {
@@ -59,8 +62,20 @@ func Dispatch(ctx context.Context, c Context, args []string) int {
 		}
 		fmt.Fprint(c.Stdout, usage)
 		return 0
-	case "install", "post-install":
+	case "install":
+		if code := dependencyInstall(c); code != 0 {
+			return code
+		}
+		c.Env = append(c.Env, "UW_DEPENDENCIES_SATISFIED=1")
 		return runPhase(c, args)
+	case "post-install":
+		return runPhase(c, args)
+	case "dependency":
+		if len(args) != 2 || args[1] != "install" {
+			fmt.Fprint(c.Stderr, usage)
+			return 2
+		}
+		return dependencyInstall(c)
 	case "artifact":
 		if len(args) != 4 || args[1] != "resolve" {
 			fmt.Fprint(c.Stderr, usage)
@@ -90,6 +105,7 @@ func runPhase(c Context, args []string) int {
 	cmd.Stdin = c.Stdin
 	cmd.Stdout = c.Stdout
 	cmd.Stderr = c.Stderr
+	cmd.Env = append(os.Environ(), c.Env...)
 	if err := cmd.Run(); err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
@@ -100,6 +116,42 @@ func runPhase(c Context, args []string) int {
 		}
 		fmt.Fprintf(c.Stderr, "error: cannot run phase script %s: %v\n", script, err)
 		return 1
+	}
+	return 0
+}
+
+func dependencyInstall(c Context) int {
+	root := filepath.Dir(c.Exe)
+	targets, err := dependency.Resolve(root)
+	if err != nil {
+		fmt.Fprintf(c.Stderr, "error: dependency install: %v\n", err)
+		return 1
+	}
+	for _, target := range targets {
+		var rel string
+		switch target.Kind {
+		case dependency.PackageKind:
+			rel = filepath.Join("provision", "package", target.Name, target.Name+".sh")
+		case dependency.ApplicationKind:
+			rel = filepath.Join("provision", "application", target.Name, target.Name+".sh")
+		}
+		leaf := filepath.Join(root, rel)
+		cmd := exec.Command("/bin/bash", leaf, "install")
+		cmd.Stdin = c.Stdin
+		cmd.Stdout = c.Stdout
+		cmd.Stderr = c.Stderr
+		cmd.Env = append(os.Environ(), c.Env...)
+		if err := cmd.Run(); err != nil {
+			var exitErr *exec.ExitError
+			if errors.As(err, &exitErr) {
+				if code := exitErr.ExitCode(); code >= 0 {
+					return code
+				}
+				return 1
+			}
+			fmt.Fprintf(c.Stderr, "error: cannot run dependency installer %s: %v\n", leaf, err)
+			return 1
+		}
 	}
 	return 0
 }

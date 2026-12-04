@@ -17,15 +17,7 @@ install_bun() {
         *) printf 'error: bun: unsupported architecture: %s\n' "$arch" >&2; return 1 ;;
     esac
 
-    if ! bun_dependencies; then
-        printf 'error: bun: dependency installation failed\n' >&2
-        return 1
-    fi
     bun_install_verified "$asset"
-}
-
-bun_dependencies() {
-    sudo apt install -y unzip
 }
 
 # Subshell keeps cleanup local and leaves install.sh's EXIT trap untouched.

@@ -377,14 +377,6 @@ PYEOF
 		diagnose "asset transport failure (rc=$RC err=[$ERR])"
 }
 
-@test 'a dependency failure stops before network or install' {
-	prepare_case x86_64 nested
-	touch "$STUB_DIR/fail-sudo"
-	call_installer
-	[[ $RC -ne 0 && ! -s "$STUB_DIR/curl-calls" && ! -e $(binary_path) ]] ||
-		diagnose "dependency failure (rc=$RC err=[$ERR])"
-}
-
 @test 'missing curl is named and fails closed' {
 	prepare_case x86_64 nested
 	mv "$T/bin/curl" "$T/bin/curl.disabled"

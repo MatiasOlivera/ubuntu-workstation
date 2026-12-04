@@ -12,17 +12,12 @@ install_handy() {
 		printf 'skip: handy already installed (%s)\n' "$installed_ver"
 		return 0
 	fi
-	handy_dependencies || return 1
 	local tmp rc
 	tmp="$(mktemp -d)" || return 1
 	(handy_install_verified "$tmp")
 	rc=$?
 	rm -rf -- "$tmp"
 	return "$rc"
-}
-
-handy_dependencies() {
-	sudo apt install -y minisign
 }
 
 # Verify the publisher's minisign signature before installing the matching

@@ -3,17 +3,11 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/apt-source.sh"
 
-docker_dependencies() {
-    sudo apt install -y ca-certificates util-linux-extra
-}
-
 install_docker_repository() {
     # https://docs.docker.com/engine/install/ubuntu/
     # Set up Docker's apt repository (sources only, no apt update here).
 
     # Add Docker's official GPG key:
-    docker_dependencies
-    sudo apt install -y curl
     sudo install -m 0755 -d /etc/apt/keyrings
     sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
     sudo chmod a+r /etc/apt/keyrings/docker.asc

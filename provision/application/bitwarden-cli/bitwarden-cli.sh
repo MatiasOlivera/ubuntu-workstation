@@ -7,7 +7,6 @@ install_bitwarden_cli() {
     if installed_ver="$(bitwarden_cli_version 2>/dev/null)"; then
         printf 'skip: bitwarden-cli already installed (%s)\n' "$installed_ver"
     else
-        bitwarden_cli_dependencies || return 1
         local tmp rc
         tmp="$(mktemp -d "${TMPDIR:-/tmp}/bitwarden-cli.XXXXXXXX")" || {
             printf 'error: bitwarden-cli: cannot create temporary directory\n' >&2
@@ -20,10 +19,6 @@ install_bitwarden_cli() {
     fi
     # ~/.local/bin is rc-file-only; symlink so bw works in non-interactive shells.
     sudo ln -sf "$HOME/.local/bin/bw" /usr/local/bin/bw
-}
-
-bitwarden_cli_dependencies() {
-    sudo apt install -y unzip
 }
 
 # Verify the release asset against GitHub's SHA-256 digest before extracting it.

@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # [Architecture] Uses Template Method
 
+if [[ ${UW_DEPENDENCIES_SATISFIED:-} != 1 ]]; then
+	printf 'error: run the install phase through ./uw install; refresh the CLI with bash uw.sh if needed\n' >&2
+	exit 1
+fi
+
 # Ask for sudo once up front and keep the timestamp alive for the whole run.
 if ! sudo -n true 2>/dev/null; then
 	if [[ ! -t 0 ]]; then

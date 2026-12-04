@@ -146,7 +146,7 @@ tmp_empty() { [[ -z $(find "$T/tmp" -mindepth 1 -print -quit 2>/dev/null) ]]; }
 		grep -qE -- '-p [^ ]+handy\.pub' "$STUB_DIR/minisign-calls" &&
 		grep -qE -- '-x [^ ]+\.minisig' "$STUB_DIR/minisign-calls" &&
 		[[ $(grep -cF -- '--retry 3 --retry-all-errors' "$STUB_DIR/curl-args") -eq 2 ]] &&
-		apt_has 'install -y minisign' && apt_installs_deb && tmp_empty ||
+		apt_installs_deb && tmp_empty ||
 		diagnose "fresh amd64 (rc=$RC out=[$OUT] err=[$ERR])"
 }
 

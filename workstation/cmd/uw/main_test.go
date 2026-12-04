@@ -356,3 +356,93 @@ func TestV2InstallRejectsTamperedArtifact(t *testing.T) {
 		t.Error("tampered artifact was staged")
 	}
 }
+
+func writeScriptAt(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("#!/usr/bin/env bash\n"+body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writeDataAt(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestHelpListsDependencyCommand(t *testing.T) {
+	exe, _ := cliAt(t)
+
+	code, stdout, stderr := invoke([]string{"help"}, exe, "")
+	if code != 0 || stderr != "" {
+		t.Fatalf("help exit = %d, stderr = %q", code, stderr)
+	}
+	if !strings.Contains(stdout, "dependency install") {
+		t.Errorf("help output missing dependency install: %q", stdout)
+	}
+}
+
+func TestDependencyInstallRunsLeavesInGraphOrder(t *testing.T) {
+	exe, provisionDir := cliAt(t)
+	log := filepath.Join(t.TempDir(), "order")
+	writeScriptAt(t, filepath.Join(provisionDir, "package", "unzip", "unzip.sh"), "printf 'unzip\\n' >> "+log+"\n")
+	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs", "obs.sh"), "printf 'obs\\n' >> "+log+"\n")
+	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "obs-plugins.sh"), "printf 'plugins\\n' >> "+log+"\n")
+	writeDataAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "dependencies.json"),
+		`{"dependsOn":{"package":["unzip"],"application":["obs"]}}`)
+
+	code, _, stderr := invoke([]string{"dependency", "install"}, exe, "")
+	if code != 0 {
+		t.Fatalf("dependency install exit = %d, stderr = %q", code, stderr)
+	}
+	got, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "unzip\nobs\nplugins\n"; string(got) != want {
+		t.Fatalf("install order = %q, want %q", got, want)
+	}
+}
+
+func TestDependencyInstallFailsOnUnknownTarget(t *testing.T) {
+	exe, provisionDir := cliAt(t)
+	writeDataAt(t, filepath.Join(provisionDir, "application", "bun", "dependencies.json"),
+		`{"dependsOn":{"package":["missing"]}}`)
+
+	code, _, stderr := invoke([]string{"dependency", "install"}, exe, "")
+	if code == 0 {
+		t.Fatal("dependency install accepted an unknown package")
+	}
+	if !strings.Contains(stderr, "missing") {
+		t.Fatalf("stderr should name the missing package: %q", stderr)
+	}
+}
+
+func TestInstallSatisfiesDependenciesBeforeThePhase(t *testing.T) {
+	exe, provisionDir := cliAt(t)
+	log := filepath.Join(t.TempDir(), "order")
+	writeScriptAt(t, filepath.Join(provisionDir, "package", "unzip", "unzip.sh"), "printf 'dependency\\n' >> "+log+"\n")
+	writeDataAt(t, filepath.Join(provisionDir, "application", "bun", "dependencies.json"),
+		`{"dependsOn":{"package":["unzip"]}}`)
+	writePhase(t, provisionDir, "install",
+		"printf 'marker=%s\\n' \"${UW_DEPENDENCIES_SATISFIED:-}\" >> "+log+"\nprintf 'phase\\n' >> "+log+"\n")
+
+	code, _, stderr := invoke([]string{"install"}, exe, "")
+	if code != 0 {
+		t.Fatalf("install exit = %d, stderr = %q", code, stderr)
+	}
+	got, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "dependency\nmarker=1\nphase\n"; string(got) != want {
+		t.Fatalf("install order = %q, want %q", got, want)
+	}
+}

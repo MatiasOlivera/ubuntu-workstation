@@ -109,7 +109,7 @@ run_static_checks() {
 	for f in "${ALL_SCRIPTS[@]}"; do
 		case "$f" in
 		"$PROVISION_DIR/install.sh" | "$PROVISION_DIR/post-install.sh") continue ;;
-		"$PROVISION_DIR/shared/"*) continue ;;
+		"$PROVISION_DIR/shared/"* | "$PROVISION_DIR/package/"*) continue ;;
 		esac
 		if reason="$(bash "$ROOT/tests/contract-check.sh" sourced "$PROVISION_DIR/install.sh" "$PROVISION_DIR/post-install.sh" "$f" 2>&1)"; then
 			pass "sourced $f"
@@ -124,7 +124,7 @@ run_static_checks() {
 	for f in "${ALL_SCRIPTS[@]}"; do
 		case "$f" in
 		"$PROVISION_DIR/install.sh" | "$PROVISION_DIR/post-install.sh") continue ;;
-		"$PROVISION_DIR/shared/"*) continue ;;
+		"$PROVISION_DIR/shared/"* | "$PROVISION_DIR/package/"*) continue ;;
 		esac
 		if reason="$(bash "$ROOT/tests/source-only-check.sh" "$f" 2>&1)"; then
 			pass "source-only $f"
@@ -145,6 +145,13 @@ run_static_checks() {
 		pass "report manifests"
 	else
 		fail "report manifests"
+	fi
+
+	# 3d. support packages are installed only by their package leaf.
+	if bash "$ROOT/tests/dependency-declaration-check.sh"; then
+		pass "dependency declarations"
+	else
+		fail "dependency declarations"
 	fi
 
 	# 4. every *config*.sh works standalone (BASH_SOURCE guard via tests/contract-check.sh)
