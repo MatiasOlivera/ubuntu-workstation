@@ -77,7 +77,7 @@ run_entry() {
 	local phase
 	for phase in install post-install; do
 		grep -Fq "step report bash \"\$SCRIPT_DIR/../reports/report.sh\"" \
-			"$ROOT/setup/$phase.sh" || exit 1
-		! grep -q '^step versions ' "$ROOT/setup/$phase.sh" || exit 1
+			"$ROOT/provision/$phase.sh" || exit 1
+		! grep -q '^step versions ' "$ROOT/provision/$phase.sh" || exit 1
 	done
 }

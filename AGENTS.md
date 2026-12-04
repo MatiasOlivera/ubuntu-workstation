@@ -44,7 +44,7 @@ wins on conflict.
   `dotfiles/.chezmoiignore` (deploy deny-list) in sync when adding dotfiles.
 - Install/config scripts stay source-only; setup is rerun-safe. Run checks only
   on trusted checkouts; use Docker for untrusted changes.
-- Never run system-mutating `setup/` scripts on the host: use Docker or Multipass.
+- Never run system-mutating `provision/` scripts on the host: use Docker or Multipass.
 
 ## Verification
 

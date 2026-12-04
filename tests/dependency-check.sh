@@ -6,9 +6,9 @@
 set -u
 
 root=${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
-setup_root="$root/setup"
-shared_root="$setup_root/shared"
-repo_root="$setup_root/repository"
+provision_root="$root/provision"
+shared_root="$provision_root/shared"
+repo_root="$provision_root/repository"
 
 command -v realpath >/dev/null 2>&1 || {
 	printf 'error: realpath is required for the dependency check\n' >&2
@@ -21,8 +21,8 @@ under() {
 
 status=0
 
-for tree in application setup-step repository; do
-	tree_root="$setup_root/$tree"
+for tree in application task repository; do
+	tree_root="$provision_root/$tree"
 	[[ -d $tree_root ]] || continue
 	while IFS= read -r file; do
 		own_dir=${file%/*}
@@ -52,8 +52,8 @@ for tree in application setup-step repository; do
 
 			if under "$resolved" "$shared_root" ||
 				under "$resolved" "$own_dir" ||
-				{ [[ $tree == application || $tree == setup-step ]] && under "$resolved" "$repo_root"; } ||
-				! under "$resolved" "$setup_root"; then
+				{ [[ $tree == application || $tree == task ]] && under "$resolved" "$repo_root"; } ||
+				! under "$resolved" "$provision_root"; then
 				continue
 			fi
 

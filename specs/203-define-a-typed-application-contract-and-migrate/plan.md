@@ -10,7 +10,7 @@ Source-only Go, split by domain, with the CLI as a thin adapter.
 | `workstation/internal/command` | One handler per command: phase wrappers, `artifact resolve`, `v2-install`. Delegates to `workstation/internal/resolve` or the phase scripts. |
 | `workstation/internal/resolve` | Fetch a metadata description from a source, select the artifact and integrity material, return domain values. No CLI imports. |
 | `workstation/internal/app` | `Application` struct with install/version capabilities. |
-| `workstation/internal/setup` | `Setup step` sibling model with `Guard` and `Apply`. |
+| `workstation/internal/task` | `Task` sibling model with `Guard` and `Apply`. |
 | `workstation/internal/artifact` | `Artifact` and its download capability. |
 | `workstation/internal/integrity` | `Integrity`, `Checksums file`, `Resolve digest` and `Verify`. |
 | `workstation/internal/metadata` | `Metadata` and its three forms: GitHub release, Homebrew formula, publisher manifest. |
@@ -34,7 +34,7 @@ Sequence:
 6. Update `docs/development-direction.md` to remove the delivered deferred item;
    ADR 0023 records the CLI amendment.
 
-`setup/`, installed applications, the legacy `install` and `post-install`
+`provision/`, installed applications, the legacy `install` and `post-install`
 commands, and the workstation boundary are unchanged.
 
 ## Data models
@@ -42,7 +42,7 @@ commands, and the workstation boundary are unchanged.
 - `Application`: `Name`, `InstallMethod`, `Source`, `TargetVersion`,
   `InstallLocation`, `VersionCommand`. Methods: `Install(ctx) error`,
   `Version(ctx) (string, error)` with a sentinel for "not installed".
-- `Setup step`: `Name`, `Target`, `Guard`. Method: `Apply(ctx) error`.
+- `Task`: `Name`, `Target`, `Guard`. Method: `Apply(ctx) error`.
 - `Artifact`: file name, version, architecture, download URL, format. Method:
   `Download(ctx) ([]byte, error)`.
 - `Integrity`: algorithm, digest, material source. `Checksums file`: file name,

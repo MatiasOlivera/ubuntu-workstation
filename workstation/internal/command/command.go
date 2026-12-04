@@ -14,7 +14,7 @@ import (
 
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/app"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/resolve"
-	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/setup"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/task"
 )
 
 const usage = `Usage: uw <command>
@@ -28,12 +28,12 @@ Commands:
 `
 
 type Context struct {
-	Exe        string
-	Stdin      io.Reader
-	Stdout     io.Writer
-	Stderr     io.Writer
-	Fetch      func(context.Context, string) ([]byte, error)
-	SetupSteps []setup.SetupStep
+	Exe    string
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
+	Fetch  func(context.Context, string) ([]byte, error)
+	Tasks  []task.Task
 }
 
 type resolved struct {
@@ -81,7 +81,7 @@ func Dispatch(ctx context.Context, c Context, args []string) int {
 
 func runPhase(c Context, args []string) int {
 	phase := args[0]
-	script := filepath.Join(filepath.Dir(c.Exe), "setup", phase+".sh")
+	script := filepath.Join(filepath.Dir(c.Exe), "provision", phase+".sh")
 	if _, err := os.Stat(script); err != nil {
 		fmt.Fprintf(c.Stderr, "error: cannot find phase script %s\n", script)
 		return 1
@@ -180,9 +180,9 @@ func v2Install(ctx context.Context, c Context, metaPath, asset, location, versio
 		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
 		return 1
 	}
-	for _, step := range c.SetupSteps {
-		if err := step.Apply(ctx); err != nil {
-			fmt.Fprintf(c.Stderr, "error: v2-install: setup step: %v\n", err)
+	for _, task := range c.Tasks {
+		if err := task.Apply(ctx); err != nil {
+			fmt.Fprintf(c.Stderr, "error: v2-install: task: %v\n", err)
 			return 1
 		}
 	}

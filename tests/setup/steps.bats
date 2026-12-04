@@ -5,7 +5,7 @@
 # no sudo, network, keyring, or system changes. Fail-closed.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-SRC="$ROOT/setup/shared/steps.sh"
+SRC="$ROOT/provision/shared/steps.sh"
 export SRC
 
 diagnose() {

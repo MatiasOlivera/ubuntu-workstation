@@ -4,7 +4,7 @@
 
 Issue: [#47](https://github.com/MatiasOlivera/ubuntu-config/issues/47)
 
-`setup/development/fnm/install-fnm.sh` currently pipes the mutable installer at
+`provision/development/fnm/install-fnm.sh` currently pipes the mutable installer at
 `https://fnm.vercel.app/install` directly into Bash. That executes remote code
 without integrity verification during machine setup. The goal is to install
 fnm from a release artifact whose bytes are checked before installation, while

@@ -6,8 +6,8 @@
 bats_require_minimum_version 1.5.0
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-OBSERVABILITY_SRC="$ROOT/setup/shared/observability.sh"
-STEPS_SRC="$ROOT/setup/shared/steps.sh"
+OBSERVABILITY_SRC="$ROOT/provision/shared/observability.sh"
+STEPS_SRC="$ROOT/provision/shared/steps.sh"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

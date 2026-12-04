@@ -6,7 +6,7 @@ ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
 steps() {
 	grep -hoE '^step (install|config)_[a-z0-9_]+' \
-		"$ROOT/setup/install.sh" "$ROOT/setup/post-install.sh" |
+		"$ROOT/provision/install.sh" "$ROOT/provision/post-install.sh" |
 		awk '{print $2}' | sort -u
 }
 
@@ -17,12 +17,12 @@ steps() {
 		[[ $step == *_repository ]] && continue
 		name=${step#install_}
 		[[ $name == homebrew ]] && name=brew
-		if ! grep -RqE "^${name}_version\(\)" "$ROOT/setup" --include='*.sh'; then
+		if ! grep -RqE "^${name}_version\(\)" "$ROOT/provision" --include='*.sh'; then
 			printf 'no version function for %s\n' "$step" >&2
 			exit 1
 		fi
 		if ! grep -RqE "^version[[:space:]]+[^[:space:]]+[[:space:]]+${name}_version$" \
-			"$ROOT/setup/application" "$ROOT/setup/setup-step" --include='report.tsv'; then
+			"$ROOT/provision/application" "$ROOT/provision/task" --include='report.tsv'; then
 			printf 'no report row for %s\n' "$step" >&2
 			exit 1
 		fi
@@ -34,11 +34,11 @@ steps() {
 	while IFS= read -r fn; do
 		name=${fn%()}
 		if ! grep -RqE "^version[[:space:]]+[^[:space:]]+[[:space:]]+${name}$" \
-			"$ROOT/setup/application" "$ROOT/setup/setup-step" --include='report.tsv'; then
+			"$ROOT/provision/application" "$ROOT/provision/task" --include='report.tsv'; then
 			printf 'unreported version function: %s\n' "$name" >&2
 			exit 1
 		fi
-	done < <(grep -rhoE '^[a-z0-9_]+_version\(\)' "$ROOT/setup" --include='*.sh' | sort -u)
+	done < <(grep -rhoE '^[a-z0-9_]+_version\(\)' "$ROOT/provision" --include='*.sh' | sort -u)
 }
 
 @test 'every automated config step has a status check in the report' {
@@ -47,12 +47,12 @@ steps() {
 		[[ $step == config_* ]] || continue
 		[[ $step == config_sync_credentials ]] && continue
 		name=${step#config_}
-		if ! grep -RqE "^${name}_config_guard\(\)" "$ROOT/setup" --include='*.sh'; then
+		if ! grep -RqE "^${name}_config_guard\(\)" "$ROOT/provision" --include='*.sh'; then
 			printf 'no status function for %s\n' "$step" >&2
 			exit 1
 		fi
 		if ! grep -RqE "^config[[:space:]]+[^[:space:]]+[[:space:]]+${name}_config_guard$" \
-			"$ROOT/setup/application" "$ROOT/setup/setup-step" --include='report.tsv'; then
+			"$ROOT/provision/application" "$ROOT/provision/task" --include='report.tsv'; then
 			printf 'no report row for %s\n' "$step" >&2
 			exit 1
 		fi
@@ -66,7 +66,7 @@ steps() {
 			printf 'config script outside application capability: %s\n' "$script" >&2
 			exit 1
 		}
-	done < <(find "$ROOT/setup" -type f -name '*config*.sh' -printf '%P\n' | sort)
+	done < <(find "$ROOT/provision" -type f -name '*config*.sh' -printf '%P\n' | sort)
 }
 
 @test 'product bats tests are colocated with capabilities' {
@@ -94,7 +94,7 @@ steps() {
 
 @test 'version report rows are owned by capability manifests' {
 	local manifest_count
-	manifest_count=$(find "$ROOT/setup/application" "$ROOT/setup/setup-step" -name report.tsv -type f 2>/dev/null | grep -c . || true)
+	manifest_count=$(find "$ROOT/provision/application" "$ROOT/provision/task" -name report.tsv -type f 2>/dev/null | grep -c . || true)
 	[[ $manifest_count -gt 0 ]] || {
 		printf 'no capability report manifests found\n' >&2
 		exit 1

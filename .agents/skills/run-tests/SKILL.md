@@ -43,7 +43,7 @@ Docker image rather than on the host. The full gate below runs before the first
 local review, and again before the pull request only when review feedback
 changed code.
 
-- Changed `setup/<area>/<name>.sh` → `docker compose -f tests/compose.yml run --rm --entrypoint bats test tests/setup/<area>/<name>.bats`.
+- Changed `provision/<area>/<name>.sh` → `docker compose -f tests/compose.yml run --rm --entrypoint bats test tests/setup/<area>/<name>.bats`.
 - Changed `reports/gaps.sh` → `docker compose -f tests/compose.yml run --rm --entrypoint bats test tests/reports/gaps.bats`.
 - Changed `tests/python/test_<name>.py` → `docker compose -f tests/compose.yml run --rm --entrypoint bash test -lc "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/python -p 'test_<name>.py' -v"`.
 - Any changed `.sh` → `docker compose -f tests/compose.yml run --rm --entrypoint bash test -lc 'bash -n <path> && shellcheck -e SC1091 <path>'` (`-e SC1091` matches `tests/test.sh`).
@@ -118,5 +118,5 @@ Deleting an Orca worktree with hooks enabled (`orca worktree rm --worktree <sele
 `post-install.sh` runs `apt upgrade` unless skipped (test VMs only — run the full upgrade on real machines):
 
 ```sh
-SKIP_UPGRADE=1 bash setup/post-install.sh
+SKIP_UPGRADE=1 bash provision/post-install.sh
 ```

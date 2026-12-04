@@ -3,7 +3,7 @@
 ## Architecture
 
 One release-time build, one bootstrap entry point, and hermetic checks around
-both. Nothing in `setup/`, `dotfiles/` or the Go CLI source changes.
+both. Nothing in `provision/`, `dotfiles/` or the Go CLI source changes.
 
 | Component | Responsibility | Change |
 | --- | --- | --- |

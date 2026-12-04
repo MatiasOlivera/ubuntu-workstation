@@ -60,14 +60,14 @@ stub_stream() {
 }
 
 @test 'the install keepalive releases the caller output stream' {
-	stub_stream "$ROOT/setup/install.sh"
+	stub_stream "$ROOT/provision/install.sh"
 	[[ $STREAM_FOUND -eq 1 ]] || diagnose 'install.sh: keepalive loop not found'
 	[[ $STREAM_OK -eq 1 ]] || diagnose 'install.sh: stub produced no output'
 	[[ $LEAKED -eq 0 ]] || diagnose "install.sh: keepalive loop leaked to the caller's output stream"
 }
 
 @test 'the post-install keepalive releases the caller output stream' {
-	stub_stream "$ROOT/setup/post-install.sh"
+	stub_stream "$ROOT/provision/post-install.sh"
 	[[ $STREAM_FOUND -eq 1 ]] || diagnose 'post-install.sh: keepalive loop not found'
 	[[ $STREAM_OK -eq 1 ]] || diagnose 'post-install.sh: stub produced no output'
 	[[ $LEAKED -eq 0 ]] || diagnose "post-install.sh: keepalive loop leaked to the caller's output stream"

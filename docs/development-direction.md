@@ -27,7 +27,7 @@ implement changes.
 | --- | --- |
 | `specs/` | The Constitution and per-issue artifacts; governs scope and decisions. |
 | `docs/` | Live policies, decision archive, runbooks and this direction. |
-| `setup/` | Imperative install steps, source-only by contract; the current partial Plugin boundary. |
+| `provision/` | Imperative install steps, source-only by contract; the current partial Plugin boundary. |
 | `dotfiles/` | Declarative desired configuration as chezmoi source state. |
 | `tests/` and CI | Verification facade: static checks, isolated checks, e2e and run observability. |
 | `reports/` | Read-only reporting of installed versions and gaps. |
@@ -35,7 +35,7 @@ implement changes.
 
 The boundary that matters most: a development toolchain — Go, CI runners,
 Docker and Multipass — never becomes a dependency of the installed workstation.
-Install-time definitions stay in `setup/`, `dotfiles/` and their own policies.
+Install-time definitions stay in `provision/`, `dotfiles/` and their own policies.
 Why the development toolchain is pinned is recorded in
 [ADR 0020](decisions/0020-go-development-toolchain-pin.md). Local work and CI
 use one declared container environment rather than host-installed tools; the

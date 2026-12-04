@@ -107,7 +107,7 @@ Scenario: the full gate stays green
 - [ ] Subcommands are exactly `install`, `post-install` and `help`.
 - [ ] The CLI is built with the pinned toolchain, uses only the standard library,
       and adds no dependency or checksum entry.
-- [ ] `setup/install.sh`, `setup/post-install.sh` and their libraries are
+- [ ] `provision/install.sh`, `provision/post-install.sh` and their libraries are
       unchanged; phase behavior, output, prompts and environment handling stay
       the same.
 - [ ] Phases are located relative to the CLI's own location, not the working

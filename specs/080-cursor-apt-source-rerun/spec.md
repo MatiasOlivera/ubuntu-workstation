@@ -88,7 +88,7 @@ Scenario: unrelated apt sources and reports are unchanged
 - [ ] The repository step remains source-only and side-effect-free when sourced;
       it writes files only when invoked.
 - [ ] Other repository functions, the single `apt update` step and the step
-      ordering in `setup/install.sh` stay as they are.
+      ordering in `provision/install.sh` stay as they are.
 - [ ] Install-method priority stays on the vendor apt repository rung; no new
       dependency, artifact download or integrity exception.
 - [ ] Verification is hermetic per `tests/AGENTS.md`: curl, gpg, sudo and file

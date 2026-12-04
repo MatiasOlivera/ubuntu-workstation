@@ -5,7 +5,7 @@
 # only its record files are inspected.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-OBSERVABILITY_SRC="$ROOT/setup/shared/observability.sh"
+OBSERVABILITY_SRC="$ROOT/provision/shared/observability.sh"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2
@@ -39,7 +39,7 @@ run_phase() {
 	OBSERVABILITY_E2E_REAL_SUDO=/bin/true \
 	bash -c '
 		source "$OBSERVABILITY_SRC"
-		source "$ROOT/setup/shared/steps.sh"
+		source "$ROOT/provision/shared/steps.sh"
 		export OBSERVABILITY_PHASE=$PHASE
 		observability_init phase-test ""
 		observability_phase_begin "$PHASE_LABEL"

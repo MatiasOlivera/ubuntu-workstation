@@ -2,17 +2,17 @@
 
 ## Architecture
 
-Four trees under `setup/`, with the two phase entry points and shared libraries
+Four trees under `provision/`, with the two phase entry points and shared libraries
 kept at their current paths (`workstation/internal/command/command.go:84`,
 `tests/test.sh:112,126`, `tests/source-only-check.sh:61`, `opencode.json:21-48`):
 
 | Tree | Responsibility |
 | --- | --- |
-| `setup/install.sh`, `setup/post-install.sh` | Orchestration: source capabilities, run steps in the same order. Paths unchanged. |
-| `setup/shared/` | Shared source-only libraries, unchanged (`dispatcher.sh`, `download.sh`, `apt-source.sh`, `remote-installer.sh`, `steps.sh`, `observability.sh`, shims). |
-| `setup/repository/<repo>/` | Shared repository definition, one per apt source; a repository may serve several applications. |
-| `setup/application/<product>/` | One product capability: install/version/config functions, metadata parser, functional test, report manifest. |
-| `setup/setup-step/<step>/` | Standalone imperative step with no install or version semantics (credential sync), with its test and manifest. |
+| `provision/install.sh`, `provision/post-install.sh` | Orchestration: source capabilities, run steps in the same order. Paths unchanged. |
+| `provision/shared/` | Shared source-only libraries, unchanged (`dispatcher.sh`, `download.sh`, `apt-source.sh`, `remote-installer.sh`, `steps.sh`, `observability.sh`, shims). |
+| `provision/repository/<repo>/` | Shared repository definition, one per apt source; a repository may serve several applications. |
+| `provision/application/<product>/` | One product capability: install/version/config functions, metadata parser, functional test, report manifest. |
+| `provision/task/<step>/` | Standalone imperative step with no install or version semantics (credential sync), with its test and manifest. |
 
 Data flow: orchestrators source capability scripts and call their functions;
 capabilities source only their own files, shared repository definitions and
@@ -24,18 +24,18 @@ Allowed source direction (one-way):
 | From | To | Result |
 | --- | --- | --- |
 | phase entry points | any tree | allowed |
-| application / setup-step capability | its own files, `repository/`, `shared/` | allowed |
+| application / task capability | its own files, `repository/`, `shared/` | allowed |
 | repository module | its own files, `shared/` | allowed |
-| application / setup-step | another application or setup-step | rejected |
+| application / task | another application or task | rejected |
 | repository | another repository | rejected |
 | any capability | a file inside another capability | rejected |
 
 The rule implements the issue's convention boundary: sourced Bash has no module
 system, so the check is textual and fail-closed. No app script sources another
-app script today (`setup/**` source lines, verified by dependency survey), so
+app script today (`provision/**` source lines, verified by dependency survey), so
 the check starts green and guards future changes.
 
-Initial migration map, derived from the function definitions in `setup/`:
+Initial migration map, derived from the function definitions in `provision/`:
 
 - Repositories: `chrome`, `cursor`, `docker`, `fsearch`, `github-cli`,
   `spotify`, `vscode`, `beekeeper-studio` — the eight scripts calling
@@ -46,7 +46,7 @@ Initial migration map, derived from the function definitions in `setup/`:
   existing `*_version` guards; installed targets stay the same.
 - Configuration scripts stay beside their product (`zsh`, `ghostty`, `fnm`,
   `handy`, `deja-vu`); they continue to be reported as Configuration rows.
-- `credential-sync.sh` moves to `setup-step/`, keeps its advisory invocation.
+- `credential-sync.sh` moves to `task/`, keeps its advisory invocation.
 - Every other script becomes one single-product application capability.
 
 Sequencing (each phase leaves the tree checkable):
@@ -55,7 +55,7 @@ Sequencing (each phase leaves the tree checkable):
 2. Add the dependency checker and its hermetic fixtures first; wire a new tier
    into `tests/test.sh` and prove it fails on a fixture that crosses capability
    boundaries before any file moves.
-3. Move repository definitions, then application and setup-step capabilities,
+3. Move repository definitions, then application and task capabilities,
    updating phase sources, relative helper sources, tests and Python fixtures.
    Existing function names and step labels are preserved; only the newly split
    products gain steps.
@@ -130,7 +130,7 @@ Sequencing (each phase leaves the tree checkable):
   `tests/contract-check.sh:25-28` matches source targets by basename. Keep the
   helpers path, keep `config` in config filenames and keep unique script
   basenames.
-- **Dispatcher namespace**: `setup/shared/dispatcher.sh:31-40` falls back to a
+- **Dispatcher namespace**: `provision/shared/dispatcher.sh:31-40` falls back to a
   function-name scan across every sourced script. Unique function names and the
   existing direct-invocation bats cases mitigate a wrong selection.
 - **Strict split of shared installs**: separating OBS plugins and the Docker
@@ -149,11 +149,11 @@ Sequencing (each phase leaves the tree checkable):
 - The split products can be installed separately with the same end state:
   source and verification are recorded in `spec.md` Assumptions.
 - The eight `apt_source_write` callers are the complete repository set: source
-  is the `source .../shared/apt-source.sh` lines in `setup/`; verification is
+  is the `source .../shared/apt-source.sh` lines in `provision/`; verification is
   a grep-based check that no other script calls `apt_source_write`.
 - Report row order changes but content does not: source is the `src`/`chk`
   lists in `reports/versions.sh` and `reports/config.sh`; verification is a
   before/after output comparison in the report functional tests.
 - The dispatcher fallback resolves each function after the move: source is
-  `setup/shared/dispatcher.sh:31-40`; verification is the existing bats cases
+  `provision/shared/dispatcher.sh:31-40`; verification is the existing bats cases
   that invoke scripts directly.

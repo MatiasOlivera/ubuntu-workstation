@@ -7,7 +7,7 @@ Small, local change following the existing verified-artifact scripts (`bun.sh`,
 
 1. `tests/python/test_bitwarden_cli_metadata.py` — new unit tests for the
    release-metadata parser (written first, red).
-2. `setup/development/bitwarden_cli_metadata.py` — new parser: from the GitHub
+2. `provision/development/bitwarden_cli_metadata.py` — new parser: from the GitHub
    releases array, choose the newest `cli-v*` release, derive the expected
    `bw-bit-linux[-arm64]-<version>.zip` asset for the requested architecture,
    and validate the asset URL and SHA-256 digest before emitting them.
@@ -15,7 +15,7 @@ Small, local change following the existing verified-artifact scripts (`bun.sh`,
    test for the install script (written first, red): stub `curl`, `sudo`, `apt`,
    `unzip`, `uname` and `bw`; fixture release JSON and zip; sandboxed HOME and
    TMPDIR. Covers every acceptance scenario in `spec.md`.
-4. `setup/development/bitwarden-cli.sh` — replace `sudo snap install bw` with:
+4. `provision/development/bitwarden-cli.sh` — replace `sudo snap install bw` with:
    skip guard → `bitwarden_cli_dependencies` (`apt install -y unzip`) →
    `bitwarden_cli_install_verified` in a subshell with cleanup trap → fetch
    release metadata → parse → download asset → `sha256sum --check` →
@@ -37,7 +37,7 @@ skip guard (installed path) → apt unzip
   → run bw -v → stage in ~/.local/bin → mv → symlink /usr/local/bin/bw
 ```
 
-Not touched: `setup/install.sh` (source line and `step install_bitwarden_cli`
+Not touched: `provision/install.sh` (source line and `step install_bitwarden_cli`
 keep their names), `reports/versions.sh` (`src`/`chk` rows keep the same
 function name), ADRs 0003/0007/0008, `docs/integrity-exceptions.md`, other
 applications' scripts, dotfiles and setup ordering.

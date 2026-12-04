@@ -6,7 +6,7 @@
 bats_require_minimum_version 1.5.0
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-OBSERVABILITY_SRC="$ROOT/setup/shared/observability.sh"
+OBSERVABILITY_SRC="$ROOT/provision/shared/observability.sh"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

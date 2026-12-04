@@ -8,7 +8,7 @@ dispatch and process forwarding; the phases keep all install behavior.
 | Component | Responsibility | Change |
 | --- | --- | --- |
 | `cmd/ubuntu-workstation/` | Parse subcommands, locate the phase script, forward argv/environment/streams, propagate exit status | New `main.go` and `main_test.go`; standard library only |
-| `setup/` | Unchanged Template Method phases | No files changed; existing contract checks keep guarding them (`tests/test.sh:96-142`) |
+| `provision/` | Unchanged Template Method phases | No files changed; existing contract checks keep guarding them (`tests/test.sh:96-142`) |
 | Go tier in `tests/test.sh` | Run Go unit tests inside the existing gate | New explicit tier beside the other tiers; no auto-discovered shim |
 | `tests/test.sh` | Build the CLI on the host, transfer it into the VM, invoke the phases through it | Extend the e2e section (`tests/test.sh:223-266`); no facade change |
 | `docs/`, ADR | Record why the surface is source-only and where delivery went | New ADR 0021; remove the CLI item from `docs/development-direction.md`; no second doc restates the CLI's help; `README.md` untouched |
@@ -45,14 +45,14 @@ contract the tests protect.
 | Invocation | Behavior | Exit |
 | --- | --- | --- |
 | `ubuntu-workstation help` | Print usage listing `install`, `post-install`, `help` to stdout | 0 |
-| `ubuntu-workstation install [args...]` | Run `<executable dir>/setup/install.sh` with the same args, inherited environment, stdin, stdout and stderr | phase status |
-| `ubuntu-workstation post-install [args...]` | Same, for `setup/post-install.sh` | phase status |
+| `ubuntu-workstation install [args...]` | Run `<executable dir>/provision/install.sh` with the same args, inherited environment, stdin, stdout and stderr | phase status |
+| `ubuntu-workstation post-install [args...]` | Same, for `provision/post-install.sh` | phase status |
 | no command or unknown command | Print usage to stderr; run nothing | 2 |
 | phase script missing or unstartable | Print an error naming the expected path to stderr; run nothing | 1 |
 
 Implementation shape: `main` resolves its own path with `os.Executable()` and
 calls a testable `run(args, exePath, stdin, stdout, stderr) int`; `run` joins the
-executable's directory with `setup/<phase>.sh`, sets `Cmd.Stdin/Stdout/Stderr`
+executable's directory with `provision/<phase>.sh`, sets `Cmd.Stdin/Stdout/Stderr`
 to the provided streams, leaves the environment inherited, and uses
 `errors.As(..., *exec.ExitError)` with `ExitCode()` to forward a phase's status;
 a signal death has no exit code and maps to status 1. Phases are invoked through
@@ -94,11 +94,11 @@ For e2e, extend `tests/test.sh` after the checkout tarball is built: run
 `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go build -o <tempdir>/ubuntu-workstation ./cmd/ubuntu-workstation`,
 transfer that file to `/home/ubuntu/ubuntu-workstation/ubuntu-workstation` in the
 VM, and make it executable. Replace the two trailing
-`bash /home/ubuntu/ubuntu-workstation/setup/install.sh` and `.../post-install.sh`
+`bash /home/ubuntu/ubuntu-workstation/provision/install.sh` and `.../post-install.sh`
 commands passed to `tests/e2e-observability.sh` (`tests/test.sh:237-261`) with
 the CLI and the same subcommand. All `OBSERVABILITY_*`, `CHEZMOI_*` and
 `SKIP_UPGRADE` variables stay as they are; the phase scripts still emit the
-existing span names (`setup/install.sh:30`, `setup/post-install.sh:23`), so
+existing span names (`provision/install.sh:30`, `provision/post-install.sh:23`), so
 observability checks need no change. Clean up the temp directory with the
 existing tarball cleanup. No Go is installed in the VM, so the ADR 0020 boundary
 holds.

@@ -6,7 +6,7 @@ appear. The code owns what a term does, these files own what we call it.
 
 - [Application](application.md) — software the workstation definition manages
 - [Repository](repository.md) — a configured package source shared by applications
-- [Setup step](setup-step.md) — imperative setup work outside installing an application
+- [Task](task.md) — imperative work outside installing an application
 - [Artifact](artifact.md) — a concrete downloadable file
 - [Checksums file](checksums-file.md) — a file holding expected digests
 - [Integrity](integrity.md) — evidence that an artifact's bytes are authentic
@@ -27,7 +27,7 @@ flowchart LR
     Meta[Metadata] -->|Resolve artifact supplies| Artifact
     Repo[Repository] -->|serves many| App
     Proc[Install process] -->|installs| App
-    Proc -->|runs| Step[Setup step]
+    Proc -->|runs| Step[Task]
 ```
 
 The three metadata forms are documented in [Metadata](metadata.md#forms); the
@@ -48,7 +48,7 @@ diagram shows the family only.
 | Metadata → forms | GitHub release, Homebrew formula, Publisher manifest |
 | Publisher manifest → GitHub release | fallback when the manifest carries no integrity material |
 | Install process → Application | installs it |
-| Install process → Setup step | runs it |
+| Install process → Task | runs it |
 
 The checksums-file relationship is asymmetric: an artifact may take its digest
 from a companion file, but a single published file can hold digests for several

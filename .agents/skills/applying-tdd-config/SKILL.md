@@ -10,7 +10,7 @@ repo's checks: no methodology is copied and no runner command is hard-coded.
 
 ## When to use
 
-- Implementing a behavior change in `setup/` or `dotfiles/`.
+- Implementing a behavior change in `provision/` or `dotfiles/`.
 - Adding or extending a contract check, or reviewing whether a change followed the tests-first loop.
 
 ## Instructions

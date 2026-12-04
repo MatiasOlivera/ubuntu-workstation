@@ -1,6 +1,6 @@
 ---
 name: Install application
-about: Add or update a tool installed by setup/ scripts
+about: Add or update a tool installed by provision/ scripts
 title: ''
 labels: installation
 ---

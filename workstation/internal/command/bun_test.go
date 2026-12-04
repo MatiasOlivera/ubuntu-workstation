@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/app"
-	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/setup"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/task"
 )
 
 func bunApplication(location string) app.Application {
@@ -51,12 +51,12 @@ func TestBunApplicationWithMockedDownloads(t *testing.T) {
 		}
 		return artifactBytes, nil
 	}}
-	var stepCalls []string
-	step := setup.SetupStep{Name: "bun completions", Target: "completion script"}.WithRunner(func(_ context.Context, name string) (bool, error) {
-		stepCalls = append(stepCalls, name)
+	var taskCalls []string
+	installTask := task.Task{Name: "bun completions", Target: "completion script"}.WithRunner(func(_ context.Context, name string) (bool, error) {
+		taskCalls = append(taskCalls, name)
 		return name == "apply", nil
 	})
-	c.SetupSteps = []setup.SetupStep{step}
+	c.Tasks = []task.Task{installTask}
 
 	if code := v2Install(context.Background(), c, meta, "bun-linux-x64.zip", location, "false"); code != 0 {
 		t.Fatalf("v2-install exit = %d", code)
@@ -71,8 +71,8 @@ func TestBunApplicationWithMockedDownloads(t *testing.T) {
 	if !bytes.Equal(installed, artifactBytes) {
 		t.Fatalf("installed bytes = %q", installed)
 	}
-	if len(stepCalls) != 2 || stepCalls[0] != "guard" || stepCalls[1] != "apply" {
-		t.Fatalf("setup step calls = %v, want guard then apply", stepCalls)
+	if len(taskCalls) != 2 || taskCalls[0] != "guard" || taskCalls[1] != "apply" {
+		t.Fatalf("task calls = %v, want guard then apply", taskCalls)
 	}
 	if _, err := os.Stat(location + ".stage"); err == nil {
 		t.Error("staged file was not replaced")

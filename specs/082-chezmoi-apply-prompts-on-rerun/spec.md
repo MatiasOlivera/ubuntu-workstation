@@ -7,7 +7,7 @@ Issue: [#82](https://github.com/MatiasOlivera/ubuntu-config/issues/82), mileston
 reusing an already-configured VM.
 
 This repository declares its shell configuration in `dotfiles/dot_zshrc` and applies
-it to `~/.zshrc` at the end of `setup/install.sh`. `setup/post-install.sh` then
+it to `~/.zshrc` at the end of `provision/install.sh`. `provision/post-install.sh` then
 installs the zsh framework whose config that file is. The framework's own installer
 treats an existing `~/.zshrc` as a file to back up and replace with its template.
 After one full run the on-disk `~/.zshrc` therefore diverges from the declared

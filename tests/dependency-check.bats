@@ -7,11 +7,11 @@ CHECK="$ROOT/tests/dependency-check.sh"
 
 setup() {
 	T="$(mktemp -d)"
-	mkdir -p "$T/setup/application/alpha" "$T/setup/application/beta" \
-		"$T/setup/repository/db" "$T/setup/repository/net" \
-		"$T/setup/setup-step/sync" "$T/setup/shared"
-	: >"$T/setup/shared/common.sh"
-	: >"$T/setup/shared/dispatcher.sh"
+	mkdir -p "$T/provision/application/alpha" "$T/provision/application/beta" \
+		"$T/provision/repository/db" "$T/provision/repository/net" \
+		"$T/provision/task/sync" "$T/provision/shared"
+	: >"$T/provision/shared/common.sh"
+	: >"$T/provision/shared/dispatcher.sh"
 }
 
 teardown() {
@@ -23,7 +23,7 @@ check_tree() {
 }
 
 @test 'an application may source a shared helper' {
-	cat >"$T/setup/application/alpha/alpha.sh" <<'EOF'
+	cat >"$T/provision/application/alpha/alpha.sh" <<'EOF'
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 install_alpha() { :; }
 EOF
@@ -35,11 +35,11 @@ EOF
 }
 
 @test 'an application may source a repository definition' {
-	cat >"$T/setup/application/alpha/alpha.sh" <<'EOF'
+	cat >"$T/provision/application/alpha/alpha.sh" <<'EOF'
 source "$(dirname "${BASH_SOURCE[0]}")/../../repository/db/db.sh"
 install_alpha() { :; }
 EOF
-	cat >"$T/setup/repository/db/db.sh" <<'EOF'
+	cat >"$T/provision/repository/db/db.sh" <<'EOF'
 install_db_repository() { :; }
 EOF
 	check_tree
@@ -50,7 +50,7 @@ EOF
 }
 
 @test 'a repository may source a shared helper' {
-	cat >"$T/setup/repository/db/db.sh" <<'EOF'
+	cat >"$T/provision/repository/db/db.sh" <<'EOF'
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/common.sh"
 install_db_repository() { :; }
 EOF
@@ -62,11 +62,11 @@ EOF
 }
 
 @test 'a capability may source its own sibling' {
-	cat >"$T/setup/application/alpha/alpha.sh" <<'EOF'
+	cat >"$T/provision/application/alpha/alpha.sh" <<'EOF'
 source "$(dirname "${BASH_SOURCE[0]}")/alpha-config.sh"
 install_alpha() { :; }
 EOF
-	: >"$T/setup/application/alpha/alpha-config.sh"
+	: >"$T/provision/application/alpha/alpha-config.sh"
 	check_tree
 	[[ $status -eq 0 ]] || {
 		printf 'FAIL: sibling source rejected: %s\n' "$output" >&2
@@ -75,11 +75,11 @@ EOF
 }
 
 @test 'an application sourcing another application fails' {
-	cat >"$T/setup/application/alpha/alpha.sh" <<'EOF'
+	cat >"$T/provision/application/alpha/alpha.sh" <<'EOF'
 source "$(dirname "${BASH_SOURCE[0]}")/../beta/beta.sh"
 install_alpha() { :; }
 EOF
-	: >"$T/setup/application/beta/beta.sh"
+	: >"$T/provision/application/beta/beta.sh"
 	check_tree
 	[[ $status -eq 1 ]] || {
 		printf 'FAIL: cross-application source accepted: %s\n' "$output" >&2
@@ -91,25 +91,25 @@ EOF
 	}
 }
 
-@test 'an application sourcing a setup-step capability fails' {
-	cat >"$T/setup/application/alpha/alpha.sh" <<'EOF'
-source "$(dirname "${BASH_SOURCE[0]}")/../../setup-step/sync/sync.sh"
+@test 'an application sourcing a task capability fails' {
+	cat >"$T/provision/application/alpha/alpha.sh" <<'EOF'
+source "$(dirname "${BASH_SOURCE[0]}")/../../task/sync/sync.sh"
 install_alpha() { :; }
 EOF
-	: >"$T/setup/setup-step/sync/sync.sh"
+	: >"$T/provision/task/sync/sync.sh"
 	check_tree
 	[[ $status -eq 1 ]] || {
-		printf 'FAIL: application to setup-step source accepted: %s\n' "$output" >&2
+		printf 'FAIL: application to task source accepted: %s\n' "$output" >&2
 		return 1
 	}
 }
 
 @test 'a repository sourcing another repository fails' {
-	cat >"$T/setup/repository/db/db.sh" <<'EOF'
+	cat >"$T/provision/repository/db/db.sh" <<'EOF'
 source "$(dirname "${BASH_SOURCE[0]}")/../net/net.sh"
 install_db_repository() { :; }
 EOF
-	: >"$T/setup/repository/net/net.sh"
+	: >"$T/provision/repository/net/net.sh"
 	check_tree
 	[[ $status -eq 1 ]] || {
 		printf 'FAIL: cross-repository source accepted: %s\n' "$output" >&2
@@ -118,11 +118,11 @@ EOF
 }
 
 @test 'a repository sourcing an application fails' {
-	cat >"$T/setup/repository/db/db.sh" <<'EOF'
+	cat >"$T/provision/repository/db/db.sh" <<'EOF'
 source "$(dirname "${BASH_SOURCE[0]}")/../../application/alpha/alpha.sh"
 install_db_repository() { :; }
 EOF
-	: >"$T/setup/application/alpha/alpha.sh"
+	: >"$T/provision/application/alpha/alpha.sh"
 	check_tree
 	[[ $status -eq 1 ]] || {
 		printf 'FAIL: repository to application source accepted: %s\n' "$output" >&2
@@ -131,7 +131,7 @@ EOF
 }
 
 @test 'a commented source line is ignored' {
-	cat >"$T/setup/application/alpha/alpha.sh" <<'EOF'
+	cat >"$T/provision/application/alpha/alpha.sh" <<'EOF'
 # source "$(dirname "${BASH_SOURCE[0]}")/../beta/beta.sh"
 install_alpha() { :; }
 EOF
@@ -143,7 +143,7 @@ EOF
 }
 
 @test 'the checker never executes fixture code' {
-	cat >"$T/setup/application/alpha/alpha.sh" <<'EOF'
+	cat >"$T/provision/application/alpha/alpha.sh" <<'EOF'
 touch "$MARKER"
 install_alpha() { :; }
 EOF

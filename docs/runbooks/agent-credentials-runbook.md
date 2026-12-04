@@ -6,7 +6,7 @@
 ## Which secrets this covers
 
 Every secret in `SECRETS_MAP` at the top of
-`setup/security/credential-sync.sh` — that table is the registry. This
+`provision/task/credential-sync/credential-sync.sh` — that table is the registry. This
 runbook names no per-service list on purpose: a prose list would be a
 second source of truth churning on every addition. To see what's covered,
 run the script — its `present:`/`pending:` output is the live list.
@@ -22,7 +22,7 @@ Per-consumer config wiring stays in chezmoi-managed files, never here.
    skips what's already stored):
 
    ```sh
-   bash setup/security/credential-sync.sh
+   bash provision/task/credential-sync/credential-sync.sh
    ```
 
    Same thing by hand (secret travels via stdin — never as an argument,
@@ -62,7 +62,7 @@ Per-consumer config wiring stays in chezmoi-managed files, never here.
 ## Rotation (on expiry or any leak suspicion)
 
 1. Create the new credential, update the Bitwarden item.
-2. Re-sync the Keyring with `bash setup/security/credential-sync.sh --force
+2. Re-sync the Keyring with `bash provision/task/credential-sync/credential-sync.sh --force
    <item>` — a plain re-run skips entries already stored, so without the
    flag the revoked value stays. Re-run any host-only literal-token wiring
    the consumer needs (it does not follow the Keyring automatically).

@@ -40,7 +40,7 @@ sequenceDiagram
     participant F as Artifact
     participant I as Integrity
     participant A as Application
-    participant T as Setup step
+    participant T as Task
     O->>C: request install
     C->>H: dispatch install
     H->>A: Guard: already installed?
@@ -83,8 +83,8 @@ sequenceDiagram
 
 ## Levels not diagrammed
 
-- **Setup**: `setup/` is one file per app and the phase order is already stated
-  in `setup/install.sh`. A diagram would repeat the source.
+- **Setup**: `provision/` is one file per app and the phase order is already stated
+  in `provision/install.sh`. A diagram would repeat the source.
 - **Skills**: `.agents/skills/` is a flat set of manifests discovered by their
   frontmatter `description`; there is no selection flow to draw.
 - **Reports and dotfiles**: small, flat scopes with no structure worth showing.

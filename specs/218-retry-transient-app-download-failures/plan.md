@@ -2,9 +2,9 @@
 
 ## Architecture
 
-Add a source-only `setup/shared/download.sh` with file-download and Git-clone
-retry functions. Setup modules already load `setup/shared/dispatcher.sh`; have
-the dispatcher load the new helper. `setup/shared/remote-installer.sh` also
+Add a source-only `provision/shared/download.sh` with file-download and Git-clone
+retry functions. Setup modules already load `provision/shared/dispatcher.sh`; have
+the dispatcher load the new helper. `provision/shared/remote-installer.sh` also
 loads it so its download contract remains self-contained when sourced directly.
 
 The file-download function takes an output path and curl arguments, applies
@@ -14,20 +14,20 @@ nonzero. All in-scope metadata, checksum, and application-artifact requests
 must use this function. Calls that currently pipe curl output into a parser
 must first save the response to a file, avoiding duplicate piped output during
 an automatic retry; relevant examples are
-`setup/desktop-apps/anythingllm.sh:31-35` and
-`setup/development/copilot.sh:41-45`.
+`provision/desktop-apps/anythingllm.sh:31-35` and
+`provision/development/copilot.sh:41-45`.
 
 The Git function takes a repository URL, destination, and optional clone
 options. It stages each attempt outside the final destination, cleans failed
 partial checkouts, and publishes only a successful clone. This is required
-because `setup/development/oh-my-zsh/plugins.sh:13-17` can mask the first
+because `provision/development/oh-my-zsh/plugins.sh:13-17` can mask the first
 clone's failure with the second clone's success, and the theme's installed
 guard checks only for the destination directory
-(`setup/development/oh-my-zsh/theme.sh:5-15`).
+(`provision/development/oh-my-zsh/theme.sh:5-15`).
 
 Migrate downloaded application files and their required metadata/checksum
-requests in `setup/desktop-apps/anythingllm.sh`, `handy/handy.sh`, `orca.sh`,
-and `gnome-extensions/deja-vu.sh`. In `setup/development/`, migrate
+requests in `provision/desktop-apps/anythingllm.sh`, `handy/handy.sh`, `orca.sh`,
+and `gnome-extensions/deja-vu.sh`. In `provision/development/`, migrate
 `fonts.sh`, `bitwarden-cli.sh`, `bun.sh`, `copilot.sh`, `fnm/install-fnm.sh`,
 `antigravity-cli.sh`, `pnpm.sh`, `uv.sh`, and `opencode.sh`. The remote
 installer downloads used by Cursor, Ollama, Homebrew, and oh-my-zsh route
@@ -39,10 +39,10 @@ The Orca test uses a copied dispatcher fixture; include the new helper beside
 that fixture so its source path remains valid (`tests/setup/desktop-apps/orca.bats`).
 
 Propagate failed font downloads and extraction from
-`setup/development/fonts.sh:23-32`; those commands currently have no failure
+`provision/development/fonts.sh:23-32`; those commands currently have no failure
 guards and the later `fc-cache` can make the function return success. Keep the
 existing checksum, signature, archive, and extracted-binary checks in the
-other installers. Do not change the step runner: `setup/shared/steps.sh:15-33`
+other installers. Do not change the step runner: `provision/shared/steps.sh:15-33`
 already records a nonzero step status and returns it to the phase.
 
 ## Data models

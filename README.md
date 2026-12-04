@@ -31,7 +31,7 @@ bash uw.sh
 against the digest published with it, and installs `./uw`. It is safe to rerun.
 
 Some setup steps are manual — one-time MCP sign-in and apps the scripts cannot
-install; see [manual steps](setup/manual-steps.md).
+install; see [manual steps](provision/manual-steps.md).
 
 ## Usage
 

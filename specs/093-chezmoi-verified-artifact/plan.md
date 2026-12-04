@@ -7,7 +7,7 @@ Small, local change following the existing verified-artifact scripts
 
 1. `tests/python/test_chezmoi_metadata.py` — new unit tests for the metadata
    parser, written first (red).
-2. `setup/essentials/chezmoi_metadata.py` — new parser with two modes:
+2. `provision/essentials/chezmoi_metadata.py` — new parser with two modes:
    `release` selects the current release's Linux artifact and its checksums
    asset from GitHub's `releases/latest` object; `checksum` extracts the one
    maintainer digest line for that exact asset. Both modes fail closed on any
@@ -16,7 +16,7 @@ Small, local change following the existing verified-artifact scripts
    the install script, written first (red): stub `curl`, `sudo`, `uname` and a
    fake installed binary; fixture release JSON, checksums file and tar.gz;
    sandboxed HOME and TMPDIR. Covers every acceptance scenario in `spec.md`.
-4. `setup/essentials/chezmoi.sh` — replace the `curl … | sh` installer with:
+4. `provision/essentials/chezmoi.sh` — replace the `curl … | sh` installer with:
    skip guard → tool/arch checks → fetch release JSON → parser `release` →
    fetch checksums file → parser `checksum` → fetch archive →
    `sha256sum --check` → extract `chezmoi` → run it for a version →
@@ -34,7 +34,7 @@ skip guard → GET releases/latest → parser release (version, asset, urls)
   → sudo install /usr/local/bin/chezmoi
 ```
 
-Not touched: `setup/install.sh` (same source line and step name),
+Not touched: `provision/install.sh` (same source line and step name),
 `reports/versions.sh` (same `src`/`chk` function name), ADRs 0003/0007/0008,
 `docs/integrity-exceptions.md`, other applications' scripts, setup ordering,
 dotfiles and README.
@@ -95,7 +95,7 @@ changing a policy. Choices settled with the issue owner and recorded in
   manual bumps, while the skip guard keeps reruns network-free.
 - Keep `/usr/local/bin/chezmoi` rather than `$HOME/.local/bin` + symlink:
   `install.sh` invokes `chezmoi` from a non-interactive shell and already has
-  sudo at this step (`setup/install.sh:12-14,166`).
+  sudo at this step (`provision/install.sh:12-14,166`).
 - ADR 0008's rung order is not revisited and no follow-up issue is filed.
 
 ## Risks

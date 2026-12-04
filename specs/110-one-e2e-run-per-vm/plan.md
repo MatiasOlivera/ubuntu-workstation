@@ -49,7 +49,7 @@ read, and no schema, migration, or cleanup applies.
 - `tests/test.sh --vm [--keep] [--reuse]` → unchanged CLI. New early failure path:
   non-zero exit plus an error naming the VM, before any VM operation. Satisfies
   scenarios 1 and 6.
-- Existing console formats from `setup/shared/steps.sh` (`[+Ns] <label>`,
+- Existing console formats from `provision/shared/steps.sh` (`[+Ns] <label>`,
   `FAILED: <label> (status n)`) stay byte-for-byte unchanged; specs 030 and 082
   depend on them.
 

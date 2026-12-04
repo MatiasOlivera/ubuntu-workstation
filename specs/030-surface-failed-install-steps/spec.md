@@ -5,7 +5,7 @@
 Issue: [#30](https://github.com/MatiasOlivera/ubuntu-config/issues/30), milestone
 `v0.4.0 - reliability: honest verification`.
 
-`setup/install.sh` and `setup/post-install.sh` time each `install_*`/`config_*`
+`provision/install.sh` and `provision/post-install.sh` time each `install_*`/`config_*`
 step through a wrapper that already captures the step's return status. The
 top-level calls ignore that status and a final timing `printf` leaves each
 script exiting 0. A broken install is therefore reported as success; the only
@@ -53,14 +53,14 @@ Design decisions settled with the issue owner:
 ```gherkin
 Scenario: a clean run reports success
   Given every install and config step succeeds
-  When setup/install.sh (or setup/post-install.sh) finishes
+  When provision/install.sh (or provision/post-install.sh) finishes
   Then each step still prints its wall-clock timing line
   And the script prints its total timing line
   And the script exits 0
 
 Scenario: failed steps are accumulated and reported
   Given two steps return nonzero and all other steps succeed
-  When setup/install.sh (or setup/post-install.sh) finishes
+  When provision/install.sh (or provision/post-install.sh) finishes
   Then every step, including those after the failures, was attempted
   And each failing step is named with its nonzero status as it happens
   And a final summary names both failed steps and their count
@@ -68,7 +68,7 @@ Scenario: failed steps are accumulated and reported
 
 Scenario: opt-in fail-fast stops at the first failure
   Given FAIL_FAST=1 is set and a step returns nonzero
-  When setup/install.sh (or setup/post-install.sh) runs
+  When provision/install.sh (or provision/post-install.sh) runs
   Then the failing step is named with its nonzero status
   And no later step is attempted
   And the script exits with that step's nonzero status
@@ -90,7 +90,7 @@ Scenario: reruns remain safe
 
 ## Constraints
 
-- [ ] Both `setup/install.sh` and `setup/post-install.sh` use the same step
+- [ ] Both `provision/install.sh` and `provision/post-install.sh` use the same step
       runner; no step is dropped or reordered in the run.
 - [ ] Default behavior keeps running all steps; `FAIL_FAST=1` is the only
       fail-fast switch, and it is documented in `README.md`.

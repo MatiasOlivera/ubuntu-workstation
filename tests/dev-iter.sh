@@ -16,7 +16,7 @@ STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/ubuntu-workstation
 STATE_FILE=$STATE_DIR/dev-iter-$VM_NAME.sha
 
 setup_files() {
-	find "$ROOT/setup" -name '*.sh' -type f \
+	find "$ROOT/provision" -name '*.sh' -type f \
 		-not -path '*/shared/*' \
 		! -name 'install.sh' ! -name 'post-install.sh' |
 		sed "s|^$ROOT/||" | sort
