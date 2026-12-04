@@ -1,0 +1,151 @@
+package dependency
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func write(t *testing.T, root, rel, content string) {
+	t.Helper()
+	path := filepath.Join(root, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func declJSON(packages, applications string) string {
+	return "{\"dependsOn\":{\"package\":[" + packages + "],\"application\":[" + applications + "]}}"
+}
+
+func TestResolveReadsDeclarationsFromAllTrees(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "provision/application/bun/dependencies.json", declJSON(`"unzip"`, ""))
+	write(t, root, "provision/repository/docker/dependencies.json", declJSON(`"ca-certificates"`, ""))
+	write(t, root, "provision/task/credential-sync/dependencies.json", declJSON(`"curl"`, ""))
+	for _, rel := range []string{
+		"provision/application/bun/bun.sh",
+		"provision/repository/docker/docker.sh",
+		"provision/task/credential-sync/credential-sync.sh",
+		"provision/package/unzip/unzip.sh",
+		"provision/package/ca-certificates/ca-certificates.sh",
+		"provision/package/curl/curl.sh",
+	} {
+		write(t, root, rel, "")
+	}
+
+	targets, err := Resolve(root)
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	want := map[string]bool{"/package/unzip": false, "/package/ca-certificates": false, "/package/curl": false}
+	for _, target := range targets {
+		key := "/" + string(target.Kind) + "/" + target.Name
+		if _, ok := want[key]; ok {
+			want[key] = true
+		}
+	}
+	for key, found := range want {
+		if !found {
+			t.Errorf("missing target %s in %v", key, targets)
+		}
+	}
+}
+
+func TestResolveDeduplicatesSharedPackage(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "provision/application/bun/dependencies.json", declJSON(`"unzip"`, ""))
+	write(t, root, "provision/application/fnm/dependencies.json", declJSON(`"unzip"`, ""))
+	for _, rel := range []string{
+		"provision/application/bun/bun.sh",
+		"provision/application/fnm/fnm.sh",
+		"provision/package/unzip/unzip.sh",
+	} {
+		write(t, root, rel, "")
+	}
+
+	targets, err := Resolve(root)
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	count := 0
+	for _, target := range targets {
+		if target.Kind == PackageKind && target.Name == "unzip" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("unzip resolved %d times, want 1: %v", count, targets)
+	}
+}
+
+func TestResolveOrdersApplicationDependenciesFirst(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "provision/application/obs-plugins/dependencies.json", declJSON("", `"obs"`))
+	write(t, root, "provision/application/obs-plugins/obs-plugins.sh", "")
+	write(t, root, "provision/application/obs/obs.sh", "")
+
+	targets, err := Resolve(root)
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	obs, plugins := -1, -1
+	for i, target := range targets {
+		if target.Kind != ApplicationKind {
+			continue
+		}
+		switch target.Name {
+		case "obs":
+			obs = i
+		case "obs-plugins":
+			plugins = i
+		}
+	}
+	if obs < 0 || plugins < 0 || obs >= plugins {
+		t.Fatalf("want obs before obs-plugins, got %v", targets)
+	}
+}
+
+func TestResolveRejectsUnknownTarget(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "provision/application/bun/dependencies.json", declJSON(`"missing"`, ""))
+	write(t, root, "provision/application/bun/bun.sh", "")
+
+	_, err := Resolve(root)
+	if err == nil {
+		t.Fatal("Resolve accepted an unknown package")
+	}
+	if !strings.Contains(err.Error(), "bun") || !strings.Contains(err.Error(), "missing") {
+		t.Fatalf("error should name owner and target: %v", err)
+	}
+}
+
+func TestResolveRejectsCycle(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "provision/application/a/dependencies.json", declJSON("", `"b"`))
+	write(t, root, "provision/application/b/dependencies.json", declJSON("", `"a"`))
+	write(t, root, "provision/application/a/a.sh", "")
+	write(t, root, "provision/application/b/b.sh", "")
+
+	_, err := Resolve(root)
+	if err == nil {
+		t.Fatal("Resolve accepted a dependency cycle")
+	}
+	if !strings.Contains(err.Error(), "cycle") {
+		t.Fatalf("error should report a cycle: %v", err)
+	}
+}
+
+func TestResolveAcceptsNoDeclarations(t *testing.T) {
+	targets, err := Resolve(t.TempDir())
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if len(targets) != 0 {
+		t.Fatalf("want no targets, got %v", targets)
+	}
+}
