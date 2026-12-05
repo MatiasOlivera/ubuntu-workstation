@@ -41,35 +41,8 @@ chk_config() {
 	printf '| %s | %s |\n' "$label" "$state"
 }
 
-dotfiles_config_guard() {
-	command -v chezmoi >/dev/null 2>&1 || {
-		printf 'NOT VERIFIABLE\n'
-		return 0
-	}
-	if chezmoi verify --source "$CONFIG_DIR/../dotfiles" >/dev/null 2>&1; then
-		printf 'PRESENT\n'
-	else
-		printf 'MISSING\n'
-	fi
-}
-
-git_identity_config_guard() {
-	command -v git >/dev/null 2>&1 || {
-		printf 'NOT VERIFIABLE\n'
-		return 0
-	}
-	if git config --global --get user.name >/dev/null 2>&1 &&
-		git config --global --get user.email >/dev/null 2>&1; then
-		printf 'PRESENT\n'
-	else
-		printf 'MISSING\n'
-	fi
-}
-
 printf '| Config | Status |\n'
 printf '|---|---|\n'
-chk_config "dotfiles" dotfiles_config_guard
-chk_config "git-identity" git_identity_config_guard
 for manifest in "$PROVISION_DIR"/application/*/report.tsv "$PROVISION_DIR"/task/*/report.tsv; do
 	[[ -f $manifest ]] || continue
 	while IFS=$'\t' read -r kind label checker; do

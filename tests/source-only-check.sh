@@ -79,7 +79,7 @@ while IFS= read -r line || [[ -n $line ]]; do
 	# A function definition at top level: record it and skip its body.
 	if [[ $line =~ $fn_re ]]; then
 		case ${BASH_REMATCH[2]} in
-		install_* | config_*) found=1 ;;
+		install_* | config_* | apply_* | register_*) found=1 ;;
 		esac
 		if [[ ${BASH_REMATCH[4]} == '{' ]]; then
 			closer='}'
@@ -95,7 +95,7 @@ while IFS= read -r line || [[ -n $line ]]; do
 done < "$f"
 
 if (( found == 0 )) && (( status == 0 )); then
-	printf 'no install_*/config_* function found\n' >&2
+	printf 'no capability function found\n' >&2
 	status=1
 fi
 

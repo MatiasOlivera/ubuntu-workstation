@@ -23,7 +23,7 @@ SCRIPT_DIR=$(dirname "$0")
 APPLICATION_DIR="$SCRIPT_DIR/application"
 
 REPOSITORY_DIR="$SCRIPT_DIR/repository"
-DOTFILES_DIR="$SCRIPT_DIR/../dotfiles"
+export DOTFILES_DIR="$SCRIPT_DIR/../dotfiles"
 
 # ponytail: SECONDS wall-clock per step, no external profiler.
 install_start=$SECONDS
@@ -96,6 +96,8 @@ source "$APPLICATION_DIR/homebrew/homebrew.sh"
 source "$APPLICATION_DIR/bitwarden-cli/bitwarden-cli.sh"
 source "$APPLICATION_DIR/copilot/copilot.sh"
 source "$SCRIPT_DIR/task/credential-sync/credential-sync.sh"
+source "$SCRIPT_DIR/task/dotfiles/dotfiles.sh"
+source "$SCRIPT_DIR/task/git-identity/git-identity.sh"
 
 # Essentials
 step install_make
@@ -166,21 +168,8 @@ step install_homebrew
 step install_bitwarden_cli
 step install_copilot
 
-# Dotfiles identity (git user.name/email). Asked once, stored in
-# ~/.config/chezmoi/chezmoi.toml so re-runs never prompt again.
-# Non-interactive: CHEZMOI_NAME / CHEZMOI_EMAIL.
-CHEZMOI_CONFIG="$HOME/.config/chezmoi/chezmoi.toml"
-if [[ ! -f $CHEZMOI_CONFIG ]]; then
-	name=${CHEZMOI_NAME:-}
-	email=${CHEZMOI_EMAIL:-}
-	[[ -z $name ]] && read -rp "Git name: " name
-	[[ -z $email ]] && read -rp "Git email: " email
-	mkdir -p "$HOME/.config/chezmoi"
-	printf '[data]\n\tname = "%s"\n\temail = "%s"\n' \
-		"${name//\"/\\\"}" "${email//\"/\\\"}" >"$CHEZMOI_CONFIG"
-fi
-
-step chezmoi chezmoi apply --force --source "$DOTFILES_DIR"
+step apply_git_identity
+step apply_dotfiles
 
 # Interactive when secrets are missing, silent skip otherwise; never fails
 # a non-interactive run (reports pending and exits 0).
