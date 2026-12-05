@@ -8,46 +8,89 @@ dispatch_command() {
 	local component=main command
 	case $# in
 		0)
-			printf 'usage: %s [component] {install|repository|config|version}\n' "$0"
+			printf 'usage: %s [component] {install|version|apply|guard|register}\n' "$0"
 			return 0
 			;;
 		1) command=$1 ;;
 		2) component=$1 command=$2 ;;
 		*)
-			printf 'usage: %s [component] {install|repository|config|version}\n' "$0" >&2
+			printf 'usage: %s [component] {install|version|apply|guard|register}\n' "$0" >&2
 			return 2
 			;;
 	esac
 
+	case $command in
+	install | version | apply | guard | register) : ;;
+	*)
+		printf 'error: unknown command: %s\n' "$command" >&2
+		return 2
+		;;
+	esac
+
 	local package=${DISPATCH_PACKAGE:-$(basename "$0" .sh | tr '-' '_')}
-	local target
+	local target pattern
 	if [[ $component == main ]]; then
 		case $command in
-			install) target="install_${package}" ;;
-			repository) target="install_${package}_repository" ;;
-			config) target="config_${package}" ;;
-			version) target="${package}_version" ;;
-			*) printf 'error: unknown command: %s\n' "$command" >&2; return 2 ;;
+		install)
+			target="install_${package}"
+			pattern='^install_'
+			;;
+		version)
+			target="${package}_version"
+			pattern='_version$'
+			;;
+		apply)
+			target="apply_${package}"
+			pattern='^apply_'
+			;;
+		guard)
+			target="${package}_guard"
+			pattern='_guard$'
+			;;
+		register)
+			target="register_${package}"
+			pattern='^register_'
+			;;
 		esac
-		if ! declare -F "$target" >/dev/null; then
-			case $command in
-				install) mapfile -t targets < <(declare -F | awk '{print $3}' | grep '^install_' | grep -v '_repository$') ;;
-				repository) mapfile -t targets < <(declare -F | awk '{print $3}' | grep '^install_.*_repository$') ;;
-				config) mapfile -t targets < <(declare -F | awk '{print $3}' | grep '^config_') ;;
-				version) mapfile -t targets < <(declare -F | awk '{print $3}' | grep '_version$') ;;
-			esac
-			if [[ ${#targets[@]} -eq 1 ]]; then
-				target=${targets[0]}
-			fi
-		fi
 	else
 		case $command in
-			install) target="install_${package}_${component}" ;;
-			repository) target="install_${package}_${component}_repository" ;;
-			config) target="config_${package}_${component}" ;;
-			version) target="${package}_${component}_version" ;;
-			*) printf 'error: unknown command: %s\n' "$command" >&2; return 2 ;;
+		install)
+			target="install_${package}_${component}"
+			pattern="^install_${package}_${component}"
+			;;
+		version)
+			target="${package}_${component}_version"
+			pattern="^${package}_${component}_.*_version$"
+			;;
+		apply)
+			target="apply_${package}_${component}"
+			pattern="^apply_${package}_${component}"
+			;;
+		guard)
+			target="${package}_${component}_guard"
+			pattern="^${package}_${component}_.*_guard$"
+			;;
+		register)
+			target="register_${package}_${component}"
+			pattern="^register_${package}_${component}"
+			;;
 		esac
+	fi
+
+	if ! declare -F "$target" >/dev/null; then
+		local -a targets=()
+		mapfile -t targets < <(declare -F | awk '{print $3}' | grep -E "$pattern" || true)
+		if [[ $command == install ]]; then
+			local -a filtered=()
+			local candidate
+			for candidate in "${targets[@]}"; do
+				[[ $candidate == *_repository ]] || filtered+=("$candidate")
+			done
+			targets=("${filtered[@]}")
+		fi
+		if [[ ${#targets[@]} -eq 1 ]]; then
+			target=${targets[0]}
+		fi
 	fi
 
 	if ! declare -F "$target" >/dev/null; then
