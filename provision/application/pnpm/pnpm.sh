@@ -22,12 +22,12 @@ install_pnpm() {
 # Subshell keeps cleanup local and leaves install.sh's EXIT trap untouched.
 pnpm_install_verified() (
     local asset=$1 tag download_url expected_digest raw_info tmp artifact ver
-    local bin_dir staged metadata_script
+    local bin_dir metadata_script
     local api_url=https://api.github.com/repos/pnpm/pnpm/releases/latest
     metadata_script="$(dirname "${BASH_SOURCE[0]}")/pnpm_release.py"
 
     local tool
-    for tool in curl sha256sum tar python3 mktemp mkdir cp chmod mv rm head grep; do
+    for tool in curl tar python3 mktemp mkdir chmod rm head; do
         if ! command -v "$tool" >/dev/null 2>&1; then
             printf 'error: pnpm: %s is required\n' "$tool" >&2
             return 1
@@ -38,8 +38,7 @@ pnpm_install_verified() (
         printf 'error: pnpm: cannot create temporary directory\n' >&2
         return 1
     }
-    staged=""
-    trap 'rm -rf -- "$tmp"; [[ -z $staged ]] || rm -f -- "$staged"' EXIT
+    trap 'rm -rf -- "$tmp"' EXIT
 
     if ! download_with_retry "$tmp/release.json" "$api_url"; then
         printf 'error: pnpm: cannot download release metadata\n' >&2
@@ -55,8 +54,7 @@ pnpm_install_verified() (
         printf 'error: pnpm: cannot download %s\n' "$asset" >&2
         return 1
     fi
-    if ! printf '%s  %s\n' "$expected_digest" "$artifact" |
-        sha256sum --check --status -; then
+    if ! verify_artifact_digest sha256 "$expected_digest" "$artifact"; then
         printf 'error: pnpm: checksum mismatch for %s (%s)\n' "$asset" "$tag" >&2
         return 1
     fi
@@ -90,23 +88,10 @@ pnpm_install_verified() (
         printf 'error: pnpm: cannot create %s\n' "$bin_dir" >&2
         return 1
     fi
-    staged="$(mktemp "$bin_dir/.pnpm.XXXXXXXX")" || {
-        printf 'error: pnpm: cannot stage verified binary\n' >&2
-        return 1
-    }
-    if ! cp "$tmp/pnpm" "$staged" || ! chmod 0755 "$staged"; then
-        printf 'error: pnpm: cannot stage verified binary\n' >&2
-        return 1
-    fi
-    if ! "$staged" --version >/dev/null 2>&1; then
-        printf 'error: pnpm: staged binary failed to run\n' >&2
-        return 1
-    fi
-    if ! mv -f -- "$staged" "$bin_dir/pnpm"; then
+    if ! publish_verified_binary "$tmp/pnpm" "$bin_dir/pnpm" --version; then
         printf 'error: pnpm: cannot install verified binary\n' >&2
         return 1
     fi
-    staged=""
     printf 'installed: pnpm %s\n' "$ver"
 )
 

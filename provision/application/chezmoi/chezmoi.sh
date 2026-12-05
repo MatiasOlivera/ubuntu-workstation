@@ -32,7 +32,7 @@ chezmoi_install_verified() {
 			return 1
 			;;
 	esac
-	for tool in curl python3 sha256sum tar uname mktemp chmod head grep install; do
+	for tool in curl python3 tar uname mktemp chmod head grep install; do
 		command -v "$tool" >/dev/null 2>&1 || {
 			printf 'error: chezmoi: %s required\n' "$tool" >&2
 			return 1
@@ -60,8 +60,7 @@ chezmoi_install_verified() {
 		printf 'error: chezmoi: cannot download %s\n' "$asset" >&2
 		return 1
 	}
-	printf '%s  %s\n' "$digest" "$artifact" > "$tmp/checksum"
-	sha256sum --check --status "$tmp/checksum" || {
+	verify_artifact_digest sha256 "$digest" "$artifact" || {
 		printf 'error: chezmoi: checksum mismatch for %s\n' "$asset" >&2
 		return 1
 	}

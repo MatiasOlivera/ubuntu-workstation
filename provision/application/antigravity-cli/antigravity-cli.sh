@@ -23,7 +23,7 @@ install_antigravity_cli() {
 
 antigravity_cli_install_verified() {
 	local tmp=$1 arch manifest_url version artifact_url digest asset
-	local bin_dir staged installed_ver checksum_tool github_api metadata_script
+	local bin_dir installed_ver algorithm github_api metadata_script
 	case "$(uname -m)" in
 		x86_64 | amd64) arch=amd64 ;;
 		aarch64 | arm64) arch=arm64 ;;
@@ -39,10 +39,6 @@ antigravity_cli_install_verified() {
 	}
 	command -v python3 >/dev/null 2>&1 || {
 		printf 'error: antigravity-cli: python3 required\n' >&2
-		return 1
-	}
-	command -v sha512sum >/dev/null 2>&1 || {
-		printf 'error: antigravity-cli: sha512sum required\n' >&2
 		return 1
 	}
 	metadata_script="$(dirname "${BASH_SOURCE[0]}")/antigravity_cli_metadata.py"
@@ -62,12 +58,8 @@ antigravity_cli_install_verified() {
 		return 1
 	}
 	if [[ -n $digest ]]; then
-		checksum_tool=sha512sum
+		algorithm=sha512
 	else
-		command -v sha256sum >/dev/null 2>&1 || {
-			printf 'error: antigravity-cli: sha256sum required for GitHub fallback\n' >&2
-			return 1
-		}
 		case $arch in
 			amd64) asset=agy_cli_linux_x64.tar.gz ;;
 			arm64) asset=agy_cli_linux_arm64.tar.gz ;;
@@ -83,15 +75,14 @@ antigravity_cli_install_verified() {
 			return 1
 		fi
 		IFS=$'\t' read -r artifact_url digest < "$tmp/github-metadata"
-		checksum_tool=sha256sum
+		algorithm=sha256
 	fi
 	download_with_retry "$tmp/$asset" "$artifact_url" || {
 		printf 'error: antigravity-cli: cannot download %s\n' "$asset" >&2
 		return 1
 	}
-	printf '%s  %s\n' "$digest" "$tmp/$asset" > "$tmp/checksum"
-	"$checksum_tool" --check --status "$tmp/checksum" || {
-		printf 'error: antigravity-cli: %s mismatch for %s\n' "${checksum_tool%sum}" "$asset" >&2
+	verify_artifact_digest "$algorithm" "$digest" "$tmp/$asset" || {
+		printf 'error: antigravity-cli: %s mismatch for %s\n' "$algorithm" "$asset" >&2
 		return 1
 	}
 	tar -xzf "$tmp/$asset" -C "$tmp" antigravity 2>/dev/null || {
@@ -107,18 +98,11 @@ antigravity_cli_install_verified() {
 		printf 'error: antigravity-cli: cannot create %s\n' "$bin_dir" >&2
 		return 1
 	}
-	staged="$bin_dir/.agy.part.$$"
-	install -m 0755 "$tmp/antigravity" "$staged" || {
-		printf 'error: antigravity-cli: cannot stage agy in %s\n' "$bin_dir" >&2
-		return 1
-	}
-	installed_ver="$("$staged" --version 2>/dev/null | head -n 1 | grep .)" || {
-		rm -f -- "$staged"
+	installed_ver="$("$tmp/antigravity" --version 2>/dev/null | head -n 1 | grep .)" || {
 		printf 'error: antigravity-cli: staged binary failed to run\n' >&2
 		return 1
 	}
-	mv -f -- "$staged" "$bin_dir/agy" || {
-		rm -f -- "$staged"
+	publish_verified_binary "$tmp/antigravity" "$bin_dir/agy" --version || {
 		printf 'error: antigravity-cli: cannot install agy in %s\n' "$bin_dir" >&2
 		return 1
 	}
