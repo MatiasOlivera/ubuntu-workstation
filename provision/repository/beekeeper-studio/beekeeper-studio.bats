@@ -1,14 +1,13 @@
 #!/usr/bin/env bats
 #
 # beekeeper-studio.bats — use-case tests for the Beekeeper apt repository
-# step (issue #81). Black-box: drives the script's public `repository` command
+# step (issue #81). Black-box: drives the script's public `register` command
 # and asserts status, output and fixture files. Hermetic: stubbed curl/sudo/
 # gpg/chmod/tee, no network, apt or system changes. The gpg stub reproduces
 # the overwrite prompt that fails without a TTY. Fail-closed: any failure
 # exits 1.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${BEEKEEPER_SRC:-$ROOT/provision/application/beekeeper-studio/beekeeper-studio.sh}"
 REPO_SRC="${BEEKEEPER_REPOSITORY_SRC:-$ROOT/provision/repository/beekeeper-studio/beekeeper-studio.sh}"
 
 diagnose() {
@@ -79,7 +78,7 @@ teardown() {
 }
 
 call() {
-	run env PATH="$T/bin:$PATH" bash "$REPO_SRC" repository </dev/null 2>&1
+	run env PATH="$T/bin:$PATH" bash "$REPO_SRC" register </dev/null 2>&1
 	rc=$status
 	out=$output
 }

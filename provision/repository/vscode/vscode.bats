@@ -1,15 +1,14 @@
 #!/usr/bin/env bats
 #
-# fsearch.bats — hermetic use-case tests for issue #166. Black-box: drives
-# the script's public `repository` command and asserts status, output and
+# vscode.bats — hermetic use-case tests for issue #180. Black-box: drives
+# the script's public `register` command and asserts status, output and
 # fixture files. curl/gpg/sudo/tee/rm are stubs; all writes stay under FAKE_ROOT
 # and stdin is /dev/null so a real overwrite prompt cannot be answered. The gpg
 # stub reproduces the no-TTY prompt failure (existing output without --yes).
 # Fail-closed: any failure exits 1.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${FSEARCH_SRC:-$ROOT/provision/application/fsearch/fsearch.sh}"
-REPO_SRC="${FSEARCH_REPOSITORY_SRC:-$ROOT/provision/repository/fsearch/fsearch.sh}"
+REPO_SRC="${VSCODE_REPOSITORY_SRC:-$ROOT/provision/repository/vscode/vscode.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2
@@ -33,7 +32,7 @@ setup() {
 	cat > "$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$STUB_DIR/curl-calls"
-[[ $* == *'keyserver.ubuntu.com/pks/lookup'* ]] || exit 22
+[[ $* == *'packages.microsoft.com/keys/microsoft.asc'* ]] || exit 22
 cat "$STUB_DIR/key-content"
 EOF
 
@@ -99,16 +98,16 @@ EOF
 source "$1"
 EOF
 
-	KEY="$FAKE_ROOT/usr/share/keyrings/fsearch.gpg"
-	SOURCE="$FAKE_ROOT/etc/apt/sources.list.d/fsearch.sources"
-	SIBLING="$FAKE_ROOT/etc/apt/sources.list.d/fsearch.list"
-	suites="$(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")"
-	cat > "$T/expected" <<EOF
+	KEY="$FAKE_ROOT/usr/share/keyrings/microsoft.gpg"
+	SOURCE="$FAKE_ROOT/etc/apt/sources.list.d/vscode.sources"
+	SIBLING="$FAKE_ROOT/etc/apt/sources.list.d/vscode.list"
+	cat > "$T/expected" <<'EOF'
 Types: deb
-URIs: https://ppa.launchpadcontent.net/christian-boxdoerfer/fsearch-stable/ubuntu
-Suites: $suites
+URIs: https://packages.microsoft.com/repos/code
+Suites: stable
 Components: main
-Signed-By: /usr/share/keyrings/fsearch.gpg
+Architectures: amd64,arm64,armhf
+Signed-By: /usr/share/keyrings/microsoft.gpg
 EOF
 }
 
@@ -125,18 +124,9 @@ reset_case() {
 
 invoke() {
 	run env PATH="$T/bin:$T/sysbin" STUB_DIR="$STUB_DIR" FAKE_ROOT="$FAKE_ROOT" \
-		REAL_RM="$REAL_RM" bash "$REPO_SRC" repository </dev/null 2>&1
+		REAL_RM="$REAL_RM" bash "$REPO_SRC" register </dev/null 2>&1
 	rc=$status
 	out=$output
-}
-
-fresh_then_rerun() {
-	reset_case
-	printf 'fixture-key-v1\n' > "$STUB_DIR/key-content"
-	invoke
-	cp "$SOURCE" "$STUB_DIR/first" 2>/dev/null || true
-	printf 'fixture-key-v2\n' > "$STUB_DIR/key-content"
-	invoke
 }
 
 @test 'a fresh run writes the key and the canonical source' {
@@ -145,12 +135,17 @@ fresh_then_rerun() {
 	invoke
 	[[ $rc -eq 0 && -f $KEY && -f $SOURCE ]] &&
 		cmp -s "$T/expected" "$SOURCE" &&
-		grep -Fq -- '--dearmor --yes -o /usr/share/keyrings/fsearch.gpg' "$STUB_DIR/gpg-calls" ||
+		grep -Fq -- '--dearmor --yes -o /usr/share/keyrings/microsoft.gpg' "$STUB_DIR/gpg-calls" ||
 		diagnose "fresh run (rc=$rc out=[$out])"
 }
 
 @test 'a rerun overwrites the key without a TTY prompt' {
-	fresh_then_rerun
+	reset_case
+	printf 'fixture-key-v1\n' > "$STUB_DIR/key-content"
+	invoke
+	cp "$SOURCE" "$STUB_DIR/first" 2>/dev/null || true
+	printf 'fixture-key-v2\n' > "$STUB_DIR/key-content"
+	invoke
 	[[ $rc -eq 0 && $(<"$KEY") == fixture-key-v2 ]] &&
 		[[ $out != *'/dev/tty'* ]] && cmp -s "$STUB_DIR/first" "$SOURCE" ||
 		diagnose "rerun (rc=$rc out=[$out])"

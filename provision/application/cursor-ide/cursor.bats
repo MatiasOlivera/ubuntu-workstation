@@ -8,7 +8,6 @@
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
 SRC="${CURSOR_SRC:-$ROOT/provision/application/cursor-ide/cursor-ide.sh}"
-REPO_SRC="${CURSOR_REPOSITORY_SRC:-$ROOT/provision/repository/cursor/cursor.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2
@@ -101,97 +100,6 @@ reset_case() {
 		"$STUB_DIR/sudo-calls" "$STUB_DIR/first"
 }
 
-invoke_repo() {
-	OUT=""
-	ERR=""
-	RC=0
-	if OUT="$(env PATH="$T/bin:$T/sysbin" \
-		STUB_DIR="$STUB_DIR" FAKE_ROOT="$FAKE_ROOT" REAL_RM="$REAL_RM" \
-		bash "$REPO_SRC" repository 2>"$T/stderr")"; then
-		RC=0
-	else
-		RC=$?
-	fi
-	ERR="$(cat "$T/stderr")"
-}
-
-# apt's conflicting-Signed-By error means more than one distinct value across
-# source files for the same URI, so that is the invariant the tests assert.
-cursor_entries() {
-	grep -rl 'downloads.cursor.com/aptrepo' \
-		"$FAKE_ROOT/etc/apt/sources.list.d" 2>/dev/null | wc -l
-}
-
-signed_by_values() {
-	grep -rhoE 'Signed-By: [^[:space:]]+|signed-by=[^[:space:]]+' \
-		"$FAKE_ROOT/etc/apt/sources.list.d" 2>/dev/null | sort -u
-}
-
-canonical_ok() {
-	[[ -f $CANON ]] &&
-		grep -Fxq 'Types: deb' "$CANON" &&
-		grep -Fxq 'URIs: https://downloads.cursor.com/aptrepo' "$CANON" &&
-		grep -Fxq 'Suites: stable' "$CANON" &&
-		grep -Fxq 'Components: main' "$CANON" &&
-		grep -Fxq 'Architectures: amd64,arm64' "$CANON" &&
-		grep -Fxq 'Signed-By: /usr/share/keyrings/anysphere.gpg' "$CANON"
-}
-
-converged() {
-	canonical_ok && [[ ! -e $LEGACY && ! -e $OLD_KEY && -f $KEY ]] &&
-		[[ $(cursor_entries) -eq 1 ]] && [[ $(signed_by_values | wc -l) -eq 1 ]]
-}
-
-write_vendor_source() {
-	mkdir -p "$(dirname "$CANON")"
-	cat > "$CANON" <<'EOF'
-### THIS FILE IS AUTOMATICALLY CONFIGURED ###
-Types: deb
-URIs: https://downloads.cursor.com/aptrepo
-Suites: stable
-Components: main
-Architectures: amd64,arm64
-Signed-By: /usr/share/keyrings/anysphere.gpg
-EOF
-}
-
-@test 'a fresh run writes one canonical Cursor source with the vendor key' {
-	reset_case
-	invoke_repo
-	[[ $RC -eq 0 ]] && converged &&
-		grep -Fxq 'https://downloads.cursor.com/keys/anysphere.asc' "$STUB_DIR/curl-calls" ||
-		diagnose "fresh run (rc=$RC out=[$OUT] err=[$ERR])"
-}
-
-@test 'a rerun after the package rewrote the source converges' {
-	reset_case
-	invoke_repo
-	write_vendor_source
-	invoke_repo
-	[[ $RC -eq 0 ]] && converged ||
-		diagnose "package-rewritten rerun (rc=$RC out=[$OUT] err=[$ERR])"
-}
-
-@test 'a rerun from the conflicting state removes the stale entry and key' {
-	reset_case
-	mkdir -p "$(dirname "$CANON")" "$(dirname "$OLD_KEY")"
-	printf 'old key bytes\n' > "$OLD_KEY"
-	printf '%s\n' 'deb [arch=amd64,arm64 signed-by=/etc/apt/keyrings/cursor.gpg] https://downloads.cursor.com/aptrepo stable main' > "$LEGACY"
-	write_vendor_source
-	invoke_repo
-	[[ $RC -eq 0 ]] && converged ||
-		diagnose "conflicting-state rerun (rc=$RC out=[$OUT] err=[$ERR])"
-}
-
-@test 'the repository step is byte-for-byte idempotent' {
-	reset_case
-	invoke_repo
-	[[ -f $CANON ]] && cp "$CANON" "$STUB_DIR/first"
-	invoke_repo
-	[[ $RC -eq 0 ]] && [[ -f $CANON ]] && cmp -s "$STUB_DIR/first" "$CANON" ||
-		diagnose "idempotence (rc=$RC out=[$OUT] err=[$ERR])"
-}
-
 @test 'sourcing the script writes nothing' {
 	reset_case
 	mkdir -p "$(dirname "$CANON")"
@@ -204,12 +112,3 @@ EOF
 		diagnose "source-only (rc=$source_rc)"
 }
 
-@test 'other apt sources stay unchanged' {
-	reset_case
-	mkdir -p "$(dirname "$CANON")"
-	printf 'sentinel\n' > "$FAKE_ROOT/etc/apt/sources.list.d/other.list"
-	invoke_repo
-	[[ $RC -eq 0 ]] && grep -Fxq 'sentinel' "$FAKE_ROOT/etc/apt/sources.list.d/other.list" &&
-		[[ $(cursor_entries) -eq 1 ]] ||
-		diagnose "other sources (rc=$RC out=[$OUT] err=[$ERR])"
-}
