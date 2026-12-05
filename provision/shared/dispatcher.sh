@@ -2,6 +2,7 @@
 # [Architecture] Uses Command (partial)
 
 source "$(dirname "${BASH_SOURCE[0]}")/download.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/artifact.sh"
 
 dispatch_command() {
 	local component=main command

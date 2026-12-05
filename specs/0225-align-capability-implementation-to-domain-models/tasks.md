@@ -2,7 +2,7 @@
 
 | ID  | Done | Task | Depends on | Type | Verification |
 | --- | ---- | ---- | ---------- | ---- | ------------ |
-| T01 | [ ] | Add shared artifact lifecycle helpers in `provision/shared/`: metadata-to-artifact resolution, checksums-file digest lookup, integrity verify, staging, staged-binary smoke check, and atomic publication. Fail closed on missing or invalid digest. | — | Automated | New `provision/shared/artifact.bats` and `provision/shared/integrity.bats` |
+| T01 | [x] | Add shared artifact lifecycle helpers in `provision/shared/`: metadata-to-artifact resolution, checksums-file digest lookup, integrity verify, staging, staged-binary smoke check, and atomic publication. Fail closed on missing or invalid digest. | — | Automated | New `provision/shared/artifact.bats` and `provision/shared/integrity.bats` |
 | T02 | [ ] | Replace dispatcher verbs with the domain contract: `install`/`version` for Application, `apply`/`guard` for Task, `register` for Repository. Update usage and unknown-verb errors; leave no old verb aliases. | — | Automated | New `provision/shared/dispatcher.bats` |
 | T03 | [ ] | Migrate GitHub-release verified-artifact applications to the shared helpers, keeping their metadata parsers in the grandfathered form. | T01 | Automated | `provision/application/{bun,pnpm,uv,chezmoi,copilot,antigravity-cli}/*.bats` and their `test_*.py` |
 | T04 | [ ] | Migrate the remaining verified-artifact applications (formula, manifest and inline-metadata shapes) to the shared helpers, removing inline Python from the fnm install script. | T01 | Automated | `provision/application/{anythingllm,bitwarden-cli,opencode,orca,fnm}/*.bats` |
