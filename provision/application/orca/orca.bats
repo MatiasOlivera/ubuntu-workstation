@@ -36,10 +36,11 @@ setup() {
 
 	# The script pins the real upstream digest; point a test copy at the fixture's
 	# digest so the real sha256sum can decide which bytes are installable. Keep the
-	# copy beside a dispatcher copy so its relative source line still resolves.
+	# copy beside its shared helpers so its relative source lines still resolve.
 	mkdir -p "$T/provision/application/orca" "$T/provision/shared"
 	cp "$ROOT/provision/shared/dispatcher.sh" "$T/provision/shared/dispatcher.sh"
 	cp "$ROOT/provision/shared/download.sh" "$T/provision/shared/download.sh"
+	cp "$ROOT/provision/shared/artifact.sh" "$T/provision/shared/artifact.sh"
 	SRC="$T/provision/application/orca/orca.sh"
 	sed "s|^ORCA_SHA256=.*|ORCA_SHA256=\"$GOOD_SHA\"|" "$ORIG_SRC" >"$SRC"
 
