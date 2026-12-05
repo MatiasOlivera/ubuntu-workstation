@@ -4,7 +4,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/apt-source.sh"
 
 # Match the source and key the vendor .deb postinst writes so both owners converge.
-install_chrome_repository() {
+register_chrome() {
 	curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor --yes -o /usr/share/keyrings/google-chrome.gpg
 	apt_source_write google-chrome.sources <<'EOF'
 Types: deb

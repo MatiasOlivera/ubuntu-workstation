@@ -3,7 +3,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/apt-source.sh"
 
-install_docker_repository() {
+register_docker() {
     # https://docs.docker.com/engine/install/ubuntu/
     # Set up Docker's apt repository (sources only, no apt update here).
 

@@ -43,6 +43,7 @@ source "$REPOSITORY_DIR/github-cli/github-cli.sh"
 source "$REPOSITORY_DIR/spotify/spotify.sh"
 source "$REPOSITORY_DIR/vscode/vscode.sh"
 source "$REPOSITORY_DIR/beekeeper-studio/beekeeper-studio.sh"
+source "$REPOSITORY_DIR/flathub/flathub.sh"
 
 source "$APPLICATION_DIR/make/make.sh"
 source "$APPLICATION_DIR/curl/curl.sh"
@@ -103,6 +104,7 @@ source "$SCRIPT_DIR/task/git-identity/git-identity.sh"
 step install_make
 step install_curl
 step install_chezmoi
+step register_flathub
 step install_flatpak
 step install_pulseaudio_utils
 step install_fuse
@@ -112,14 +114,14 @@ step install_pipx
 step install_keyring
 
 # Repositories (apt sources only, no installs, no apt update)
-step install_fsearch_repository
-step install_spotify_repository
-step install_chrome_repository
-step install_cursor_repository
-step install_vscode_repository
-step install_docker_repository
-step install_beekeeper_studio_repository
-step install_github_cli_repository
+step register_fsearch
+step register_spotify
+step register_chrome
+step register_cursor
+step register_vscode
+step register_docker
+step register_beekeeper_studio
+step register_github_cli
 
 # Single update covering all repositories above.
 step apt_update sudo apt update

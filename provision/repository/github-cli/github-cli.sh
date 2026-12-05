@@ -3,7 +3,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/apt-source.sh"
 
-install_github_cli_repository() {
+register_github_cli() {
 	sudo install -m 0755 -d /etc/apt/keyrings
 	sudo curl -fsSL \
 		https://cli.github.com/packages/githubcli-archive-keyring.gpg \

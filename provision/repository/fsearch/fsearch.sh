@@ -3,7 +3,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/apt-source.sh"
 
-install_fsearch_repository() {
+register_fsearch() {
 	# Manual entry: add-apt-repository calls api.launchpad.net, which
 	# stalls ~2 min per run here. Key fingerprint per
 	# https://launchpad.net/~christian-boxdoerfer/+archive/ubuntu/fsearch-stable
