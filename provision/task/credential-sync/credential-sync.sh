@@ -11,6 +11,8 @@
 # entry (rotation after a GitHub-side revoke); `--force <item>...` limits the
 # re-sync to the named Bitwarden items, otherwise every mapped secret.
 
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
+
 # Map: <bitwarden-item> <keyring-service> <keyring-account>
 # Item names are not secrets and are safe to commit.
 SECRETS_MAP=(
@@ -20,13 +22,13 @@ SECRETS_MAP=(
 	"SOFA_API_KEY sofa api-key"
 )
 
-config_sync_credentials() {
+apply_credential_sync() {
 	local force=0
 	if [[ ${1:-} == --force || ${1:-} == -f ]]; then
 		force=1
 		shift
 	elif [[ $# -gt 0 ]]; then
-		printf 'usage: config_sync_credentials [--force|-f [item ...]]\n' >&2
+		printf 'usage: apply_credential_sync [--force|-f [item ...]]\n' >&2
 		return 2
 	fi
 	# Fail fast on unknown item names before unlocking the vault.
@@ -122,6 +124,22 @@ config_sync_credentials() {
 	return $failed
 }
 
+credential_sync_guard() {
+	command -v secret-tool >/dev/null 2>&1 || {
+		printf 'NOT VERIFIABLE\n'
+		return 0
+	}
+	local entry item service account
+	for entry in "${SECRETS_MAP[@]}"; do
+		read -r item service account <<< "$entry"
+		if ! secret-tool lookup service "$service" account "$account" >/dev/null 2>&1; then
+			printf 'MISSING\n'
+			return 0
+		fi
+	done
+	printf 'PRESENT\n'
+}
+
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
-	config_sync_credentials "$@"
+	dispatch_command "$@"
 fi

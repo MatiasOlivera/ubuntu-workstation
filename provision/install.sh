@@ -173,7 +173,7 @@ step apply_dotfiles
 
 # Interactive when secrets are missing, silent skip otherwise; never fails
 # a non-interactive run (reports pending and exits 0).
-advisory_step config_sync_credentials
+advisory_step apply_credential_sync
 
 step report bash "$SCRIPT_DIR/../reports/report.sh"
 

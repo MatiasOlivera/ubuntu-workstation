@@ -83,7 +83,7 @@ EOF
 # shellcheck disable=SC1090,SC1091 # SRC/PRELUDE are set by the test harness
 source "$SRC"
 [[ -n ${PRELUDE:-} ]] && source "$PRELUDE"
-config_sync_credentials "$@"
+apply_credential_sync "$@"
 EOF
 	chmod +x "$T/run.sh"
 
