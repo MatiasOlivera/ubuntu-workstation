@@ -135,11 +135,11 @@ step install_obsidian
 step install_anythingllm
 step install_spotify
 step install_handy
-step config_handy
+step apply_handy
 step install_orca
 step install_gnome_browser_connector
 step install_deja_vu
-step config_deja_vu
+step apply_deja_vu
 
 # Development
 step install_git
@@ -155,14 +155,14 @@ step install_sbx
 step install_postman
 step install_beekeeper_studio
 step install_zsh
-step config_zsh
+step apply_zsh
 step install_zoxide
 step install_uv
 step install_pnpm
 step install_bun
 step install_opencode
 step install_ghostty
-step config_ghostty
+step apply_ghostty
 step install_ollama
 step install_homebrew
 step install_bitwarden_cli

@@ -2,7 +2,7 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 
-config_handy() {
+apply_handy() {
     local installed_ver
     if installed_ver="$(handy_config_version 2>/dev/null)"; then
         printf 'skip: ydotool already installed (%s)\n' "$installed_ver"
@@ -14,7 +14,7 @@ config_handy() {
     systemctl --user enable --now ydotool
 }
 
-handy_config_guard() {
+handy_guard() {
 	if ! id -nG "$USER" 2>/dev/null | grep -qw input; then
 		printf 'MISSING\n'
 		return 0

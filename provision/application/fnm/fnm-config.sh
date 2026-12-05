@@ -5,7 +5,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 FNM_BIN_DIR="$HOME/.local/share/fnm"
 FNM_NODE_VERSION=24
 
-config_fnm() {
+apply_fnm() {
     # fnm binary dir is rc-file-only by default; needed for non-interactive shells
     export PATH="$FNM_BIN_DIR:$PATH"
     fnm install "$FNM_NODE_VERSION"
@@ -20,7 +20,7 @@ fnm_binary() {
 	fi
 }
 
-fnm_config_guard() {
+fnm_guard() {
 	local fnm_bin default_version
 	fnm_bin="$(fnm_binary)"
 	if [[ -z $fnm_bin ]]; then

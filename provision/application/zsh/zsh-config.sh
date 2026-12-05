@@ -4,12 +4,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 
 DEFAULT_SHELL_NAME=zsh
 
-config_zsh() {
+apply_zsh() {
     # make zsh the default shell
 	sudo chsh -s "$(command -v "$DEFAULT_SHELL_NAME")" "$(id -un)"
 }
 
-zsh_config_guard() {
+zsh_guard() {
 	command -v getent >/dev/null 2>&1 || {
 		printf 'NOT VERIFIABLE\n'
 		return 0

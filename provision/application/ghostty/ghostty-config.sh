@@ -4,13 +4,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 
 GHOSTTY_TERMINAL=ghostty
 
-config_ghostty() {
+apply_ghostty() {
     # Set ghostty as the default terminal emulator
     # Open with shortcut `Ctrl + Alt + T`
     gsettings set org.gnome.desktop.default-applications.terminal exec "$GHOSTTY_TERMINAL"
 }
 
-ghostty_config_guard() {
+ghostty_guard() {
 	command -v gsettings >/dev/null 2>&1 || {
 		printf 'NOT VERIFIABLE\n'
 		return 0

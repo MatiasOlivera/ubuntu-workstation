@@ -47,7 +47,7 @@ step install_oh_my_zsh_plugins
 step install_oh_my_zsh_theme
 step install_antigravity_cli
 step install_fnm
-step config_fnm
+step apply_fnm
 
 step report bash "$SCRIPT_DIR/../reports/report.sh"
 

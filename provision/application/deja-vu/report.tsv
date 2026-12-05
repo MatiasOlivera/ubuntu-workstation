@@ -1,2 +1,2 @@
 version	deja-vu	deja_vu_version
-config	deja-vu-enabled	deja_vu_config_guard
+config	deja-vu-enabled	deja_vu_guard
