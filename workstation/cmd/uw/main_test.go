@@ -303,9 +303,12 @@ func TestV2InstallFetchesInParallelThenInstallsAndRunsTask(t *testing.T) {
 		return artifactBytes, nil
 	}}
 	var taskCalls []string
-	installTask := task.Task{Name: "default login shell", Target: "zsh"}.WithRunner(func(_ context.Context, name string) (bool, error) {
+	installTask := task.Task{Name: "default login shell", Target: "zsh"}.WithRunner(func(_ context.Context, name string) (task.GuardResult, error) {
 		taskCalls = append(taskCalls, name)
-		return name == "apply", nil
+		if name == "guard" {
+			return task.GuardMissing, nil
+		}
+		return task.GuardPresent, nil
 	})
 	c.Tasks = []task.Task{installTask}
 	location := filepath.Join(t.TempDir(), "bun")
@@ -407,6 +410,33 @@ func TestDependencyInstallRunsLeavesInGraphOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	if want := "unzip\nobs\nplugins\n"; string(got) != want {
+		t.Fatalf("install order = %q, want %q", got, want)
+	}
+}
+
+func TestDependencyInstallRegistersRepositoryBeforeApplication(t *testing.T) {
+	exe, provisionDir := cliAt(t)
+	log := filepath.Join(t.TempDir(), "order")
+	writeScriptAt(t, filepath.Join(provisionDir, "application", "flatpak", "flatpak.sh"), "printf 'flatpak:%s\\n' \"$1\" >> "+log+"\n")
+	writeScriptAt(t, filepath.Join(provisionDir, "repository", "flathub", "flathub.sh"), "printf 'flathub:%s\\n' \"$1\" >> "+log+"\n")
+	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs", "obs.sh"), "printf 'obs:%s\\n' \"$1\" >> "+log+"\n")
+	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "obs-plugins.sh"), "printf 'plugins:%s\\n' \"$1\" >> "+log+"\n")
+	writeDataAt(t, filepath.Join(provisionDir, "repository", "flathub", "dependencies.json"),
+		`{"dependsOn":{"application":["flatpak"]}}`)
+	writeDataAt(t, filepath.Join(provisionDir, "application", "obs", "dependencies.json"),
+		`{"dependsOn":{"repository":["flathub"]}}`)
+	writeDataAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "dependencies.json"),
+		`{"dependsOn":{"application":["obs"]}}`)
+
+	code, _, stderr := invoke([]string{"dependency", "install"}, exe, "")
+	if code != 0 {
+		t.Fatalf("dependency install exit = %d, stderr = %q", code, stderr)
+	}
+	got, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "flatpak:install\nflathub:register\nobs:install\nplugins:install\n"; string(got) != want {
 		t.Fatalf("install order = %q, want %q", got, want)
 	}
 }

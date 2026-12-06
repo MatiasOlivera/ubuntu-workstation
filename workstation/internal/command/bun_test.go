@@ -52,9 +52,12 @@ func TestBunApplicationWithMockedDownloads(t *testing.T) {
 		return artifactBytes, nil
 	}}
 	var taskCalls []string
-	installTask := task.Task{Name: "bun completions", Target: "completion script"}.WithRunner(func(_ context.Context, name string) (bool, error) {
+	installTask := task.Task{Name: "bun completions", Target: "completion script"}.WithRunner(func(_ context.Context, name string) (task.GuardResult, error) {
 		taskCalls = append(taskCalls, name)
-		return name == "apply", nil
+		if name == "guard" {
+			return task.GuardMissing, nil
+		}
+		return task.GuardPresent, nil
 	})
 	c.Tasks = []task.Task{installTask}
 

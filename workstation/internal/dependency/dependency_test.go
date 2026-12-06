@@ -114,6 +114,38 @@ func TestResolveOrdersApplicationDependenciesFirst(t *testing.T) {
 	}
 }
 
+func TestResolveOrdersRepositoryDependencies(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "provision/repository/flathub/dependencies.json", declJSON("", `"flatpak"`))
+	write(t, root, "provision/application/obs/dependencies.json", `{"dependsOn":{"repository":["flathub"]}}`)
+	write(t, root, "provision/application/obs-plugins/dependencies.json", declJSON("", `"obs"`))
+	write(t, root, "provision/application/flatpak/flatpak.sh", "")
+	write(t, root, "provision/repository/flathub/flathub.sh", "")
+	write(t, root, "provision/application/obs/obs.sh", "")
+	write(t, root, "provision/application/obs-plugins/obs-plugins.sh", "")
+
+	targets, err := Resolve(root)
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	flatpak, flathub, obs, plugins := -1, -1, -1, -1
+	for i, target := range targets {
+		switch {
+		case target.Kind == ApplicationKind && target.Name == "flatpak":
+			flatpak = i
+		case target.Kind == RepositoryKind && target.Name == "flathub":
+			flathub = i
+		case target.Kind == ApplicationKind && target.Name == "obs":
+			obs = i
+		case target.Kind == ApplicationKind && target.Name == "obs-plugins":
+			plugins = i
+		}
+	}
+	if flatpak < 0 || flathub < 0 || obs < 0 || plugins < 0 || flatpak >= flathub || flathub >= obs || obs >= plugins {
+		t.Fatalf("want flatpak before flathub before obs before obs-plugins, got %v", targets)
+	}
+}
+
 func TestResolveRejectsUnknownTarget(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, "provision/application/bun/dependencies.json", declJSON(`"missing"`, ""))

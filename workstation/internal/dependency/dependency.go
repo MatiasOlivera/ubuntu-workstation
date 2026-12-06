@@ -18,6 +18,8 @@ const (
 	PackageKind Kind = "package"
 	// ApplicationKind targets another application capability.
 	ApplicationKind Kind = "application"
+	// RepositoryKind targets a shared repository capability.
+	RepositoryKind Kind = "repository"
 )
 
 // Target is one resolved dependency to install.
@@ -46,6 +48,8 @@ func Resolve(root string) ([]Target, error) {
 
 	packages := map[string]bool{}
 	applications := map[string]bool{}
+	repositories := map[string]bool{}
+	nodes := map[string]bool{}
 	edges := map[string][]string{}
 	for _, item := range decls {
 		for kind, targets := range item.decl.DependsOn {
@@ -57,16 +61,26 @@ func Resolve(root string) ([]Target, error) {
 					}
 					packages[name] = true
 				}
-			case ApplicationKind:
+			case ApplicationKind, RepositoryKind:
 				for _, name := range targets {
 					if err := validate(root, kind, name, item.owner); err != nil {
 						return nil, err
 					}
-					applications[name] = true
+					nodes[name] = true
+					if kind == ApplicationKind {
+						applications[name] = true
+					} else {
+						repositories[name] = true
+					}
 				}
-				if item.tree == "application" {
+				if item.tree == "application" || item.tree == "repository" {
 					edges[item.owner] = append(edges[item.owner], targets...)
-					applications[item.owner] = true
+					nodes[item.owner] = true
+					if item.tree == "application" {
+						applications[item.owner] = true
+					} else {
+						repositories[item.owner] = true
+					}
 				}
 			default:
 				return nil, fmt.Errorf("%s: unknown dependency kind: %s", item.owner, kind)
@@ -74,7 +88,7 @@ func Resolve(root string) ([]Target, error) {
 		}
 	}
 
-	orderedApps, err := orderApplications(applications, edges)
+	ordered, err := orderNodes(nodes, edges)
 	if err != nil {
 		return nil, err
 	}
@@ -85,12 +99,16 @@ func Resolve(root string) ([]Target, error) {
 	}
 	sort.Strings(names)
 
-	targets := make([]Target, 0, len(names)+len(orderedApps))
+	targets := make([]Target, 0, len(names)+len(ordered))
 	for _, name := range names {
 		targets = append(targets, Target{Kind: PackageKind, Name: name})
 	}
-	for _, name := range orderedApps {
-		targets = append(targets, Target{Kind: ApplicationKind, Name: name})
+	for _, name := range ordered {
+		kind := ApplicationKind
+		if repositories[name] {
+			kind = RepositoryKind
+		}
+		targets = append(targets, Target{Kind: kind, Name: name})
 	}
 	return targets, nil
 }
@@ -132,6 +150,8 @@ func validate(root string, kind Kind, name, owner string) error {
 		rel = filepath.Join("provision", "package", name, name+".sh")
 	case ApplicationKind:
 		rel = filepath.Join("provision", "application", name, name+".sh")
+	case RepositoryKind:
+		rel = filepath.Join("provision", "repository", name, name+".sh")
 	}
 	if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
 		return fmt.Errorf("%s: unknown %s dependency: %s", owner, kind, name)
@@ -139,7 +159,7 @@ func validate(root string, kind Kind, name, owner string) error {
 	return nil
 }
 
-func orderApplications(nodes map[string]bool, edges map[string][]string) ([]string, error) {
+func orderNodes(nodes map[string]bool, edges map[string][]string) ([]string, error) {
 	const (
 		unvisited = 0
 		visiting  = 1
