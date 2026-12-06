@@ -1,5 +1,6 @@
 {
   "dependsOn": {
-    "package": ["unzip"]
+    "package": ["unzip"],
+    "application": ["curl"]
   }
 }
