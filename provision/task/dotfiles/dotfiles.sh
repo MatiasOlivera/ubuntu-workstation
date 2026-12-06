@@ -3,12 +3,12 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 
 apply_dotfiles() {
-	local source_dir=${DOTFILES_DIR:-"$(dirname "${BASH_SOURCE[0]}")/../../dotfiles"}
+	local source_dir=${DOTFILES_DIR:-"$(dirname "${BASH_SOURCE[0]}")/../../../dotfiles"}
 	chezmoi apply --force --source "$source_dir"
 }
 
 dotfiles_guard() {
-	local source_dir=${DOTFILES_DIR:-"$(dirname "${BASH_SOURCE[0]}")/../../dotfiles"}
+	local source_dir=${DOTFILES_DIR:-"$(dirname "${BASH_SOURCE[0]}")/../../../dotfiles"}
 	command -v chezmoi >/dev/null 2>&1 || {
 		printf 'NOT VERIFIABLE\n'
 		return 0
