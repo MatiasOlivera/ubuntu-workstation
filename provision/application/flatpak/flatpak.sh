@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
+
+install_flatpak() {
+	local installed_ver
+	if installed_ver="$(flatpak_version 2>/dev/null)"; then
+		printf 'skip: flatpak already installed (%s)\n' "$installed_ver"
+	else
+		sudo apt install -y flatpak
+	fi
+}
+
+flatpak_version() {
+	flatpak --version 2>/dev/null | head -n 1 | grep .
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+	dispatch_command "$@"
+fi

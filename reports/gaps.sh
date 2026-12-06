@@ -6,7 +6,7 @@
 # for the refresh procedure: .agents/skills/reports/SKILL.md).
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SETUP_DIR="$ROOT/setup"
+PROVISION_DIR="$ROOT/provision"
 BASELINE="$ROOT/reports/baselines/ubuntu-26.04.1-desktop-manifest.txt"
 
 section() {
@@ -14,40 +14,40 @@ section() {
 }
 
 # Managed apt packages: tokens after `apt install`/`apt-get install` and
-# package names from `dpkg -s` in *_version fns. Keep in sync with setup/*.sh.
+# package names from `dpkg -s` in *_version fns. Keep in sync with provision/*.sh.
 managed_apt() {
-	grep -rhoE 'apt(-get)? +install +[^#]*' "$SETUP_DIR" 2>/dev/null |
+	grep -rhoE 'apt(-get)? +install +[^#]*' "$PROVISION_DIR" 2>/dev/null |
 		sed -E 's/.*install +//' |
 		tr ' ' '\n' |
 		grep -xE '[A-Za-z0-9][A-Za-z0-9+.-]*' |
 		grep -vxE 'sudo|apt|apt-get|install' |
 		sort -u
-	grep -rhoE 'dpkg +-s +[A-Za-z0-9][A-Za-z0-9+.-]*' "$SETUP_DIR" 2>/dev/null |
+	grep -rhoE 'dpkg +-s +[A-Za-z0-9][A-Za-z0-9+.-]*' "$PROVISION_DIR" 2>/dev/null |
 		sed -E 's/.*dpkg +-s +//' |
 		sort -u
 }
 
-# Snap names after `snap install` in setup/*.sh (e.g. bw, gitkraken).
+# Snap names after `snap install` in provision/*.sh (e.g. bw, gitkraken).
 managed_snap() {
-	grep -rhoE 'snap install +[A-Za-z0-9][A-Za-z0-9.-]*' "$SETUP_DIR" 2>/dev/null |
+	grep -rhoE 'snap install +[A-Za-z0-9][A-Za-z0-9.-]*' "$PROVISION_DIR" 2>/dev/null |
 		sed -E 's/.*install +//' |
 		sort -u
 }
 
-# Flatpak app IDs (contain a dot) after `flatpak install` in setup/*.sh
+# Flatpak app IDs (contain a dot) after `flatpak install` in provision/*.sh
 # (e.g. com.obsproject.Studio and its plugins).
 managed_flatpak() {
-	grep -rhoE 'flatpak install +[^#]*' "$SETUP_DIR" 2>/dev/null |
+	grep -rhoE 'flatpak install +[^#]*' "$PROVISION_DIR" 2>/dev/null |
 		sed -E 's/.*flatpak install +//; s/ +-y//' |
 		tr ' ' '\n' |
 		grep -E '^[A-Za-z0-9]+\.[A-Za-z0-9.]+$' |
 		sort -u
 }
 
-# AppImage filenames literally referenced in setup/*.sh (e.g. the AnythingLLM
-# Desktop artifact that setup/desktop-apps/anythingllm.sh downloads).
+# AppImage filenames literally referenced in provision/*.sh (e.g. the AnythingLLM
+# Desktop artifact that provision/application/anythingllm/anythingllm.sh downloads).
 managed_appimage() {
-	grep -rhoIE '[A-Za-z0-9._-]+\.(appimage|AppImage)' "$SETUP_DIR" 2>/dev/null |
+	grep -rhoIE '[A-Za-z0-9._-]+\.(appimage|AppImage)' "$PROVISION_DIR" 2>/dev/null |
 		sort -u
 }
 

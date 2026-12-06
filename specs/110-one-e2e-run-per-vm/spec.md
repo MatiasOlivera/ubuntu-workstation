@@ -98,7 +98,7 @@ Scenario: static gate stays green
 ## Constraints
 
 - [ ] Scope is `tests/test.sh` plus one new guard helper and its hermetic test;
-      `setup/`, `reports/`, the Python metadata tests and the observability stack
+      `provision/`, `reports/`, the Python metadata tests and the observability stack
       are untouched.
 - [ ] Rejection happens before any Multipass command that could alter the VM
       (launch, start, delete, transfer, exec) and before the static checks run.

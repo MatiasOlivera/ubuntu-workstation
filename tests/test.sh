@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # [Architecture] Uses Facade
 #
-# test.sh — static + source-only by default, Multipass e2e with --vm.
+# test.sh — Docker static gate by default, plus Multipass e2e with --vm.
 # Fail-closed: any failure exits 1.
 
 UBUNTU_IMAGE="26.04"
@@ -38,7 +38,7 @@ if [[ $KEEP -eq 1 || $REUSE -eq 1 ]] && [[ $RUN_VM -eq 0 ]]; then
 fi
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SETUP_DIR="$ROOT/setup"
+PROVISION_DIR="$ROOT/provision"
 FAILURES=0
 
 # shellcheck source=tests/vm-lock.sh
@@ -53,11 +53,6 @@ if [[ $RUN_VM -eq 1 ]]; then
 	fi
 	printf 'e2e VM for this worktree: %s\n' "$VM_NAME"
 fi
-
-printf 'versions: bash=%s shellcheck=%s multipass=%s\n' \
-	"$BASH_VERSION" \
-	"$(command -v shellcheck >/dev/null 2>&1 && shellcheck --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || echo missing)" \
-	"$(command -v multipass >/dev/null 2>&1 && multipass version | head -n 1 || echo missing)"
 
 fail() {
 	printf 'FAIL: %s\n' "$1" >&2
@@ -93,75 +88,149 @@ ensure_snapshot() {
 	multipass snapshot "$VM_NAME" --name "$SNAPSHOT" >/dev/null 2>&1 || true
 }
 
-mapfile -t ALL_SCRIPTS < <(find "$SETUP_DIR" -name '*.sh' -not -path "$ROOT/.git/*" | sort)
+run_static_checks() {
+	printf 'versions: bash=%s bats=%s shellcheck=%s\n' \
+		"$BASH_VERSION" \
+		"$(command -v bats >/dev/null 2>&1 && bats --version 2>/dev/null | head -n 1 || echo missing)" \
+		"$(command -v shellcheck >/dev/null 2>&1 && shellcheck --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || echo missing)"
 
-# 1. syntax: bash -n over every script
-for f in "${ALL_SCRIPTS[@]}"; do
-	if bash -n "$f"; then
-		pass "bash -n $f"
+	mapfile -t ALL_SCRIPTS < <(find "$PROVISION_DIR" -name '*.sh' -not -path "$ROOT/.git/*" | sort)
+
+	# 1. syntax: bash -n over every script
+	for f in "${ALL_SCRIPTS[@]}"; do
+		if bash -n "$f"; then
+			pass "bash -n $f"
+		else
+			fail "bash -n $f"
+		fi
+	done
+
+	# 2. every library script is sourced by install.sh or post-install.sh.
+	for f in "${ALL_SCRIPTS[@]}"; do
+		case "$f" in
+		"$PROVISION_DIR/install.sh" | "$PROVISION_DIR/post-install.sh") continue ;;
+		"$PROVISION_DIR/shared/"* | "$PROVISION_DIR/package/"*) continue ;;
+		esac
+		if reason="$(bash "$ROOT/tests/contract-check.sh" sourced "$PROVISION_DIR/install.sh" "$PROVISION_DIR/post-install.sh" "$f" 2>&1)"; then
+			pass "sourced $f"
+		else
+			fail "${reason:-not sourced: $f}"
+		fi
+	done
+
+	# 3. source-only: each library script defines >=1 install_*/config_* function
+	# at top level and has no top-level commands. Parsed as text — scripts are
+	# never sourced here, so the check cannot execute untrusted repo code.
+	for f in "${ALL_SCRIPTS[@]}"; do
+		case "$f" in
+		"$PROVISION_DIR/install.sh" | "$PROVISION_DIR/post-install.sh") continue ;;
+		"$PROVISION_DIR/shared/"* | "$PROVISION_DIR/package/"*) continue ;;
+		esac
+		if reason="$(bash "$ROOT/tests/source-only-check.sh" "$f" 2>&1)"; then
+			pass "source-only $f"
+		else
+			fail "source-only $f: ${reason:-check failed}"
+		fi
+	done
+
+	# 3b. capability sources point only down the allowed dependency direction.
+	if bash "$ROOT/tests/dependency-check.sh"; then
+		pass "dependency direction"
 	else
-		fail "bash -n $f"
+		fail "dependency direction"
 	fi
-done
 
-# 2. every library script is sourced by install.sh or post-install.sh.
-for f in "${ALL_SCRIPTS[@]}"; do
-	case "$f" in
-	"$SETUP_DIR/install.sh" | "$SETUP_DIR/post-install.sh") continue ;;
-	"$SETUP_DIR/helpers/"*) continue ;;
-	esac
-	if reason="$(bash "$ROOT/tests/contract-check.sh" sourced "$SETUP_DIR/install.sh" "$SETUP_DIR/post-install.sh" "$f" 2>&1)"; then
-		pass "sourced $f"
+	# 3c. report manifests are well-formed and owned by their capability.
+	if bash "$ROOT/tests/reports/manifest-check.sh"; then
+		pass "report manifests"
 	else
-		fail "${reason:-not sourced: $f}"
+		fail "report manifests"
 	fi
-done
 
-# 3. source-only: each library script defines >=1 install_*/config_* function
-# at top level and has no top-level commands. Parsed as text — scripts are
-# never sourced here, so the check cannot execute untrusted repo code.
-for f in "${ALL_SCRIPTS[@]}"; do
-	case "$f" in
-	"$SETUP_DIR/install.sh" | "$SETUP_DIR/post-install.sh") continue ;;
-	"$SETUP_DIR/helpers/"*) continue ;;
-	esac
-	if reason="$(bash "$ROOT/tests/source-only-check.sh" "$f" 2>&1)"; then
-		pass "source-only $f"
+	# 3d. support packages are installed only by their package leaf.
+	if bash "$ROOT/tests/dependency-declaration-check.sh"; then
+		pass "dependency declarations"
 	else
-		fail "source-only $f: ${reason:-check failed}"
+		fail "dependency declarations"
 	fi
-done
 
-# 4. every *config*.sh works standalone (BASH_SOURCE guard per AGENTS.md)
-while IFS= read -r f; do
-	if reason="$(bash "$ROOT/tests/contract-check.sh" guard "$f" 2>&1)"; then
-		pass "standalone guard $f"
-	else
-		fail "${reason:-standalone guard missing in $f}"
-	fi
-done < <(find "$SETUP_DIR" -name '*config*.sh' -not -path "$ROOT/.git/*" | sort)
+	# 4. every *config*.sh works standalone (BASH_SOURCE guard via tests/contract-check.sh)
+	while IFS= read -r f; do
+		if reason="$(bash "$ROOT/tests/contract-check.sh" guard "$f" 2>&1)"; then
+			pass "standalone guard $f"
+		else
+			fail "${reason:-standalone guard missing in $f}"
+		fi
+	done < <(find "$PROVISION_DIR" -name '*config*.sh' -not -path "$ROOT/.git/*" | sort)
 
-# 5. shellcheck if installed, else skip (keeps zero-dep default)
-if command -v shellcheck >/dev/null 2>&1; then
+	# 5. shellcheck is declared: a missing tool must fail, never turn into a skip.
 	# SC1091 (can't follow $VAR sources) excluded: check 2 verifies targets exist.
-	if shellcheck -e SC1091 "${ALL_SCRIPTS[@]}"; then
+	if command -v shellcheck >/dev/null 2>&1 && shellcheck -e SC1091 "${ALL_SCRIPTS[@]}"; then
 		pass "shellcheck"
 	else
-		fail "shellcheck"
+		fail "shellcheck (shellcheck required)"
 	fi
-else
-	printf 'skip: shellcheck (not installed)\n'
-fi
 
-# 6. functional tests: every *-test.sh under tests/ must exit 0.
-# Stubs included: tests must mock secrets/network (never touch the real thing).
-while IFS= read -r f; do
-	if bash "$f"; then
-		pass "functional $f"
+	# 6. Go unit tests: pinned toolchain, offline, no host mutation.
+	if bash "$ROOT/tests/go-test.sh"; then
+		pass "go test ./..."
 	else
-		fail "functional $f"
+		fail "go test ./..."
 	fi
-done < <(find "$ROOT/tests" -name '*-test.sh' -not -path "$ROOT/.git/*" | sort)
+
+	# 7. Python metadata parser unit tests: hermetic, no network, no host mutation.
+	mapfile -t PYTHON_TEST_DIRS < <(
+		find "$ROOT/provision" -type f -name 'test_*.py' -printf '%h\n' | sort -u
+	)
+	if [[ ${#PYTHON_TEST_DIRS[@]} -eq 0 ]]; then
+		fail "python3 -m unittest"
+	else
+		for dir in "${PYTHON_TEST_DIRS[@]}"; do
+			if (cd "$ROOT" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s "$dir" -p 'test_*.py' -v); then
+				pass "python3 -m unittest $dir"
+			else
+				fail "python3 -m unittest $dir"
+			fi
+		done
+	fi
+
+	# 8. functional tests: every *.bats under tests/ and setup capabilities must pass.
+	# Stubs included: tests must mock secrets/network (never touch the real thing).
+	if ! command -v bats >/dev/null 2>&1; then
+		fail "bats not installed (install bats or run: docker compose -f tests/compose.yml run --rm test)"
+	else
+		mapfile -t FUNCTIONAL_TESTS < <(
+			find "$ROOT/tests" "$ROOT/provision" -name '*.bats' -not -path "$ROOT/.git/*" | sort
+		)
+		if [[ ${#FUNCTIONAL_TESTS[@]} -eq 0 ]]; then
+			fail "no functional tests found under $ROOT/tests"
+		else
+			for f in "${FUNCTIONAL_TESTS[@]}"; do
+				if bats "$f"; then
+					pass "functional $f"
+				else
+					fail "functional $f"
+				fi
+			done
+		fi
+	fi
+}
+
+if [[ ${TESTS_IN_CONTAINER:-0} != 1 ]]; then
+	if [[ $RUN_VM -eq 1 ]]; then
+		if docker compose -f "$ROOT/tests/compose.yml" run --rm test; then
+			pass "Docker test gate"
+		else
+			fail "Docker test gate"
+		fi
+	else
+		exec docker compose -f "$ROOT/tests/compose.yml" run --rm test
+	fi
+elif [[ $RUN_VM -eq 1 ]]; then
+	fail "Multipass e2e must be started outside the test container"
+else
+	run_static_checks
+fi
 
 # Phase 2 — Multipass e2e on a fresh Ubuntu VM (only with --vm).
 # Skipped when Phase 1 failed: never boot a VM on a broken tree.
@@ -220,6 +289,17 @@ if [[ $RUN_VM -eq 1 && $FAILURES -eq 0 ]]; then
 		fi
 		export OBSERVABILITY_COLLECTOR
 
+		# Multipass is snap-confined: staging must be a plain home path, not /tmp.
+		cli_dir="$(mktemp -d "$HOME/ubuntu-workstation-cli.XXXXXX")"
+		phase_begin
+		if (cd "$ROOT" && GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \
+			go build -o "$cli_dir/uw" ./workstation/cmd/uw); then
+			pass "build CLI for VM"
+		else
+			fail "build CLI for VM"
+		fi
+		phase_end "build CLI for VM"
+
 		phase_begin
 		tarball="$(mktemp "$HOME/ubuntu-workstation-test.XXXXXX.tar.gz")"
 		if tar -czf "$tarball" --exclude=.git -C "$ROOT" . &&
@@ -234,6 +314,39 @@ if [[ $RUN_VM -eq 1 && $FAILURES -eq 0 ]]; then
 		phase_end "transfer repo to VM"
 
 		phase_begin
+		if multipass transfer "$cli_dir/uw" \
+			"$VM_NAME:/home/ubuntu/ubuntu-workstation/uw" &&
+			multipass exec "$VM_NAME" -- chmod +x /home/ubuntu/ubuntu-workstation/uw; then
+			pass "transfer CLI to VM"
+		else
+			fail "transfer CLI to VM"
+		fi
+		rm -rf "$cli_dir"
+		phase_end "transfer CLI to VM"
+
+		phase_begin
+		bootstrap_out="$(mktemp)"
+		if multipass exec "$VM_NAME" -- bash -c \
+			'cd /home/ubuntu/ubuntu-workstation && bash uw.sh && ./uw help' >"$bootstrap_out" &&
+			grep -q 'already installed' "$bootstrap_out" &&
+			grep -q 'Usage: uw' "$bootstrap_out"; then
+			pass "bootstrap no-op and CLI help in VM"
+		else
+			fail "bootstrap no-op and CLI help in VM"
+			cat "$bootstrap_out" >&2 || true
+		fi
+		rm -f "$bootstrap_out"
+		phase_end "bootstrap no-op and CLI help in VM"
+
+		phase_begin
+		if multipass exec "$VM_NAME" -- bash -c 'command -v go >/dev/null 2>&1'; then
+			fail "no Go toolchain in VM"
+		else
+			pass "no Go toolchain in VM"
+		fi
+		phase_end "no Go toolchain in VM"
+
+		phase_begin
 		if bash "$ROOT/tests/e2e-observability.sh" install \
 			multipass exec "$VM_NAME" -- env \
 			CHEZMOI_NAME="Test" CHEZMOI_EMAIL="test@example.com" \
@@ -242,12 +355,12 @@ if [[ $RUN_VM -eq 1 && $FAILURES -eq 0 ]]; then
 			OBSERVABILITY_RUN_ID="$OBSERVABILITY_RUN_ID" OBSERVABILITY_PHASE=install \
 			OBSERVABILITY_COLLECTOR="$OBSERVABILITY_COLLECTOR" OBSERVABILITY_GIT_SHA="$OBSERVABILITY_GIT_SHA" \
 			OBSERVABILITY_GIT_BRANCH="$OBSERVABILITY_GIT_BRANCH" OBSERVABILITY_VM_NAME="$VM_NAME" OBSERVABILITY_IMAGE="$OBSERVABILITY_IMAGE" \
-			bash /home/ubuntu/ubuntu-workstation/setup/install.sh; then
-			pass "install.sh in VM"
+			/home/ubuntu/ubuntu-workstation/uw install; then
+			pass "install phase via CLI in VM"
 		else
-			fail "install.sh in VM"
+			fail "install phase via CLI in VM"
 		fi
-		phase_end "install.sh in VM"
+		phase_end "install phase via CLI in VM"
 
 		phase_begin
 		if bash "$ROOT/tests/e2e-observability.sh" post-install \
@@ -258,12 +371,27 @@ if [[ $RUN_VM -eq 1 && $FAILURES -eq 0 ]]; then
 			OBSERVABILITY_RUN_ID="$OBSERVABILITY_RUN_ID" OBSERVABILITY_PHASE=post-install \
 			OBSERVABILITY_COLLECTOR="$OBSERVABILITY_COLLECTOR" OBSERVABILITY_GIT_SHA="$OBSERVABILITY_GIT_SHA" \
 			OBSERVABILITY_GIT_BRANCH="$OBSERVABILITY_GIT_BRANCH" OBSERVABILITY_VM_NAME="$VM_NAME" OBSERVABILITY_IMAGE="$OBSERVABILITY_IMAGE" \
-			bash /home/ubuntu/ubuntu-workstation/setup/post-install.sh; then
-			pass "post-install.sh in VM"
+			/home/ubuntu/ubuntu-workstation/uw post-install; then
+			pass "post-install phase via CLI in VM"
 		else
-			fail "post-install.sh in VM"
+			fail "post-install phase via CLI in VM"
 		fi
-		phase_end "post-install.sh in VM"
+		phase_end "post-install phase via CLI in VM"
+
+		phase_begin
+		report_out="$(mktemp)"
+		if multipass exec "$VM_NAME" -- \
+			bash /home/ubuntu/ubuntu-workstation/reports/report.sh >"$report_out" &&
+			{ grep -q '^Defined state: PRESENT (' "$report_out" ||
+			{ grep -q '^Defined state: INCOMPLETE: ' "$report_out" &&
+				grep -qE '^\| [^|]+ \| MISSING \|$' "$report_out"; }; }; then
+			pass "report: verdict matches the fresh VM state"
+		else
+			fail "report: defined state present in fresh VM"
+			cat "$report_out" >&2 || true
+		fi
+		rm -f "$report_out"
+		phase_end "fresh-VM report"
 
 		phase_begin
 		if multipass exec "$VM_NAME" -- which git docker zsh curl; then

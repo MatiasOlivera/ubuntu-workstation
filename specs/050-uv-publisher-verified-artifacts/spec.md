@@ -5,7 +5,7 @@
 Issue: [#50](https://github.com/MatiasOlivera/ubuntu-config/issues/50), part of
 [#44](https://github.com/MatiasOlivera/ubuntu-config/issues/44).
 
-`setup/development/uv.sh` downloads the mutable script at
+`provision/development/uv.sh` downloads the mutable script at
 `https://astral.sh/uv/install.sh` to a temp file and executes it with `sh`.
 That runs remote-origin code during first-machine bootstrap with no integrity
 material for the script itself, violating constitution axiom 3 and ADR 0003.
@@ -97,7 +97,7 @@ Scenario: reject an unsupported architecture
   And no uv executable is installed
 
 Scenario: keep the dispatcher and version-report contract
-  Given the script is sourced by setup/install.sh or reports/versions.sh
+  Given the script is sourced by provision/install.sh or reports/versions.sh
   When install_uv or uv_version is called
   Then the same function names and output contract are honored
   And a failing install returns to the caller without disturbing its EXIT trap
@@ -124,7 +124,7 @@ Scenario: keep the dispatcher and version-report contract
 
 ## Assumptions
 
-- `setup/install.sh` already sources `development/uv.sh` and calls
+- `provision/install.sh` already sources `development/uv.sh` and calls
   `step install_uv`; `reports/versions.sh` already has `src development/uv.sh`
   and `chk "uv" uv_version`. Neither file needs a change. Observed in those
   files at base tip `1b7e335`.
@@ -134,6 +134,6 @@ Scenario: keep the dispatcher and version-report contract
   `0.13.9`. Verification: re-check the asset list at implementation time.
 - `python3` is available for JSON parsing; it is already used by other setup
   scripts and present in the Docker test image. Source:
-  `setup/development/antigravity_cli_metadata.py` and `tests/Dockerfile`.
+  `provision/development/antigravity_cli_metadata.py` and `tests/Dockerfile`.
   Verification: the hermetic test runs under `./tests/test.sh` in the isolated
   container.

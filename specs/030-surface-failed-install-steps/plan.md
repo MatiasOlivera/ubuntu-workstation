@@ -5,7 +5,7 @@
 Two entry points share one source-only runner; no other component changes.
 
 ```
-setup/helpers/steps.sh (new, shared)
+provision/shared/steps.sh (new, shared)
   ├─ step(label, cmd...)         time → run → capture status → print timing
   │                                ├─ success → return 0
   │                                └─ failure → print FAILED(line), record label
@@ -14,12 +14,12 @@ setup/helpers/steps.sh (new, shared)
   ├─ advisory_step(label, cmd...) same timing, status ignored, never recorded
   └─ report_failed_steps()        print "N step(s) failed: …" → 1 if any, else 0
 
-setup/install.sh
+provision/install.sh
   source runner → unchanged step list → total printf
   config_sync_credentials → advisory_step (advisory, not counted)
   → report_failed_steps || exit 1
 
-setup/post-install.sh
+provision/post-install.sh
   source runner → unchanged step list → total printf
   → report_failed_steps || exit 1
 ```
@@ -70,11 +70,11 @@ multi-argument calls (`step apt_update sudo apt update`,
 Load-bearing claims about the current tree:
 
 - `step()` already captures and returns each status:
-  `setup/install.sh:24-32`, `setup/post-install.sh:30-38`. Top-level calls
-  ignore it (`setup/install.sh:84-168`) and the final timing `printf` leaves
-  exit 0 (`setup/install.sh:170`).
+  `provision/install.sh:24-32`, `provision/post-install.sh:30-38`. Top-level calls
+  ignore it (`provision/install.sh:84-168`) and the final timing `printf` leaves
+  exit 0 (`provision/install.sh:170`).
 - Credential sync is non-interactive-safe:
-  `setup/security/credential-sync.sh:71-74`.
+  `provision/security/credential-sync.sh:71-74`.
 - Helpers are exempt from test phases 2-3 (`tests/test.sh:98,113`), but every
   setup `*.sh` is included in shellcheck (`tests/test.sh:83,135`).
 - The e2e gate checks only the scripts' exit status (`tests/test.sh:200-213`);
@@ -99,7 +99,7 @@ No change to dispatchers, `reports/versions.sh`, per-app scripts, or to
    accumulating failures with later steps still executed, `FAIL_FAST=1`
    stopping at the first failure with that step's status, advisory step exempt
    from counting and fail-fast, and a labelled command with arguments.
-2. Green: add `setup/helpers/steps.sh`; replace both private `step()`s with the
+2. Green: add `provision/shared/steps.sh`; replace both private `step()`s with the
    source line; switch credential sync to `advisory_step`; add the final
    `report_failed_steps || exit 1` to both scripts.
 3. Document default failure behavior and `FAIL_FAST=1` in `README.md`.

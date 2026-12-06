@@ -3,11 +3,11 @@
 ## Architecture
 
 - **New installers** (one source-only script each, dispatcher guard at the
-  bottom, mirroring `setup/development/uv.sh` and `fnm/install-fnm.sh`):
-  - `setup/development/pnpm.sh` — `install_pnpm`, `pnpm_version`, and a release
+  bottom, mirroring `provision/development/uv.sh` and `fnm/install-fnm.sh`):
+  - `provision/development/pnpm.sh` — `install_pnpm`, `pnpm_version`, and a release
     metadata helper. Installs into `$HOME/.local/bin/pnpm`, the same user path
     uv uses (`uv.sh:67-85`); `dot_zshrc:129` already puts it on the shell PATH.
-  - `setup/development/bun.sh` — `install_bun`, `bun_version`, an
+  - `provision/development/bun.sh` — `install_bun`, `bun_version`, an
     `bun_dependencies()` apt helper for `unzip` (pattern: `fnm_dependencies`
     at `fnm/install-fnm.sh:5-7`), and a release/checksum metadata helper.
     Installs to `$HOME/.bun/bin/bun` and `$HOME/.bun/_bun` so the existing
@@ -30,7 +30,7 @@
   - Both: fetch metadata once, use a private temp dir, stage the binary as
     `.part`, verify, then `mv -f` into place; never execute a remote script.
 - **Wiring**: `source` + `step install_pnpm` and `step install_bun` in the
-  Development phase of `setup/install.sh` (alongside `uv` at lines 72/138).
+  Development phase of `provision/install.sh` (alongside `uv` at lines 72/138).
   `src`/`chk` pairs in `reports/versions.sh` (pattern: lines 68/120).
 - **Docs**: new `docs/language-package-managers.md` — the live, authoritative
   policy: per-language default, compatibility fallbacks, rejected options with
@@ -52,7 +52,7 @@ install, as with uv.
 ## API contracts
 
 - Dispatcher: `install_*` / `*_version` functions plus the `BASH_SOURCE` guard
-  (`setup/helpers/dispatcher.sh:3-56`; contract enforced by `tests/test.sh:94-121`).
+  (`provision/shared/dispatcher.sh:3-56`; contract enforced by `tests/test.sh:94-121`).
 - Report: one `src <path>` and one `chk "<label>" <stem>_version` pair per
   manager (`reports/versions.sh:31-33`, `:83-133`).
 - Test suites stub `curl`, extraction tools, and `uname`; unexpected network
@@ -86,7 +86,7 @@ other languages deferred until a script needs them.
 ## Assumptions
 
 - Repo state: base tip `bdfaaf8687c6015daae599ccdd6e5feb5b847a3a`; uv already
-  wired at `setup/install.sh:72,138`; pip/pipx at `:41-42,91-92`; bun block at
+  wired at `provision/install.sh:72,138`; pip/pipx at `:41-42,91-92`; bun block at
   `dotfiles/dot_zshrc:154-159`. Source: local checkout read on 2026-11-20.
 - bun release `bun-v1.4.5` lists `bun-linux-x64.zip`, `bun-linux-aarch64.zip`
   and `SHASUMS256.txt`; pnpm `v12.21.0` lists `pnpm-linux-x64.tar.gz` and

@@ -2,7 +2,7 @@ services:
   test:
     build:
       context: ..
-      dockerfile: tests/Dockerfile
+      dockerfile: Dockerfile
       # The published image is a cache source only, never the checked image.
       cache_from:
         - ghcr.io/matiasolivera/ubuntu-workstation-test:latest
@@ -19,4 +19,4 @@ services:
     volumes:
       - ..:/work:ro
     # The chezmoi check is container-only and is not auto-discovered by test.sh.
-    command: bash -c './tests/test.sh && bash tests/docker/chezmoi-ignore-check.sh'
+    command: bash -c 'TESTS_IN_CONTAINER=1 ./tests/test.sh && bash tests/docker/chezmoi-ignore-check.sh'

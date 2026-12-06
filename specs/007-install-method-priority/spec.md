@@ -137,11 +137,11 @@ Scenario: The policy change passes repository checks
   "install method priority" at planning time.
 - uv, fnm, copilot, opencode, antigravity and anythingllm already install
   checksum-verified artifacts; ollama and cursor-cli have entries in the
-  integrity-exception register. Source: the corresponding `setup/` scripts and
+  integrity-exception register. Source: the corresponding `provision/` scripts and
   `docs/integrity-exceptions.md`. Verification: the refreshed audit re-reads
   each script before any issue is filed.
 - The 13 deviations to file are: raw `.deb` — chrome, discord, obsidian,
   gitkraken, handy, orca; snap — bw, postman; flatpak — obs; unverifiable
   script without an exception — chezmoi, openusage, oh-my-zsh, homebrew.
-  Source: `grep` over `setup/*.sh` at the base tip. Verification: confirm each
+  Source: `grep` over `provision/*.sh` at the base tip. Verification: confirm each
   against the script before filing.

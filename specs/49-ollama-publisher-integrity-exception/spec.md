@@ -32,7 +32,7 @@ reviewed 2026-11-20).
 - As a person rerunning setup, I want an existing Ollama installation to be
   skipped without a network request.
 - As a reviewer, I want the accepted integrity exception and its risk recorded
-  so the setup's trust boundary is visible and can be revisited.
+  so the provision's trust boundary is visible and can be revisited.
 
 ## Acceptance criteria (BDD)
 

@@ -1,0 +1,5 @@
+{
+  "dependsOn": {
+    "package": ["gnome_software_plugin_flatpak"]
+  }
+}

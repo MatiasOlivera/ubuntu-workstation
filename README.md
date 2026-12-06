@@ -2,43 +2,46 @@
 
 ## Description
 
-I used to install and configure each application by hand on a new machine. This is
-my Ubuntu workstation as code: a clone and two commands rebuild it, and a re-run
-leaves an already-set-up machine alone. Everything lives in git, so a change can be
-reviewed and reverted before it reaches a machine.
+This is a versioned definition of my Ubuntu workstation. When I reinstall Ubuntu,
+a clone and the setup commands put my apps, tools and configuration back.
 
-Under the hood, `setup/` is rerun-safe bash scripts for packages and tools;
-`dotfiles/` is chezmoi source state for my shell, Git, editor and coding-agent
-configuration.
+It is for my own computers and a fresh install, not for other people's
+environments or upgrading an existing one. Everything is in git, so a change can
+be reviewed and reverted before it reaches a computer.
 
-The four principles behind that design — versioned source of truth, declarative
-configuration, rerun-safe setup and reproducibility from a fresh clone — are
-explained in [Infrastructure as code](docs/infrastructure-as-code.md).
+The [Constitution](specs/constitution.md) records the goal, boundaries and
+constraints; [Infrastructure as code](docs/infrastructure-as-code.md) explains
+the principles behind the setup.
 
 ## Installation
 
 Designed for Ubuntu 26.04 LTS. The first run asks for your Git name and email once.
-Restart the shell after `install.sh` so the new login shell and group memberships
-take effect.
+Restart the shell after the install phase so the new login shell and group
+memberships take effect.
 
 ```sh
 git clone https://github.com/MatiasOlivera/ubuntu-workstation ubuntu-workstation
 cd ubuntu-workstation
-./setup/install.sh
-./setup/post-install.sh
+bash uw.sh
+./uw install
+./uw post-install
 ```
 
+`uw.sh` is a one-time bootstrap: it fetches the latest released CLI, checks it
+against the digest published with it, and installs `./uw`. It is safe to rerun.
+
 Some setup steps are manual — one-time MCP sign-in and apps the scripts cannot
-install; see [manual steps](setup/manual-steps.md).
+install; see [manual steps](provision/manual-steps.md).
 
 ## Usage
 
-Re-run `./setup/install.sh` after pulling changes; it skips work already done.
+Re-run `./uw install` after pulling changes; it skips work already done.
 `./reports/versions.sh` reports the versions of everything the scripts manage.
 
 ## Support
 
 - Bugs and questions: [open an issue](https://github.com/MatiasOlivera/ubuntu-workstation/issues).
+- [Contributing](CONTRIBUTING.md) — development environment and checks.
 - [Dotfiles](docs/dotfiles.md) — secrets and chezmoi apply.
 - [Agent credentials runbook](docs/runbooks/agent-credentials-runbook.md) — vault → keyring bridge and troubleshooting.
 

@@ -1,7 +1,7 @@
 # Infrastructure as code
 
 This repository keeps one person's Ubuntu workstation in versioned scripts under
-`setup/` and chezmoi dotfiles under `dotfiles/`: the definition is versioned, the
+`provision/` and chezmoi dotfiles under `dotfiles/`: the definition is versioned, the
 configuration is declarative, setup converges on rerun, and a fresh clone
 rebuilds the machine. These are the principles it implements:
 

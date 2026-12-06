@@ -6,8 +6,10 @@ on:
   push:
     branches: [develop]
     paths:
-      - tests/Dockerfile
+      - Dockerfile
       - tests/compose.yml
+      - go.mod
+      - go.sum
   workflow_dispatch:
 
 permissions:
@@ -35,7 +37,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: tests/Dockerfile
+          file: Dockerfile
           push: true
           tags: ${{ env.IMAGE }}
           cache-from: type=gha
@@ -51,7 +53,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: tests/Dockerfile
+          file: Dockerfile
           push: true
           tags: ${{ env.IMAGE }}
           no-cache: true

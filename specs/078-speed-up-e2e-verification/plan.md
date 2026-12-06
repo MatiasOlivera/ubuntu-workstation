@@ -6,10 +6,10 @@ Two phases, in sequencing order.
 
 **Phase 1 — measurement (shipped).**
 
-1. `setup/helpers/observability.sh` — `observability_phase_begin <label>` and
+1. `provision/shared/observability.sh` — `observability_phase_begin <label>` and
    `observability_phase_end <status>` emit one `kind="phase"` span per setup
    phase without touching `steps.sh`.
-2. `setup/install.sh` and `setup/post-install.sh` — begin/end the phase at their
+2. `provision/install.sh` and `provision/post-install.sh` — begin/end the phase at their
    existing total timers; non-e2e runs emit nothing.
 3. `tests/observability/dashboards/e2e-runs.json` — `run_id` variable, per-run
    total as a table, call-type and package-manager-tool panels, slowest-steps
@@ -24,8 +24,8 @@ Two phases, in sequencing order.
    2 s of scripts), bare exec (~0.2 s), wrapper with record copy (~2 s), an
    orphaned-sleep reproduction, transfer vs `classic`/`native` mounts, and a
    fresh install at 4 CPU / 8 G. Results are in the spec context and ADR 0014.
-2. Change the two sudo keepalive loops in `setup/install.sh` and
-   `setup/post-install.sh` so their output streams are fully redirected. No
+2. Change the two sudo keepalive loops in `provision/install.sh` and
+   `provision/post-install.sh` so their output streams are fully redirected. No
    harness restructuring: the measured per-call cost is too small to justify it.
 3. Keep the single repo transfer and the record-copy step; the mount comparison
    showed sub-second data movement in both directions and no usable `native`

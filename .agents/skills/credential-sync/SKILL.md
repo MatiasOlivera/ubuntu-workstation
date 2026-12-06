@@ -30,7 +30,7 @@ an agent MUST obey when diagnosing or changing anything credential-related.
    anything else; an env var empty in every shell means the login keyring
    isn't unlocking — MUST check unlock before touching stored values.
 2. MUST treat `SECRETS_MAP` at the top of
-   `setup/security/credential-sync.sh` as the registry of covered secrets.
+   `provision/task/credential-sync/credential-sync.sh` as the registry of covered secrets.
    MUST add new secrets there. MUST NOT keep a per-service list in prose —
    it would be a second source of truth churning on every addition.
 3. MUST keep the hybrid rule from

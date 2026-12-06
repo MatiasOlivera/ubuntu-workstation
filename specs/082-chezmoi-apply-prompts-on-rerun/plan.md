@@ -5,12 +5,12 @@
 Two call sites change; no step moves between scripts and no dotfile content changes.
 
 ```
-setup/install.sh:158
+provision/install.sh:158
   step chezmoi chezmoi apply --force --source "$DOTFILES_DIR"
     - identity block (144-156) unchanged
     - every other step and both timing/report lines unchanged
 
-setup/development/oh-my-zsh/oh-my-zsh.sh:11
+provision/development/oh-my-zsh/oh-my-zsh.sh:11
   install_oh_my_zsh()
     - version guard (skip when ~/.oh-my-zsh exists) unchanged
     - installer call gains: "" --keep-zshrc --unattended
@@ -58,9 +58,9 @@ Load-bearing claims verified before this plan:
 - Base tip `d315ecd` (both `develop` and this branch); issue #82 is open, labels
   `bug`, milestone `v0.4.0 - reliability: honest verification`; no open PR or
   branch targets it; no pre-existing `specs/82*` folder.
-- `setup/install.sh:158` — current apply step has no `--force`;
-  `setup/development/oh-my-zsh/oh-my-zsh.sh:11` — current installer call has no
-  flags. `setup/post-install.sh:42` runs that function.
+- `provision/install.sh:158` — current apply step has no `--force`;
+  `provision/development/oh-my-zsh/oh-my-zsh.sh:11` — current installer call has no
+  flags. `provision/post-install.sh:42` runs that function.
 - Local chezmoi `v2.72.2` in a temp HOME reproduced the failure verbatim:
   `.zshrc has changed since chezmoi last wrote it?` →
   `could not open a new TTY: open /dev/tty: no such device or address` → exit 1;
@@ -70,7 +70,7 @@ Load-bearing claims verified before this plan:
   returns early when `KEEP_ZSHRC=yes`, so no backup and no template; `--keep-zshrc`
   sets it; `--unattended` sets `RUNZSH=no`, `CHSH=no`, `OVERWRITE_CONFIRMATION=no`;
   the documented invocation includes the empty `$0`.
-- Grep of `setup/` for `.zshrc` found no direct writes by repo scripts; the only
+- Grep of `provision/` for `.zshrc` found no direct writes by repo scripts; the only
   rewriter is that upstream installer (bun.sh:127-129 deliberately generates
   completions without touching `.zshrc`). `reports/versions.sh:141,144` reads
   dotfile-derived state in both scripts, which rules out moving the apply step.
@@ -113,7 +113,7 @@ rejected alternatives and their costs are recorded in `spec.md` Context.
 - `--force` overwrites hand-edited managed dotfiles without asking. Intended: the
   repository is their declared owner, and this is the issue's expected behavior.
 - `--unattended` stops the framework from changing the login shell; the repo
-  already does this in `config_zsh` (`setup/install.sh:130`), so no capability is
+  already does this in `config_zsh` (`provision/install.sh:130`), so no capability is
   lost. Running `post-install.sh` alone was never a supported fresh-machine flow.
 - On a machine with no `.zshrc` at all, upstream still writes its template even
   with `--keep-zshrc` (the flag only guards an existing file). Not a regression

@@ -5,14 +5,14 @@
 One setup function changes; no new component, dependency or step.
 
 ```
-setup/development/cursor.sh
+provision/development/cursor.sh
   install_cursor_repository()   [called once per run, before apt update]
     ├─ install key  -> /usr/share/keyrings/anysphere.gpg
     ├─ write source -> /etc/apt/sources.list.d/cursor.sources (DEB822)
     └─ remove stale -> /etc/apt/sources.list.d/cursor.list
                        /etc/apt/keyrings/cursor.gpg
 
-setup/install.sh
+provision/install.sh
   repositories phase (unchanged order) -> step apt_update sudo apt update
   -> Cursor install steps (unchanged, version-gated)
 ```
@@ -37,7 +37,7 @@ variables, arrays or persisted metadata.
 ## Interface contracts
 
 `install_cursor_repository` stays side-effect-free on `source` and keeps its
-name and zero-argument signature, so `setup/install.sh`, the dispatcher's
+name and zero-argument signature, so `provision/install.sh`, the dispatcher's
 `repository` command and `tests/test.sh`'s source-only check are unaffected.
 
 Observable file contract asserted by the hermetic test:
@@ -63,10 +63,10 @@ as-is.
 ## Evidence
 
 - Current function writes the conflicting `.list` entry at
-  `setup/development/cursor.sh:23-26`; it runs every time at
-  `setup/install.sh:92`, before the single `apt update` at
-  `setup/install.sh:99`. The Cursor install is version-gated at
-  `setup/development/cursor.sh:14-21`, so reruns skip the package but never skip
+  `provision/development/cursor.sh:23-26`; it runs every time at
+  `provision/install.sh:92`, before the single `apt update` at
+  `provision/install.sh:99`. The Cursor install is version-gated at
+  `provision/development/cursor.sh:14-21`, so reruns skip the package but never skip
   the repository function.
 - Root cause observed 2026-11-22 from the package control archive:
   `curl -r 0-262143 .../pool/stable/c/cu/cursor_3.31.15_amd64.deb -o part.deb &&
@@ -84,7 +84,7 @@ as-is.
 
 ## Verification
 
-- `bash -n setup/development/cursor.sh` and `shellcheck -e SC1091 setup/development/cursor.sh`.
+- `bash -n provision/development/cursor.sh` and `shellcheck -e SC1091 provision/development/cursor.sh`.
 - `bash tests/setup/development/cursor-test.sh` — hermetic (stub curl, gpg,
   sudo, tee, rm; sandboxed paths), no network or host changes.
 - `./tests/test.sh` — full static gate (source-only check, dispatch, shellcheck).
@@ -100,7 +100,7 @@ as-is.
 1. Red: add `tests/setup/development/cursor-test.sh` with the five behavior
    cases (fresh, vendor-rewritten rerun, broken-state repair, idempotence,
    source-only/other-sources-untouched). It fails against the current tree.
-2. Green: rewrite `install_cursor_repository()` in `setup/development/cursor.sh`
+2. Green: rewrite `install_cursor_repository()` in `provision/development/cursor.sh`
    to install the `anysphere.gpg` key, write the DEB822 `cursor.sources`, and
    remove the legacy `.list` and key. Keep `install_cursor*` and version guards
    untouched.

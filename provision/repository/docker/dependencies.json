@@ -1,0 +1,6 @@
+{
+  "dependsOn": {
+    "package": ["ca_certificates", "util_linux_extra"],
+    "application": ["curl"]
+  }
+}

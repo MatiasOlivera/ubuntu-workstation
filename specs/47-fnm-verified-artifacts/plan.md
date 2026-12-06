@@ -3,7 +3,7 @@
 ## Architecture
 
 Only the fnm install implementation and its hermetic functional test need to
-change. `setup/post-install.sh` already sources this script and calls
+change. `provision/post-install.sh` already sources this script and calls
 `install_fnm`; the function name, `fnm_version` guard, dispatcher, and
 `~/.local/share/fnm` location stay intact.
 
@@ -25,7 +25,7 @@ After the skip guard, the install path will:
    temporary files on success and failure. A verification failure leaves an
    existing binary untouched.
 
-No changes are needed to `setup/post-install.sh`, `reports/versions.sh`, or
+No changes are needed to `provision/post-install.sh`, `reports/versions.sh`, or
 `README.md`: the package remains in the same phase and retains the same public
 function and install path.
 
@@ -86,10 +86,10 @@ None. The release API JSON is consumed as transient metadata only.
 
 ## Assumptions
 
-- `setup/development/fnm/install-fnm.sh` defines the current install path,
-  version guard, and `unzip` dependency; `setup/post-install.sh` sources it and
-  calls `install_fnm`. `setup/essentials/pip.sh` installs `python3-pip`, and
-  `setup/install.sh` invokes that essentials step before post-install.
+- `provision/development/fnm/install-fnm.sh` defines the current install path,
+  version guard, and `unzip` dependency; `provision/post-install.sh` sources it and
+  calls `install_fnm`. `provision/essentials/pip.sh` installs `python3-pip`, and
+  `provision/install.sh` invokes that essentials step before post-install.
 - The latest release API response inspected while planning was `v1.39.0`; it
   listed `fnm-linux.zip`, `fnm-arm64.zip`, and `fnm-arm32.zip` with `sha256:`
   digests and no separate checksum asset ([release API](https://api.github.com/repos/Schniz/fnm/releases/latest)).

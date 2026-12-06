@@ -2,8 +2,8 @@
 
 ## Architecture
 
-Only `setup/development/antigravity-cli.sh` needs behavior changes. It is
-already sourced by `setup/post-install.sh`; `reports/versions.sh` already
+Only `provision/development/antigravity-cli.sh` needs behavior changes. It is
+already sourced by `provision/post-install.sh`; `reports/versions.sh` already
 sources the script and checks `antigravity_cli_version`; the README already
 lists Antigravity CLI. The new functional test is auto-discovered by
 `tests/test.sh` (`tests/test.sh:144-152`).

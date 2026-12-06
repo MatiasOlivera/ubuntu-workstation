@@ -1,0 +1,5 @@
+{
+  "dependsOn": {
+    "package": ["unzip", "libglib2_0_bin"]
+  }
+}

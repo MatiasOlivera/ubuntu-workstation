@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/remote-installer.sh"
+
+install_cursor_cli() {
+	local installed_ver
+	if installed_ver="$(cursor_cli_version 2>/dev/null)"; then
+		printf 'skip: cursor-cli already installed (%s)\n' "$installed_ver"
+		return 0
+	fi
+	remote_install https://cursor.com/install bash
+}
+
+cursor_cli_version() {
+	if command -v cursor >/dev/null 2>&1; then
+		cursor --version 2>/dev/null | head -n 1 | grep .
+	elif command -v cursor-agent >/dev/null 2>&1; then
+		cursor-agent --version 2>/dev/null | head -n 1 | grep .
+	else
+		return 1
+	fi
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+	dispatch_command "$@"
+fi

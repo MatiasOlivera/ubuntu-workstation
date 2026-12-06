@@ -10,23 +10,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  static:
+  test:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - name: Install shellcheck (so the gate never skips)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck
-      - name: Run Python unit tests
-        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/python -v
-      - run: ./tests/test.sh
-
-  docker-isolated:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v5
+      - name: Install Dev Containers CLI
+        run: npm install -g @devcontainers/cli
       # Every trigger builds from the checkout so the checked environment is
       # always the one under test; the published image is only a build cache.
-      - name: Run suite in image built from checkout
-        run: docker compose -f tests/compose.yml run --rm test
+      - name: Run suite in declared environment
+        run: bash scripts/dev.sh check
