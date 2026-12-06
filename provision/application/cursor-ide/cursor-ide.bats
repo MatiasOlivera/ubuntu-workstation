@@ -1,10 +1,7 @@
 #!/usr/bin/env bats
 #
-# cursor.bats — hermetic use-case tests for issue #80.
-# The Cursor .deb postinst registers the same apt source with a different
-# Signed-By; a rerun must leave one canonical entry. curl, gpg, sudo, tee and rm
-# are local stubs and all paths are sandboxed under FAKE_ROOT: no network, no
-# real apt directories, no host changes. CURSOR_SRC overrides the script.
+# cursor-ide.bats — hermetic use-case tests for the Cursor IDE application.
+# Stubs sudo/dpkg; no apt or host changes. CURSOR_SRC overrides the script.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
 SRC="${CURSOR_SRC:-$ROOT/provision/application/cursor-ide/cursor-ide.sh}"

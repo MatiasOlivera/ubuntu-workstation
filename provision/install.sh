@@ -147,7 +147,7 @@ step apply_deja_vu
 step install_git
 step install_github_cli
 step install_cursor_cli
-step install_cursor
+step install_cursor_ide
 step install_gitkraken
 step install_vscode
 step install_fonts

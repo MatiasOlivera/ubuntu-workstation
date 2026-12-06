@@ -16,7 +16,6 @@ steps() {
 		[[ $step == install_* ]] || continue
 		[[ $step == *_repository ]] && continue
 		name=${step#install_}
-		[[ $name == homebrew ]] && name=brew
 		if ! grep -RqE "^${name}_version\(\)" "$ROOT/provision" --include='*.sh'; then
 			printf 'no version function for %s\n' "$step" >&2
 			exit 1
