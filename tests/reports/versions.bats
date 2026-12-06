@@ -69,3 +69,9 @@ rows() {
 	[[ $status -eq 0 ]] || diagnose "no config rows (rc=$status)"
 	! grep -qE '^\| Config \||^\| git-config \|' "$T/out"
 }
+
+@test 'the version report excludes support packages such as ydotool' {
+	run_report 0
+	[[ $status -eq 0 ]] || diagnose "no package rows (rc=$status)"
+	! grep -qE '^\| ydotool \|' "$T/out"
+}
