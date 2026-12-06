@@ -2,19 +2,19 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 
-config_handy() {
-    local installed_ver
-    if installed_ver="$(handy_config_version 2>/dev/null)"; then
-        printf 'skip: ydotool already installed (%s)\n' "$installed_ver"
-    else
-        printf 'error: ydotool is required; refresh the CLI with bash uw.sh\n' >&2
-        return 1
-    fi
-    sudo usermod -aG input "$USER"
-    systemctl --user enable --now ydotool
+apply_handy() {
+	local ydotool_bin
+	if ydotool_bin="$(command -v ydotool 2>/dev/null)"; then
+		printf 'skip: ydotool already installed (%s)\n' "$ydotool_bin"
+	else
+		printf 'error: ydotool is required; refresh the CLI with bash uw.sh\n' >&2
+		return 1
+	fi
+	sudo usermod -aG input "$USER"
+	systemctl --user enable --now ydotool
 }
 
-handy_config_guard() {
+handy_guard() {
 	if ! id -nG "$USER" 2>/dev/null | grep -qw input; then
 		printf 'MISSING\n'
 		return 0
@@ -28,10 +28,6 @@ handy_config_guard() {
 	else
 		printf 'MISSING\n'
 	fi
-}
-
-handy_config_version() {
-    command -v ydotool
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

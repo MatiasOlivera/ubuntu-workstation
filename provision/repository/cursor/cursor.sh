@@ -4,7 +4,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/apt-source.sh"
 
 # The cursor .deb postinst registers this source with its own key; match it so reruns see one Signed-By.
-install_cursor_repository() {
+register_cursor() {
 	curl -fsSL https://downloads.cursor.com/keys/anysphere.asc | gpg --dearmor | sudo tee /usr/share/keyrings/anysphere.gpg >/dev/null
 	apt_source_write cursor.sources /etc/apt/keyrings/cursor.gpg <<'EOF'
 Types: deb

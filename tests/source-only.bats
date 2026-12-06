@@ -96,7 +96,7 @@ teardown() {
 }
 
 @test 'a script without an install or config function fails' {
-	check "no install/config function fails" 1 "$T/nofunc.sh" "no install_*/config_* function"
+	check "no capability function fails" 1 "$T/nofunc.sh" "no capability function"
 }
 
 @test 'top-level command substitution fails' {

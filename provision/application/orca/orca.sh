@@ -31,7 +31,7 @@ orca_install_verified() {
 		printf 'error: orca: cannot download %s\n' "$asset" >&2
 		return 1
 	}
-	if ! printf '%s  %s\n' "$ORCA_SHA256" "$deb" | sha256sum --check --status -; then
+	if ! verify_artifact_digest sha256 "$ORCA_SHA256" "$deb"; then
 		printf 'error: orca: checksum mismatch for %s\n' "$asset" >&2
 		return 1
 	fi

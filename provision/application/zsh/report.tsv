@@ -1,2 +1,2 @@
 version	zsh	zsh_version
-config	zsh-default	zsh_config_guard
+config	zsh-default	zsh_guard

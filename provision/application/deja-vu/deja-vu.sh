@@ -56,7 +56,7 @@ install_deja_vu() {
 	deja_vu_publish "$stage" "$dir"
 }
 
-config_deja_vu() {
+apply_deja_vu() {
 	# Cheap state: enable on every run. No-op without gnome-extensions
 	# (server VMs); the next graphical login picks it up. Failures
 	# propagate when the tool exists so a disabled extension is visible.
@@ -64,7 +64,7 @@ config_deja_vu() {
 	gnome-extensions enable "$DEJA_VU_UUID"
 }
 
-deja_vu_config_guard() {
+deja_vu_guard() {
 	command -v gsettings >/dev/null 2>&1 || {
 		printf 'NOT VERIFIABLE\n'
 		return 0

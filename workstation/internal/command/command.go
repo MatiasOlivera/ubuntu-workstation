@@ -128,15 +128,20 @@ func dependencyInstall(c Context) int {
 		return 1
 	}
 	for _, target := range targets {
-		var rel string
+		var rel, verb string
 		switch target.Kind {
 		case dependency.PackageKind:
 			rel = filepath.Join("provision", "package", target.Name, target.Name+".sh")
+			verb = "install"
 		case dependency.ApplicationKind:
 			rel = filepath.Join("provision", "application", target.Name, target.Name+".sh")
+			verb = "install"
+		case dependency.RepositoryKind:
+			rel = filepath.Join("provision", "repository", target.Name, target.Name+".sh")
+			verb = "register"
 		}
 		leaf := filepath.Join(root, rel)
-		cmd := exec.Command("/bin/bash", leaf, "install")
+		cmd := exec.Command("/bin/bash", leaf, verb)
 		cmd.Stdin = c.Stdin
 		cmd.Stdout = c.Stdout
 		cmd.Stderr = c.Stderr
@@ -162,7 +167,7 @@ func artifactResolve(c Context, path, asset string) int {
 		fmt.Fprintf(c.Stderr, "error: artifact resolve: %v\n", err)
 		return 1
 	}
-	a, i, err := resolve.FromGitHubRelease(raw, asset)
+	a, i, _, err := resolve.FromGitHubRelease(raw, asset)
 	if err != nil {
 		fmt.Fprintf(c.Stderr, "error: artifact resolve: %v\n", err)
 		return 1
@@ -189,7 +194,7 @@ func v2Install(ctx context.Context, c Context, metaPath, asset, location, versio
 		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
 		return 1
 	}
-	a, i, err := resolve.FromGitHubRelease(raw, asset)
+	a, i, cf, err := resolve.FromGitHubRelease(raw, asset)
 	if err != nil {
 		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
 		return 1
@@ -224,7 +229,15 @@ func v2Install(ctx context.Context, c Context, metaPath, asset, location, versio
 		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
 		return 1
 	}
-	if err := i.Verify(artifactBytes, material); err != nil {
+	if i.MaterialSource == "checksums" {
+		digest, err := cf.ResolveDigest(material, i.AssetName)
+		if err != nil {
+			fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
+			return 1
+		}
+		i.Digest = digest
+	}
+	if err := i.Verify(artifactBytes); err != nil {
 		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
 		return 1
 	}

@@ -35,19 +35,21 @@ fi
 post_start=$SECONDS
 
 source "$APPLICATION_DIR/oh-my-zsh/oh-my-zsh.sh"
-source "$APPLICATION_DIR/oh-my-zsh/plugins.sh"
-source "$APPLICATION_DIR/oh-my-zsh/theme.sh"
+source "$APPLICATION_DIR/oh-my-zsh-plugins/oh-my-zsh-plugins.sh"
+source "$APPLICATION_DIR/powerlevel10k/powerlevel10k.sh"
 source "$APPLICATION_DIR/antigravity-cli/antigravity-cli.sh"
-source "$APPLICATION_DIR/fnm/install-fnm.sh"
+source "$APPLICATION_DIR/fnm/fnm.sh"
+source "$APPLICATION_DIR/node/node.sh"
 source "$APPLICATION_DIR/fnm/fnm-config.sh"
 
 # Development
 step install_oh_my_zsh
 step install_oh_my_zsh_plugins
-step install_oh_my_zsh_theme
+step install_powerlevel10k
 step install_antigravity_cli
 step install_fnm
-step config_fnm
+step install_node
+step apply_fnm
 
 step report bash "$SCRIPT_DIR/../reports/report.sh"
 

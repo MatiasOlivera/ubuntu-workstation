@@ -22,7 +22,7 @@ install_opencode() {
 
 opencode_install_verified() {
     local tmp=$1 arch asset formula_url metadata artifact_url digest
-    local install_dir staged installed_ver metadata_script
+    local install_dir installed_ver metadata_script
     formula_url="https://raw.githubusercontent.com/anomalyco/homebrew-tap/master/opencode-v2.rb"
 
     case "$(uname -s)" in
@@ -49,10 +49,6 @@ opencode_install_verified() {
         printf 'error: opencode: python3 required\n' >&2
         return 1
     }
-    command -v sha256sum >/dev/null 2>&1 || {
-        printf 'error: opencode: sha256sum required\n' >&2
-        return 1
-    }
     command -v tar >/dev/null 2>&1 || {
         printf 'error: opencode: tar required\n' >&2
         return 1
@@ -76,8 +72,7 @@ opencode_install_verified() {
         printf 'error: opencode: cannot download %s\n' "$asset" >&2
         return 1
     }
-    printf '%s  %s\n' "$digest" "$tmp/$asset" > "$tmp/checksum"
-    sha256sum --check --status "$tmp/checksum" || {
+    verify_artifact_digest sha256 "$digest" "$tmp/$asset" || {
         printf 'error: opencode: checksum mismatch for %s\n' "$asset" >&2
         return 1
     }
@@ -96,26 +91,18 @@ opencode_install_verified() {
         printf 'error: opencode: cannot create %s\n' "$install_dir" >&2
         return 1
     }
-    staged="$install_dir/.opencode.part.$$"
-    install -m 0755 "$tmp/opencode" "$staged" || {
-        printf 'error: opencode: cannot stage binary in %s\n' "$install_dir" >&2
+    chmod +x "$tmp/opencode" || {
+        printf 'error: opencode: cannot prepare extracted binary\n' >&2
         return 1
     }
-    if ! "$staged" --version > "$tmp/version" 2>&1; then
-        rm -f -- "$staged"
+    if ! installed_ver="$("$tmp/opencode" --version 2>&1 | head -n 1 | grep .)"; then
         printf 'error: opencode: staged binary failed to run\n' >&2
         return 1
     fi
-    installed_ver="$(head -n 1 "$tmp/version" | grep .)" || {
-        rm -f -- "$staged"
-        printf 'error: opencode: staged binary returned no version\n' >&2
-        return 1
-    }
-    mv -f -- "$staged" "$install_dir/opencode" || {
-        rm -f -- "$staged"
+    if ! publish_verified_binary "$tmp/opencode" "$install_dir/opencode" --version; then
         printf 'error: opencode: cannot install binary in %s\n' "$install_dir" >&2
         return 1
-    }
+    fi
     printf 'installed: opencode %s to %s/opencode\n' "$installed_ver" "$install_dir"
 }
 

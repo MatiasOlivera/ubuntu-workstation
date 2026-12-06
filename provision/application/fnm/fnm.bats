@@ -7,7 +7,8 @@
 # system directories are touched. FNM_SRC can override the script under test.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${FNM_SRC:-$ROOT/provision/application/fnm/install-fnm.sh}"
+SRC="${FNM_SRC:-$ROOT/provision/application/fnm/fnm.sh}"
+CONFIG_SRC="${FNM_CONFIG_SRC:-$ROOT/provision/application/fnm/fnm-config.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2
@@ -436,4 +437,17 @@ PYEOF
 	[[ $RC -ne 0 && $ERR == *"unsupported architecture"* &&
 		! -s "$STUB_DIR/curl-calls" && ! -s "$STUB_DIR/sudo-calls" ]] && tmp_is_empty ||
 		diagnose "unsupported architecture (rc=$RC err=[$ERR])"
+}
+
+@test 'fnm config sets default version without installing node' {
+	mkdir -p "$T/home/.local/share/fnm"
+	cat > "$T/home/.local/share/fnm/fnm" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$STUB_DIR/fnm-config-calls"
+EOF
+	chmod +x "$T/home/.local/share/fnm/fnm"
+	run env PATH="$T/sysbin" HOME="$T/home" STUB_DIR="$STUB_DIR" bash "$CONFIG_SRC" apply
+	[[ $status -eq 0 ]] && grep -Fxq 'default 24' "$STUB_DIR/fnm-config-calls" &&
+		! grep -q '^install ' "$STUB_DIR/fnm-config-calls" ||
+		diagnose "expected only default 24 (rc=$status out=$output calls=$(cat "$STUB_DIR/fnm-config-calls" 2>/dev/null))"
 }

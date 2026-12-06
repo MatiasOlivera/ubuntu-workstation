@@ -3,7 +3,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/dispatcher.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/apt-source.sh"
 
-install_vscode_repository() {
+register_vscode() {
 	curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | sudo gpg --dearmor --yes -o /usr/share/keyrings/microsoft.gpg || return 1
 	apt_source_write vscode.sources <<EOF
 Types: deb

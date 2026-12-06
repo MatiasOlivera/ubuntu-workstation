@@ -127,7 +127,7 @@ teardown() {
 	rm -rf "$T"
 }
 
-call() { # documented standalone interface: install|version|config
+call() { # documented standalone interface: install|version|apply
 	PATH="$T/bin:$PATH" bash "$SRC" "$@" </dev/null
 }
 
@@ -189,15 +189,15 @@ p8() {
 	mapfile -t fs < "$STUB_DIR/compile-fs"
 }
 p9() {
-	if out=$(call_restricted config 2>&1); then rc=0; else rc=$?; fi
+	if out=$(call_restricted apply 2>&1); then rc=0; else rc=$?; fi
 }
 p10() {
 	rm -f "$STUB_DIR/enable-calls"
-	if out=$(call config 2>&1); then rc=0; else rc=$?; fi
+	if out=$(call apply 2>&1); then rc=0; else rc=$?; fi
 }
 p11() {
 	touch "$STUB_DIR/fail-enable"
-	if out=$(call config 2>&1); then rc=0; else rc=$?; fi
+	if out=$(call apply 2>&1); then rc=0; else rc=$?; fi
 	rm -f "$STUB_DIR/fail-enable"
 }
 p12() {

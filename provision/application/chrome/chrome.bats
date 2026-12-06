@@ -8,7 +8,6 @@
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
 SRC="${CHROME_SRC:-$ROOT/provision/application/chrome/chrome.sh}"
-REPO_SRC="${CHROME_REPOSITORY_SRC:-$ROOT/provision/repository/chrome/chrome.sh}"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2
@@ -133,8 +132,7 @@ reset_case() {
 }
 
 invoke() {
-	local command=$1 with_chrome=$2 path script=$SRC
-	[[ $command == repository ]] && script=$REPO_SRC
+	local command=$1 with_chrome=$2 path
 	OUT=""
 	ERR=""
 	RC=0
@@ -144,7 +142,7 @@ invoke() {
 		path="$T/bin:$T/sysbin"
 	fi
 	if OUT="$(env PATH="$path" STUB_DIR="$STUB_DIR" FAKE_ROOT="$FAKE_ROOT" \
-		REAL_RM="$REAL_RM" bash "$script" "$command" 2>"$T/stderr")"; then
+		REAL_RM="$REAL_RM" bash "$SRC" "$command" 2>"$T/stderr")"; then
 		RC=0
 	else
 		RC=$?
@@ -152,72 +150,8 @@ invoke() {
 	ERR="$(cat "$T/stderr")"
 }
 
-chrome_entries() {
-	grep -rl 'dl.google.com/linux/chrome' \
-		"$FAKE_ROOT/etc/apt/sources.list.d" 2>/dev/null | wc -l
-}
-
-signed_by_values() {
-	grep -rhoE 'Signed-By: [^[:space:]]+|signed-by=[^[:space:]]+' \
-		"$FAKE_ROOT/etc/apt/sources.list.d" 2>/dev/null | sort -u
-}
-
-canonical_ok() {
-	[[ -f $CANON ]] && cmp -s "$T/expected" "$CANON" && [[ -f $KEY ]] &&
-		[[ $(chrome_entries) -eq 1 ]] && [[ $(signed_by_values | wc -l) -eq 1 ]]
-}
-
 no_raw_deb() {
 	[[ ! -f $STUB_DIR/curl-calls ]] || ! grep -q 'linux/direct' "$STUB_DIR/curl-calls"
-}
-
-write_vendor_source() {
-	mkdir -p "$(dirname "$CANON")"
-	cat > "$CANON" <<'EOF'
-### THIS FILE IS AUTOMATICALLY CONFIGURED ###
-Types: deb
-URIs: https://dl.google.com/linux/chrome-stable/deb/
-Suites: stable
-Components: main
-Architectures: amd64
-Signed-By: /usr/share/keyrings/google-chrome.gpg
-EOF
-}
-
-@test 'a fresh run writes Google source and key' {
-	reset_case
-	invoke repository 0
-	[[ $RC -eq 0 ]] && canonical_ok &&
-		grep -Fxq 'https://dl.google.com/linux/linux_signing_key.pub' "$STUB_DIR/curl-calls" &&
-		grep -Fq -- '--dearmor --yes -o /usr/share/keyrings/google-chrome.gpg' "$STUB_DIR/gpg-calls" ||
-		diagnose "fresh run (rc=$RC out=[$OUT] err=[$ERR])"
-}
-
-@test 'a legacy one-line source is pruned' {
-	reset_case
-	mkdir -p "$(dirname "$LEGACY")"
-	printf 'deb [arch=amd64] https://dl.google.com/linux/chrome/deb/ stable main\n' > "$LEGACY"
-	invoke repository 0
-	[[ $RC -eq 0 ]] && canonical_ok && [[ ! -e $LEGACY ]] ||
-		diagnose "legacy source (rc=$RC out=[$OUT] err=[$ERR])"
-}
-
-@test 'a rerun after a package rewrite converges' {
-	reset_case
-	invoke repository 0
-	write_vendor_source
-	invoke repository 0
-	[[ $RC -eq 0 ]] && canonical_ok ||
-		diagnose "package-rewritten rerun (rc=$RC out=[$OUT] err=[$ERR])"
-}
-
-@test 'the repository step is byte-for-byte idempotent' {
-	reset_case
-	invoke repository 0
-	[[ -f $CANON ]] && cp "$CANON" "$STUB_DIR/first"
-	invoke repository 0
-	[[ $RC -eq 0 ]] && cmp -s "$STUB_DIR/first" "$CANON" ||
-		diagnose "idempotence (rc=$RC out=[$OUT] err=[$ERR])"
 }
 
 @test 'sourcing the script writes nothing' {

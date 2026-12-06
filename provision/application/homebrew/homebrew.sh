@@ -5,14 +5,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../shared/remote-installer.sh"
 
 install_homebrew() {
     local installed_ver
-    if installed_ver="$(brew_version 2>/dev/null)"; then
+    if installed_ver="$(homebrew_version 2>/dev/null)"; then
         printf 'skip: homebrew already installed (%s)\n' "$installed_ver"
         return 0
     fi
     NONINTERACTIVE=1 remote_install https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh bash
 }
 
-brew_version() {
+homebrew_version() {
     export PATH="/home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin:$PATH"
     brew --version 2>/dev/null | head -n 1 | grep .
 }

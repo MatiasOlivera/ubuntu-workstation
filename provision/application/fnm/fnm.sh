@@ -25,66 +25,17 @@ install_fnm() {
 # The digest is GitHub's release-asset digest fallback: current fnm releases do
 # not publish a separate checksum or signature covering the binary asset.
 fnm_release_asset_info() {
-    python3 - "$1" "$2" <<'PYEOF'
-import json
-import re
-import sys
-from urllib.parse import urlparse
-
-
-def fail(message):
-    print(f"error: fnm: {message}", file=sys.stderr)
-    raise SystemExit(1)
-
-
-try:
-    with open(sys.argv[1], encoding="utf-8") as response:
-        release = json.load(response)
-except (OSError, json.JSONDecodeError):
-    fail("release metadata is invalid")
-
-if not isinstance(release, dict):
-    fail("release metadata is invalid")
-tag = release.get("tag_name")
-if not isinstance(tag, str) or not tag:
-    fail("release metadata has no tag")
-
-assets = release.get("assets")
-if not isinstance(assets, list):
-    fail("release metadata has no asset list")
-matches = [item for item in assets if isinstance(item, dict) and item.get("name") == sys.argv[2]]
-if not matches:
-    fail(f"release has no asset named {sys.argv[2]}")
-if len(matches) != 1:
-    fail(f"release has duplicate assets named {sys.argv[2]}")
-
-asset = matches[0]
-digest = asset.get("digest")
-if not isinstance(digest, str) or not digest:
-    fail(f"release has no GitHub SHA-256 digest for {sys.argv[2]}")
-if not re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest):
-    fail(f"release has an invalid GitHub SHA-256 digest for {sys.argv[2]}")
-
-url = asset.get("browser_download_url")
-parsed = urlparse(url if isinstance(url, str) else "")
-expected_prefix = f"/Schniz/fnm/releases/download/{tag}/"
-if (parsed.scheme != "https" or parsed.netloc != "github.com" or
-        not parsed.path.startswith(expected_prefix) or
-        parsed.path.rsplit("/", 1)[-1] != sys.argv[2]):
-    fail(f"release has an invalid download URL for {sys.argv[2]}")
-
-print(f"{tag}\t{url}\t{digest.split(':', 1)[1].lower()}")
-PYEOF
+    python3 "$(dirname "${BASH_SOURCE[0]}")/fnm_metadata.py" "$1" "$2"
 }
 
 # Subshell keeps cleanup local and leaves provision/post-install.sh's traps alone.
 fnm_install_verified() (
     local asset=$1 tag download_url expected_digest raw_info tmp artifact entry
-    local install_dir staged installed_ver
+    local install_dir installed_ver
     local api_url=https://api.github.com/repos/Schniz/fnm/releases/latest
 
     local tool
-    for tool in curl sha256sum python3 unzip mktemp mkdir chmod cp mv rm; do
+    for tool in curl python3 unzip mktemp mkdir chmod rm; do
         if ! command -v "$tool" >/dev/null 2>&1; then
             printf 'error: fnm: %s is required\n' "$tool" >&2
             return 1
@@ -95,8 +46,7 @@ fnm_install_verified() (
         printf 'error: fnm: cannot create temporary directory\n' >&2
         return 1
     }
-    staged=""
-    trap 'rm -rf -- "$tmp"; [[ -z $staged ]] || rm -f -- "$staged"' EXIT
+    trap 'rm -rf -- "$tmp"' EXIT
 
     if ! download_with_retry "$tmp/release.json" "$api_url"; then
         printf 'error: fnm: cannot fetch release metadata\n' >&2
@@ -112,8 +62,7 @@ fnm_install_verified() (
         printf 'error: fnm: cannot download %s\n' "$asset" >&2
         return 1
     fi
-    if ! printf '%s  %s\n' "$expected_digest" "$artifact" |
-        sha256sum --check --status -; then
+    if ! verify_artifact_digest sha256 "$expected_digest" "$artifact"; then
         printf 'error: fnm: checksum mismatch for %s (%s)\n' "$asset" "$tag" >&2
         return 1
     fi
@@ -152,23 +101,10 @@ fnm_install_verified() (
         printf 'error: fnm: cannot create install directory\n' >&2
         return 1
     fi
-    staged="$(mktemp "$install_dir/.fnm.XXXXXXXX")" || {
-        printf 'error: fnm: cannot stage verified binary\n' >&2
-        return 1
-    }
-    if ! cp "$tmp/fnm" "$staged" || ! chmod +x "$staged"; then
-        printf 'error: fnm: cannot stage verified binary\n' >&2
-        return 1
-    fi
-    if ! "$staged" --version >/dev/null 2>&1; then
-        printf 'error: fnm: staged binary failed to run\n' >&2
-        return 1
-    fi
-    if ! mv -f -- "$staged" "$install_dir/fnm"; then
+    if ! publish_verified_binary "$tmp/fnm" "$install_dir/fnm" --version; then
         printf 'error: fnm: cannot install verified binary\n' >&2
         return 1
     fi
-    staged=""
     printf 'installed: fnm %s (verified with GitHub SHA-256)\n' "$installed_ver"
 )
 

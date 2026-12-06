@@ -21,15 +21,15 @@ install_uv() {
 # publisher's per-asset .sha256 file. The astral.sh install script is never
 # executed: no integrity material is published for the script itself.
 uv_install_verified() {
-    local tmp=$1 arch asset tag release_json base src bin_dir ver
-    local staged_uv staged_uvx cmd metadata_script
+    local tmp=$1 arch asset tag release_json base src bin_dir ver digest
+    local cmd metadata_script
     case "$(uname -m)" in
         x86_64 | amd64) arch=x86_64-unknown-linux-gnu ;;
         aarch64 | arm64) arch=aarch64-unknown-linux-gnu ;;
         *) printf 'error: uv: unsupported architecture: %s\n' "$(uname -m)" >&2; return 1 ;;
     esac
     asset="uv-$arch.tar.gz"
-    for cmd in curl sha256sum tar python3 install; do
+    for cmd in curl tar python3; do
         command -v "$cmd" >/dev/null 2>&1 || {
             printf 'error: uv: %s required\n' "$cmd" >&2
             return 1
@@ -54,7 +54,9 @@ uv_install_verified() {
         { printf 'error: uv: cannot download checksum\n' >&2; return 1; }
     download_with_retry "$tmp/$asset" "$base/$asset" ||
         { printf 'error: uv: cannot download %s\n' "$asset" >&2; return 1; }
-    (cd "$tmp" && sha256sum -c "$asset.sha256") ||
+    digest="$(checksums_file_digest "$tmp/$asset.sha256" "$asset" 2>/dev/null)" ||
+        { printf 'error: uv: checksum file has no entry for %s\n' "$asset" >&2; return 1; }
+    verify_artifact_digest sha256 "$digest" "$tmp/$asset" ||
         { printf 'error: uv: checksum mismatch for %s\n' "$asset" >&2; return 1; }
     tar -xzf "$tmp/$asset" -C "$tmp" ||
         { printf 'error: uv: %s is not a valid tarball\n' "$asset" >&2; return 1; }
@@ -68,17 +70,8 @@ uv_install_verified() {
     bin_dir="$HOME/.local/bin"
     mkdir -p "$bin_dir" 2>/dev/null ||
         { printf 'error: uv: cannot create %s\n' "$bin_dir" >&2; return 1; }
-    staged_uv="$bin_dir/.uv.part.$$"
-    staged_uvx="$bin_dir/.uvx.part.$$"
-    if ! install -m 0755 "$src/uv" "$staged_uv" ||
-        ! install -m 0755 "$src/uvx" "$staged_uvx"; then
-        rm -f -- "$staged_uv" "$staged_uvx"
-        printf 'error: uv: cannot install uv\n' >&2
-        return 1
-    fi
-    if ! mv -f -- "$staged_uv" "$bin_dir/uv" ||
-        ! mv -f -- "$staged_uvx" "$bin_dir/uvx"; then
-        rm -f -- "$staged_uv" "$staged_uvx"
+    if ! publish_verified_binary "$src/uv" "$bin_dir/uv" --version ||
+        ! publish_verified_binary "$src/uvx" "$bin_dir/uvx" --version; then
         printf 'error: uv: cannot install uv\n' >&2
         return 1
     fi

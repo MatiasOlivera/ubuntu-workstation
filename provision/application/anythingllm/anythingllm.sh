@@ -78,7 +78,7 @@ anythingllm_install_appimage() {
 		rm -f -- "$part"
 		return "$rc"
 	fi
-	if ! printf '%s  %s\n' "$digest" "$part" | sha256sum --status --check -; then
+	if ! verify_artifact_digest sha256 "$digest" "$part"; then
 		printf 'error: anythingllm: sha256 mismatch for %s (%s)\n' "$asset" "$tag" >&2
 		rm -f "$part"
 		return 1

@@ -7,7 +7,6 @@
 # real apt directories, no host changes. CURSOR_SRC overrides the script.
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
-SRC="${CURSOR_SRC:-$ROOT/provision/application/cursor-ide/cursor-ide.sh}"
 REPO_SRC="${CURSOR_REPOSITORY_SRC:-$ROOT/provision/repository/cursor/cursor.sh}"
 
 diagnose() {
@@ -107,7 +106,7 @@ invoke_repo() {
 	RC=0
 	if OUT="$(env PATH="$T/bin:$T/sysbin" \
 		STUB_DIR="$STUB_DIR" FAKE_ROOT="$FAKE_ROOT" REAL_RM="$REAL_RM" \
-		bash "$REPO_SRC" repository 2>"$T/stderr")"; then
+		bash "$REPO_SRC" register 2>"$T/stderr")"; then
 		RC=0
 	else
 		RC=$?
@@ -197,7 +196,7 @@ EOF
 	mkdir -p "$(dirname "$CANON")"
 	printf 'sentinel\n' > "$FAKE_ROOT/etc/apt/sources.list.d/other.list"
 	env PATH="$T/bin:$T/sysbin" STUB_DIR="$STUB_DIR" FAKE_ROOT="$FAKE_ROOT" \
-		REAL_RM="$REAL_RM" bash "$T/source-only.sh" "$SRC" >/dev/null 2>&1
+		REAL_RM="$REAL_RM" bash "$T/source-only.sh" "$REPO_SRC" >/dev/null 2>&1
 	source_rc=$?
 	[[ $source_rc -eq 0 && ! -e $CANON && ! -e $KEY && ! -e $LEGACY ]] &&
 		grep -Fxq 'sentinel' "$FAKE_ROOT/etc/apt/sources.list.d/other.list" ||

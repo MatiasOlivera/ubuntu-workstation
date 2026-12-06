@@ -23,12 +23,12 @@ install_bun() {
 # Subshell keeps cleanup local and leaves install.sh's EXIT trap untouched.
 bun_install_verified() (
     local asset=$1 tag download_url sums_url raw_info tmp artifact sums_file
-    local bin_dir staged ver metadata_script
+    local bin_dir ver metadata_script digest
     local api_url=https://api.github.com/repos/oven-sh/bun/releases/latest
     sums_file=SHASUMS256.txt
 
     local tool
-    for tool in curl sha256sum unzip python3 mktemp mkdir cp chmod mv rm head grep; do
+    for tool in curl unzip python3 mktemp mkdir chmod rm head; do
         if ! command -v "$tool" >/dev/null 2>&1; then
             printf 'error: bun: %s is required\n' "$tool" >&2
             return 1
@@ -39,8 +39,7 @@ bun_install_verified() (
         printf 'error: bun: cannot create temporary directory\n' >&2
         return 1
     }
-    staged=""
-    trap 'rm -rf -- "$tmp"; [[ -z $staged ]] || rm -f -- "$staged"' EXIT
+    trap 'rm -rf -- "$tmp"' EXIT
 
     if ! download_with_retry "$tmp/release.json" "$api_url"; then
         printf 'error: bun: cannot download release metadata\n' >&2
@@ -56,7 +55,7 @@ bun_install_verified() (
         printf 'error: bun: cannot download checksum\n' >&2
         return 1
     fi
-    if ! grep -Fq "  $asset" "$tmp/$sums_file"; then
+    if ! digest="$(checksums_file_digest "$tmp/$sums_file" "$asset" 2>/dev/null)"; then
         printf 'error: bun: checksum file has no entry for %s\n' "$asset" >&2
         return 1
     fi
@@ -65,7 +64,7 @@ bun_install_verified() (
         printf 'error: bun: cannot download %s\n' "$asset" >&2
         return 1
     fi
-    if ! (cd "$tmp" && grep -F "  $asset" "$sums_file" | sha256sum -c --status -); then
+    if ! verify_artifact_digest sha256 "$digest" "$artifact"; then
         printf 'error: bun: checksum mismatch for %s (%s)\n' "$asset" "$tag" >&2
         return 1
     fi
@@ -99,23 +98,10 @@ bun_install_verified() (
         printf 'error: bun: cannot create %s\n' "$bin_dir" >&2
         return 1
     fi
-    staged="$(mktemp "$bin_dir/.bun.XXXXXXXX")" || {
-        printf 'error: bun: cannot stage verified binary\n' >&2
-        return 1
-    }
-    if ! cp "$tmp/bun" "$staged" || ! chmod 0755 "$staged"; then
-        printf 'error: bun: cannot stage verified binary\n' >&2
-        return 1
-    fi
-    if ! "$staged" --version >/dev/null 2>&1; then
-        printf 'error: bun: staged binary failed to run\n' >&2
-        return 1
-    fi
-    if ! mv -f -- "$staged" "$bin_dir/bun"; then
+    if ! publish_verified_binary "$tmp/bun" "$bin_dir/bun" --version; then
         printf 'error: bun: cannot install verified binary\n' >&2
         return 1
     fi
-    staged=""
     # dot_zshrc sources ~/.bun/_bun; upstream generates it on install.
     ( IS_BUN_AUTO_UPDATE=true SHELL=zsh BUN_INSTALL="$HOME/.bun" \
         "$bin_dir/bun" completions >/dev/null 2>&1 ) || true

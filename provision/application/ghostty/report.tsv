@@ -1,2 +1,2 @@
 version	ghostty	ghostty_version
-config	ghostty-default	ghostty_config_guard
+config	ghostty-default	ghostty_guard

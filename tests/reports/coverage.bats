@@ -5,7 +5,7 @@
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
 steps() {
-	grep -hoE '^step (install|config)_[a-z0-9_]+' \
+	grep -hoE '^step (install|config|apply)_[a-z0-9_]+' \
 		"$ROOT/provision/install.sh" "$ROOT/provision/post-install.sh" |
 		awk '{print $2}' | sort -u
 }
@@ -16,7 +16,6 @@ steps() {
 		[[ $step == install_* ]] || continue
 		[[ $step == *_repository ]] && continue
 		name=${step#install_}
-		[[ $name == homebrew ]] && name=brew
 		if ! grep -RqE "^${name}_version\(\)" "$ROOT/provision" --include='*.sh'; then
 			printf 'no version function for %s\n' "$step" >&2
 			exit 1
@@ -41,17 +40,16 @@ steps() {
 	done < <(grep -rhoE '^[a-z0-9_]+_version\(\)' "$ROOT/provision/application" "$ROOT/provision/task" --include='*.sh' | sort -u)
 }
 
-@test 'every automated config step has a status check in the report' {
+@test 'every automated task step has a status check in the report' {
 	local step name
 	while IFS= read -r step; do
-		[[ $step == config_* ]] || continue
-		[[ $step == config_sync_credentials ]] && continue
-		name=${step#config_}
-		if ! grep -RqE "^${name}_config_guard\(\)" "$ROOT/provision" --include='*.sh'; then
+		[[ $step == apply_* ]] || continue
+		name=${step#apply_}
+		if ! grep -RqE "^${name}_guard\(\)" "$ROOT/provision" --include='*.sh'; then
 			printf 'no status function for %s\n' "$step" >&2
 			exit 1
 		fi
-		if ! grep -RqE "^config[[:space:]]+[^[:space:]]+[[:space:]]+${name}_config_guard$" \
+		if ! grep -RqE "^config[[:space:]]+[^[:space:]]+[[:space:]]+${name}_guard$" \
 			"$ROOT/provision/application" "$ROOT/provision/task" --include='report.tsv'; then
 			printf 'no report row for %s\n' "$step" >&2
 			exit 1

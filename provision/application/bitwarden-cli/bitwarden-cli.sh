@@ -26,7 +26,7 @@ install_bitwarden_cli() {
 # fallback). The subshell keeps install.sh's EXIT trap untouched.
 bitwarden_cli_install_verified() {
     local tmp=$1 arch raw_info asset url digest artifact
-    local bin_dir staged ver metadata_script
+    local bin_dir ver metadata_script
     case "$(uname -m)" in
         x86_64 | amd64) arch=amd64 ;;
         aarch64 | arm64) arch=arm64 ;;
@@ -35,7 +35,7 @@ bitwarden_cli_install_verified() {
             return 1
             ;;
     esac
-    for tool in curl python3 sha256sum unzip uname mktemp mkdir cp chmod mv rm head grep; do
+    for tool in curl python3 unzip uname mktemp mkdir chmod rm head grep; do
         command -v "$tool" >/dev/null 2>&1 || {
             printf 'error: bitwarden-cli: %s required\n' "$tool" >&2
             return 1
@@ -57,8 +57,7 @@ bitwarden_cli_install_verified() {
         printf 'error: bitwarden-cli: cannot download %s\n' "$asset" >&2
         return 1
     }
-    printf '%s  %s\n' "$digest" "$artifact" > "$tmp/checksum"
-    sha256sum --check --status "$tmp/checksum" || {
+    verify_artifact_digest sha256 "$digest" "$artifact" || {
         printf 'error: bitwarden-cli: checksum mismatch for %s\n' "$asset" >&2
         return 1
     }
@@ -89,19 +88,7 @@ bitwarden_cli_install_verified() {
         printf 'error: bitwarden-cli: cannot create %s\n' "$bin_dir" >&2
         return 1
     }
-    staged="$bin_dir/.bw.part.$$"
-    if ! cp "$tmp/bw" "$staged" || ! chmod 0755 "$staged"; then
-        rm -f -- "$staged"
-        printf 'error: bitwarden-cli: cannot stage verified binary\n' >&2
-        return 1
-    fi
-    if ! "$staged" --version >/dev/null 2>&1; then
-        rm -f -- "$staged"
-        printf 'error: bitwarden-cli: staged binary failed to run\n' >&2
-        return 1
-    fi
-    if ! mv -f -- "$staged" "$bin_dir/bw"; then
-        rm -f -- "$staged"
+    if ! publish_verified_binary "$tmp/bw" "$bin_dir/bw" --version; then
         printf 'error: bitwarden-cli: cannot install verified binary\n' >&2
         return 1
     fi

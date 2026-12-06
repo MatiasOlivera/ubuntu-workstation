@@ -23,7 +23,7 @@ SCRIPT_DIR=$(dirname "$0")
 APPLICATION_DIR="$SCRIPT_DIR/application"
 
 REPOSITORY_DIR="$SCRIPT_DIR/repository"
-DOTFILES_DIR="$SCRIPT_DIR/../dotfiles"
+export DOTFILES_DIR="$SCRIPT_DIR/../dotfiles"
 
 # ponytail: SECONDS wall-clock per step, no external profiler.
 install_start=$SECONDS
@@ -43,6 +43,7 @@ source "$REPOSITORY_DIR/github-cli/github-cli.sh"
 source "$REPOSITORY_DIR/spotify/spotify.sh"
 source "$REPOSITORY_DIR/vscode/vscode.sh"
 source "$REPOSITORY_DIR/beekeeper-studio/beekeeper-studio.sh"
+source "$REPOSITORY_DIR/flathub/flathub.sh"
 
 source "$APPLICATION_DIR/make/make.sh"
 source "$APPLICATION_DIR/curl/curl.sh"
@@ -96,11 +97,14 @@ source "$APPLICATION_DIR/homebrew/homebrew.sh"
 source "$APPLICATION_DIR/bitwarden-cli/bitwarden-cli.sh"
 source "$APPLICATION_DIR/copilot/copilot.sh"
 source "$SCRIPT_DIR/task/credential-sync/credential-sync.sh"
+source "$SCRIPT_DIR/task/dotfiles/dotfiles.sh"
+source "$SCRIPT_DIR/task/git-identity/git-identity.sh"
 
 # Essentials
 step install_make
 step install_curl
 step install_chezmoi
+step register_flathub
 step install_flatpak
 step install_pulseaudio_utils
 step install_fuse
@@ -110,14 +114,14 @@ step install_pipx
 step install_keyring
 
 # Repositories (apt sources only, no installs, no apt update)
-step install_fsearch_repository
-step install_spotify_repository
-step install_chrome_repository
-step install_cursor_repository
-step install_vscode_repository
-step install_docker_repository
-step install_beekeeper_studio_repository
-step install_github_cli_repository
+step register_fsearch
+step register_spotify
+step register_chrome
+step register_cursor
+step register_vscode
+step register_docker
+step register_beekeeper_studio
+step register_github_cli
 
 # Single update covering all repositories above.
 step apt_update sudo apt update
@@ -133,17 +137,17 @@ step install_obsidian
 step install_anythingllm
 step install_spotify
 step install_handy
-step config_handy
+step apply_handy
 step install_orca
 step install_gnome_browser_connector
 step install_deja_vu
-step config_deja_vu
+step apply_deja_vu
 
 # Development
 step install_git
 step install_github_cli
 step install_cursor_cli
-step install_cursor
+step install_cursor_ide
 step install_gitkraken
 step install_vscode
 step install_fonts
@@ -153,38 +157,25 @@ step install_sbx
 step install_postman
 step install_beekeeper_studio
 step install_zsh
-step config_zsh
+step apply_zsh
 step install_zoxide
 step install_uv
 step install_pnpm
 step install_bun
 step install_opencode
 step install_ghostty
-step config_ghostty
+step apply_ghostty
 step install_ollama
 step install_homebrew
 step install_bitwarden_cli
 step install_copilot
 
-# Dotfiles identity (git user.name/email). Asked once, stored in
-# ~/.config/chezmoi/chezmoi.toml so re-runs never prompt again.
-# Non-interactive: CHEZMOI_NAME / CHEZMOI_EMAIL.
-CHEZMOI_CONFIG="$HOME/.config/chezmoi/chezmoi.toml"
-if [[ ! -f $CHEZMOI_CONFIG ]]; then
-	name=${CHEZMOI_NAME:-}
-	email=${CHEZMOI_EMAIL:-}
-	[[ -z $name ]] && read -rp "Git name: " name
-	[[ -z $email ]] && read -rp "Git email: " email
-	mkdir -p "$HOME/.config/chezmoi"
-	printf '[data]\n\tname = "%s"\n\temail = "%s"\n' \
-		"${name//\"/\\\"}" "${email//\"/\\\"}" >"$CHEZMOI_CONFIG"
-fi
-
-step chezmoi chezmoi apply --force --source "$DOTFILES_DIR"
+step apply_git_identity
+step apply_dotfiles
 
 # Interactive when secrets are missing, silent skip otherwise; never fails
 # a non-interactive run (reports pending and exits 0).
-advisory_step config_sync_credentials
+advisory_step apply_credential_sync
 
 step report bash "$SCRIPT_DIR/../reports/report.sh"
 
