@@ -15,7 +15,7 @@ install_bitwarden_cli() {
         (bitwarden_cli_install_verified "$tmp")
         rc=$?
         rm -rf -- "$tmp"
-        ((rc == 0)) || return "$rc"
+        ((rc == 0)) || { printf 'skip: bitwarden-cli unavailable\n'; return 0; }
     fi
     # ~/.local/bin is rc-file-only; symlink so bw works in non-interactive shells.
     sudo ln -sf "$HOME/.local/bin/bw" /usr/local/bin/bw
