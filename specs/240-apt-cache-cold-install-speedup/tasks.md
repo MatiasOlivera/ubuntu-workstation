@@ -8,6 +8,7 @@
 | 4   | [x]  | Add hermetic `tests/observability/apt-cache/apt-cache-source-rewrite-test.bats` asserting proxy URI rewrite for Ubuntu and vendor sources | - | Automated | test passes without Multipass, Docker, or network |
 | 5   | [x]  | Modify `tests/e2e-test.sh` `run_e2e_phase()` to start the cache, discover host IP, pass cloud-init user-data configuring the apt proxy, and export cache status into observability | 2, 3, 4 | Manual | `--vm` run starts cache, VM apt traffic routed through host:3142 |
 | 6   | [x]  | Run cold `--vm` install without cache (baseline reconfirmation) | 1 | Manual | `./tests/test.sh --vm` install phase timing recorded |
-| 7   | [x]  | Run cold `--vm` install with cache enabled | 5 | Manual | install phase timing recorded; cache populated (233M); blocked by flathub issue #241 same as task 6 || 8   | [ ]  | Run static gate `./tests/test.sh` (no `--vm`) | 5 | Manual | all checks exit 0 |
+| 7   | [x]  | Run cold `--vm` install with cache enabled | 5 | Manual | install phase timing recorded; cache populated (233M); blocked by flathub issue #241 same as task 6 |
+| 8   | [x]  | Run static gate `./tests/test.sh` (no `--vm`) | 5 | Manual | all checks exit 0 |
 | 9   | [ ]  | Record before/after wall-clock numbers; decide adopt/reject caching | 6, 7 | Manual | numbers recorded; ADR updated if adopted |
 | 10  | [ ]  | If adopted, add MADR `docs/decisions/NNNN-apt-cache-cold-install.md` with context, options, outcome | 9 | Manual | MADR present and reviewed |
