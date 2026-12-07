@@ -491,6 +491,7 @@ assert_contains() {
 	assert_contains 'workflow supplies committer email' "$wf" 'GIT_COMMITTER_EMAIL'
 	assert_contains 'workflow builds in the declared image' "$wf" 'docker build'
 	assert_contains 'workflow builds with the pinned toolchain' "$wf" 'GOTOOLCHAIN=local'
+	assert_contains 'workflow trusts the mounted checkout' "$wf" 'safe.directory /work'
 	assert_contains 'workflow supplies the built binary' "$wf" 'CLI_BINARY'
 }
 
