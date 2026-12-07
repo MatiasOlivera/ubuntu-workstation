@@ -70,6 +70,8 @@ id_dsa*
 .zsh_history
 .bash_history
 .cache/
+# apt-cacher-ng runtime cache data (not source)
+tests/observability/apt-cache/apt-cache-data/
 # agy has no env-var expansion: its github MCP header holds a literal PAT,
 # so the file is host-managed via `agy mcp add` and must never be committed
 dotfiles/dot_gemini/config/mcp_config.json
