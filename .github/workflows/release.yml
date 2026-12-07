@@ -31,7 +31,7 @@ jobs:
           docker pull ghcr.io/matiasolivera/ubuntu-workstation-test:latest || true
           docker build --cache-from ghcr.io/matiasolivera/ubuntu-workstation-test:latest -t uw-release-builder .
           docker run --rm --network=none -v "$PWD:/work" -w /work uw-release-builder \
-            bash -c 'GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOOS=linux GOARCH=amd64 go build -o uw-linux-amd64 ./workstation/cmd/uw'
+            bash -c 'git config --global --add safe.directory /work && GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOOS=linux GOARCH=amd64 go build -o uw-linux-amd64 ./workstation/cmd/uw'
       - name: Install pinned git-cliff
         run: sh scripts/git-cliff.sh --version
       - name: Tag and publish from the promotion merge
