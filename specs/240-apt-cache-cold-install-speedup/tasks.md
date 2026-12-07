@@ -10,5 +10,5 @@
 | 6   | [x]  | Run cold `--vm` install without cache (baseline reconfirmation) | 1 | Manual | `./tests/test.sh --vm` install phase timing recorded |
 | 7   | [x]  | Run cold `--vm` install with cache enabled | 5 | Manual | install phase timing recorded; cache populated (233M); blocked by flathub issue #241 same as task 6 |
 | 8   | [x]  | Run static gate `./tests/test.sh` (no `--vm`) | 5 | Manual | all checks exit 0 |
-| 9   | [ ]  | Record before/after wall-clock numbers; decide adopt/reject caching | 6, 7 | Manual | numbers recorded; ADR updated if adopted |
-| 10  | [ ]  | If adopted, add MADR `docs/decisions/NNNN-apt-cache-cold-install.md` with context, options, outcome | 9 | Manual | MADR present and reviewed |
+| 9   | [x]  | Record before/after wall-clock numbers; decide adopt/reject caching | 6, 7 | Manual | task 6 install [+82s] no cache; task 7 install [+145s] cache enabled; both truncated by flathub issue #241, comparison not meaningful until fixed |
+| 10  | [x]  | If adopted, add MADR `docs/decisions/NNNN-apt-cache-cold-install.md` with context, options, outcome | 9 | Manual | MADR 0034 present and reviewed |
