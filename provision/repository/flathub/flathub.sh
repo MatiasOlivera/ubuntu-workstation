@@ -8,7 +8,7 @@ register_flathub() {
 		export FLATHUB_AVAILABLE=0
 		return 0
 	fi
-	if ! flatpak remote-ls flathub >/dev/null 2>&1; then
+	if ! refs="$(flatpak remote-ls flathub 2>/dev/null)" || [ -z "$refs" ]; then
 		printf 'skip: flathub unreachable (no remote refs)\n'
 		export FLATHUB_AVAILABLE=0
 		return 0

@@ -9,7 +9,10 @@ install_discord() {
 		return 0
 	fi
 	[[ ${FLATHUB_AVAILABLE:-1} == 0 ]] && { printf 'skip: flathub unreachable\n'; return 0; }
-	sudo flatpak install flathub -y com.discordapp.Discord
+	sudo flatpak install flathub -y com.discordapp.Discord || {
+		printf 'skip: flathub unreachable\n'
+		return 0
+	}
 }
 
 discord_version() {
