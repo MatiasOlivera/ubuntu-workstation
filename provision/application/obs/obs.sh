@@ -9,10 +9,7 @@ install_obs() {
 		return 0
 	fi
 	[[ ${FLATHUB_AVAILABLE:-1} == 0 ]] && { printf 'skip: flathub unreachable\n'; return 0; }
-	sudo flatpak install flathub -y com.obsproject.Studio || {
-		printf 'skip: flathub unreachable\n'
-		return 0
-	}
+	sudo flatpak install flathub -y com.obsproject.Studio
 }
 
 obs_version() {

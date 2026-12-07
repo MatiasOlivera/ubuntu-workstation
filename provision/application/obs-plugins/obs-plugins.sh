@@ -16,10 +16,7 @@ install_obs_plugins() {
 		com.obsproject.Studio.Plugin.PipeWireAudioCapture \
 		com.obsproject.Studio.Plugin.SourceClone \
 		com.obsproject.Studio.Plugin.StrokeGlowShadow \
-		com.obsproject.Studio.Plugin.SourceCopy || {
-		printf 'skip: flathub unreachable\n'
-		return 0
-	}
+		com.obsproject.Studio.Plugin.SourceCopy
 }
 
 obs_plugins_version() {

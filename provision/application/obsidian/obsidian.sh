@@ -9,10 +9,7 @@ install_obsidian() {
 		return 0
 	fi
 	[[ ${FLATHUB_AVAILABLE:-1} == 0 ]] && { printf 'skip: flathub unreachable\n'; return 0; }
-	sudo flatpak install flathub -y md.obsidian.Obsidian || {
-		printf 'skip: flathub unreachable\n'
-		return 0
-	}
+	sudo flatpak install flathub -y md.obsidian.Obsidian
 }
 
 obsidian_version() {
