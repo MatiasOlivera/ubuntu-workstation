@@ -23,7 +23,8 @@ run_e2e_phase() {
 		return
 	fi
 
-	trap '[[ $KEEP -eq 0 ]] && multipass delete -p "$VM_NAME" >/dev/null 2>&1 || true' EXIT
+	apt_cache_started=0
+	trap '[[ $KEEP -eq 0 ]] && multipass delete -p "$VM_NAME" >/dev/null 2>&1 || true; [[ $KEEP -eq 0 && ${apt_cache_started:-0} -eq 1 ]] && bash "$ROOT/tests/observability/apt-cache/e2e-apt-cache.sh" stop >/dev/null 2>&1 || true' EXIT
 	vm_start=$SECONDS
 
 	# Observability records are written inside the VM, then copied to the
@@ -36,6 +37,18 @@ run_e2e_phase() {
 	OBSERVABILITY_IMAGE=$UBUNTU_IMAGE
 	export OBSERVABILITY_VM_NAME OBSERVABILITY_VM_RECORD_DIR OBSERVABILITY_RUN_ID OBSERVABILITY_GIT_SHA OBSERVABILITY_GIT_BRANCH OBSERVABILITY_IMAGE
 
+	# Apt cache via apt-cacher-ng on the host (port 3142). Disabled with
+	# E2E_APT_CACHE=0 for baseline reconfirmation runs; falls back to direct
+	# upstream if the cache container cannot start.
+	apt_cache_host_ip=""
+	if [[ ${E2E_APT_CACHE:-1} -eq 1 ]]; then
+		if apt_cache_host_ip="$(bash "$ROOT/tests/observability/apt-cache/e2e-apt-cache.sh" start 2>/dev/null)"; then
+			apt_cache_started=1
+		fi
+	fi
+	OBSERVABILITY_E2E_APT_CACHE="${apt_cache_host_ip:+1}"
+	export OBSERVABILITY_E2E_APT_CACHE
+
 	if [[ $REUSE -eq 1 ]] && multipass list 2>/dev/null | grep -qw "$VM_NAME"; then
 		phase_begin
 		multipass start "$VM_NAME" >/dev/null 2>&1 || true
@@ -47,13 +60,22 @@ run_e2e_phase() {
 		fi
 
 		phase_begin
-		if multipass launch "$UBUNTU_IMAGE" --name "$VM_NAME" --cpus 2 --memory 4G --disk 50G; then
+		cloud_init=""
+		launch_args=(--name "$VM_NAME" --cpus 2 --memory 4G --disk 50G)
+		if [[ ${apt_cache_started:-0} -eq 1 ]]; then
+			cloud_init="$(bash "$ROOT/tests/observability/apt-cache/e2e-apt-cache.sh" cloud-init "$apt_cache_host_ip" 2>/dev/null)"
+		fi
+		if [[ -n $cloud_init ]]; then
+			launch_args+=(--cloud-init "$cloud_init")
+		fi
+		if multipass launch "$UBUNTU_IMAGE" "${launch_args[@]}"; then
 			pass "multipass launch $UBUNTU_IMAGE"
 		else
 			fail "multipass launch $UBUNTU_IMAGE"
 		fi
 		multipass exec "$VM_NAME" -- cloud-init status --wait >/dev/null 2>&1 || true
 		phase_end "launch + cloud-init"
+		rm -f "$cloud_init"
 		phase_begin
 		ensure_snapshot
 		phase_end "base snapshot"
@@ -140,6 +162,7 @@ run_e2e_phase() {
 		OBSERVABILITY_RUN_ID="$OBSERVABILITY_RUN_ID" OBSERVABILITY_PHASE=install \
 		OBSERVABILITY_COLLECTOR="$OBSERVABILITY_COLLECTOR" OBSERVABILITY_GIT_SHA="$OBSERVABILITY_GIT_SHA" \
 		OBSERVABILITY_GIT_BRANCH="$OBSERVABILITY_GIT_BRANCH" OBSERVABILITY_VM_NAME="$VM_NAME" OBSERVABILITY_IMAGE="$OBSERVABILITY_IMAGE" \
+		OBSERVABILITY_E2E_APT_CACHE="$OBSERVABILITY_E2E_APT_CACHE" \
 		/home/ubuntu/ubuntu-workstation/uw install; then
 		pass "install phase via CLI in VM"
 	else
@@ -156,6 +179,7 @@ run_e2e_phase() {
 		OBSERVABILITY_RUN_ID="$OBSERVABILITY_RUN_ID" OBSERVABILITY_PHASE=post-install \
 		OBSERVABILITY_COLLECTOR="$OBSERVABILITY_COLLECTOR" OBSERVABILITY_GIT_SHA="$OBSERVABILITY_GIT_SHA" \
 		OBSERVABILITY_GIT_BRANCH="$OBSERVABILITY_GIT_BRANCH" OBSERVABILITY_VM_NAME="$VM_NAME" OBSERVABILITY_IMAGE="$OBSERVABILITY_IMAGE" \
+		OBSERVABILITY_E2E_APT_CACHE="$OBSERVABILITY_E2E_APT_CACHE" \
 		/home/ubuntu/ubuntu-workstation/uw post-install; then
 		pass "post-install phase via CLI in VM"
 	else

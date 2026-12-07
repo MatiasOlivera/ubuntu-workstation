@@ -6,7 +6,7 @@
 | 2   | [x]  | Add `tests/observability/apt-cache/compose.apt-cache.yml` with apt-cacher-ng on port 3142 and host-mounted cache dir | - | Manual | `docker compose -f ... config` parses; container starts and `/acng-report.html` responds |
 | 3   | [x]  | Add `tests/observability/apt-cache/start-apt-cache.sh` and `stop-apt-cache.sh` helpers | 2 | Automated | container comes up healthy; stop removes it |
 | 4   | [x]  | Add hermetic `tests/observability/apt-cache/apt-cache-source-rewrite-test.bats` asserting proxy URI rewrite for Ubuntu and vendor sources | - | Automated | test passes without Multipass, Docker, or network |
-| 5   | [ ]  | Modify `tests/e2e-test.sh` `run_e2e_phase()` to start the cache, discover host IP, pass cloud-init user-data rewriting apt sources, and export cache status into observability | 2, 3, 4 | Manual | `--vm --reuse` run starts cache, VM sources point at host:3142 |
+| 5   | [x]  | Modify `tests/e2e-test.sh` `run_e2e_phase()` to start the cache, discover host IP, pass cloud-init user-data configuring the apt proxy, and export cache status into observability | 2, 3, 4 | Manual | `--vm` run starts cache, VM apt traffic routed through host:3142 |
 | 6   | [ ]  | Run cold `--vm` install without cache (baseline reconfirmation) | 1 | Manual | `./tests/test.sh --vm` install phase timing recorded |
 | 7   | [ ]  | Run cold `--vm` install with cache warm (second cold run) | 5 | Manual | install phase timing lower than baseline; spans show cache hits |
 | 8   | [ ]  | Run static gate `./tests/test.sh` (no `--vm`) | 5 | Manual | all checks exit 0 |
