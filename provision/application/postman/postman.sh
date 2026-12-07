@@ -8,6 +8,7 @@ install_postman() {
         printf 'skip: postman already installed (%s)\n' "$installed_ver"
         return 0
     fi
+	    [[ ${FLATHUB_AVAILABLE:-1} == 0 ]] && { printf 'skip: flathub unreachable\n'; return 0; }
     sudo flatpak install flathub -y com.getpostman.Postman
 }
 
