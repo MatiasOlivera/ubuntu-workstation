@@ -6,4 +6,12 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 bash "$ROOT/tests/go-toolchain-test.sh"
-GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test ./...
+
+export GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off
+unformatted="$(gofmt -l .)"
+if [ -n "$unformatted" ]; then
+	printf 'FAIL: gofmt -l reported unformatted files:\n%s\n' "$unformatted" >&2
+	exit 1
+fi
+go vet ./...
+go test ./...
