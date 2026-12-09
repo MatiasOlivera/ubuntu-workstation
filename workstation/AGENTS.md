@@ -1,20 +1,18 @@
 # Workstation Go code
 
-These rules apply to code added or changed under `workstation/`. Existing files
-predate them: where older code differs, treat it as a behavior reference, not a
-style reference. Untouched files are not reformatted as part of a behavior
-change.
+These rules apply to code added or changed under `workstation/`. Untouched
+files are not reformatted as part of a behavior change.
 
-- New code passes `gofmt` and `go vet` even where older code does not. Rename an
-  import only to resolve a collision.
+- Code passes `gofmt` and `go vet`; rename an import only to resolve a collision.
 - Avoid meaningless package names (`util`, `common`, `api`, `types`,
   `interfaces`) and package-name stutter. Keep initialisms consistent in exported
   identifiers (`URL`, `ID`, `CLI`, `SHA`, `HTTP`), never `Url` or `Id`.
 - Every exported top-level name and every non-trivial unexported declaration has
   a doc comment: a full sentence beginning with the name and ending in a period.
   A new package has a package comment adjacent to its `package` clause, starting
-  with `Package <name>`. Comment the reason for non-obvious code, never the code
-  itself, and do not carry Bash-style `[Architecture]` markers into Go files.
+  with `Package <name>` (`Command <name>` for a `main` package). Comment the
+  reason for non-obvious code, never the code itself, and do not carry
+  Bash-style `[Architecture]` markers into Go files.
 - Errors use sentinel values returned wrapped with `%w`, even when adding no
   context yet, so context can be added later. Callers check them with
   `errors.Is` / `errors.As` and use `errors.Join` for independent failures; never

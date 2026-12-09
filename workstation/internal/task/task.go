@@ -1,3 +1,5 @@
+// Package task models imperative work in provisioning that changes machine
+// state beyond installing an application.
 package task
 
 import (
@@ -9,17 +11,23 @@ import (
 type GuardResult string
 
 const (
-	GuardPresent       GuardResult = "PRESENT"
-	GuardMissing       GuardResult = "MISSING"
+	// GuardPresent reports that the task's target holds.
+	GuardPresent GuardResult = "PRESENT"
+	// GuardMissing reports that the task's target does not hold.
+	GuardMissing GuardResult = "MISSING"
+	// GuardNotVerifiable reports that the command needed to check the target is absent here.
 	GuardNotVerifiable GuardResult = "NOT VERIFIABLE"
 )
 
+// Task is imperative work that changes machine state beyond installing an
+// application.
 type Task struct {
 	Name   string
 	Target string
 	run    func(context.Context, string) (GuardResult, error)
 }
 
+// WithRunner returns a copy of t whose guard and apply steps use run.
 func (t Task) WithRunner(run func(context.Context, string) (GuardResult, error)) Task {
 	t.run = run
 	return t
@@ -42,6 +50,7 @@ func (t Task) Guard(ctx context.Context) (GuardResult, error) {
 	}
 }
 
+// Apply makes the task's target hold.
 func (t Task) Apply(ctx context.Context) error {
 	result, err := t.Guard(ctx)
 	if err != nil {

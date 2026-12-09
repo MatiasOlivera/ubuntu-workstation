@@ -9,6 +9,8 @@ import (
 	"strings"
 )
 
+// ChecksumsFile is a file published alongside a release that holds the
+// expected digests for its files.
 type ChecksumsFile struct {
 	FileName    string
 	DownloadURL string
@@ -16,11 +18,13 @@ type ChecksumsFile struct {
 	fetch       func(context.Context, string) ([]byte, error)
 }
 
+// WithFetch returns a copy of c whose download uses fetch.
 func (c ChecksumsFile) WithFetch(fetch func(context.Context, string) ([]byte, error)) ChecksumsFile {
 	c.fetch = fetch
 	return c
 }
 
+// Download returns the checksums file's bytes.
 func (c ChecksumsFile) Download(ctx context.Context) ([]byte, error) {
 	if c.fetch == nil {
 		return nil, fmt.Errorf("no fetch configured for %s", c.FileName)
@@ -28,6 +32,7 @@ func (c ChecksumsFile) Download(ctx context.Context) ([]byte, error) {
 	return c.fetch(ctx, c.DownloadURL)
 }
 
+// ResolveDigest returns the digest in the file that belongs to asset.
 func (c ChecksumsFile) ResolveDigest(raw []byte, asset string) (string, error) {
 	var found string
 	for _, line := range strings.Split(string(raw), "\n") {

@@ -1,3 +1,4 @@
+// Command uw runs the workstation install phases and capability commands.
 package main
 
 import (

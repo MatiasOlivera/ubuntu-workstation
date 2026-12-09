@@ -1,3 +1,5 @@
+// Package artifact models a concrete downloadable file published for an
+// application version and architecture.
 package artifact
 
 import (
@@ -7,6 +9,8 @@ import (
 	"net/http"
 )
 
+// Artifact is a concrete downloadable file published for an application
+// version and architecture.
 type Artifact struct {
 	FileName     string
 	Version      string
@@ -16,11 +20,13 @@ type Artifact struct {
 	fetch        func(context.Context, string) ([]byte, error)
 }
 
+// WithFetch returns a copy of a whose download uses fetch instead of the network.
 func (a Artifact) WithFetch(fetch func(context.Context, string) ([]byte, error)) Artifact {
 	a.fetch = fetch
 	return a
 }
 
+// Download returns the artifact's bytes.
 func (a Artifact) Download(ctx context.Context) ([]byte, error) {
 	if a.fetch != nil {
 		return a.fetch(ctx, a.DownloadURL)
