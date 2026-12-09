@@ -1,3 +1,5 @@
+// Package command parses CLI arguments and dispatches them to the phase
+// runners and domain packages.
 package command
 
 import (
@@ -29,6 +31,8 @@ Commands:
   help             Show this help
 `
 
+// Context carries the streams, injected fetch, tasks and environment for one
+// command invocation.
 type Context struct {
 	Exe    string
 	Stdin  io.Reader
@@ -49,6 +53,7 @@ type resolved struct {
 	MaterialURL    string `json:"material_url,omitempty"`
 }
 
+// Dispatch runs the command named by args and returns its exit status.
 func Dispatch(ctx context.Context, c Context, args []string) int {
 	if len(args) == 0 {
 		fmt.Fprint(c.Stderr, usage)

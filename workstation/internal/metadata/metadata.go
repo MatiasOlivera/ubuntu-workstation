@@ -1,3 +1,5 @@
+// Package metadata parses the description fetched before an artifact, in its
+// GitHub release, Homebrew formula and publisher manifest forms.
 package metadata
 
 import (
@@ -9,6 +11,8 @@ import (
 	"strings"
 )
 
+// Metadata is the description fetched before an artifact, with its origin and
+// integrity material.
 type Metadata struct {
 	Origin       string
 	Version      string
@@ -42,6 +46,8 @@ var (
 	formulaValue  = regexp.MustCompile(`^\s*(version|url|sha256)\s+"([^"]+)"\s*$`)
 )
 
+// ParseGitHubRelease selects asset from GitHub's description of a release and
+// its assets.
 func ParseGitHubRelease(raw []byte, asset string) (Metadata, error) {
 	var r release
 	if err := json.Unmarshal(raw, &r); err != nil {
@@ -85,6 +91,8 @@ func ParseGitHubRelease(raw []byte, asset string) (Metadata, error) {
 	return Metadata{}, fmt.Errorf("release has no integrity material for %s", asset)
 }
 
+// ParseFormula selects asset from Homebrew's description of a version, URL and
+// digest.
 func ParseFormula(raw []byte, asset string) (Metadata, error) {
 	m := Metadata{Origin: "homebrew", ArtifactName: asset, Algorithm: "sha256"}
 	seen := map[string]int{}
@@ -118,6 +126,7 @@ func ParseFormula(raw []byte, asset string) (Metadata, error) {
 	return m, nil
 }
 
+// ParseManifest selects asset from the publisher's own manifest.
 func ParseManifest(raw []byte, asset string) (Metadata, error) {
 	var mf manifest
 	if err := json.Unmarshal(raw, &mf); err != nil {
