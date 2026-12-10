@@ -24,7 +24,8 @@ Installing the workstation itself is unrelated — see [README.md](README.md).
 | `bash scripts/format-go.sh` | Format Go sources under `workstation/`. |
 
 The gate includes syntax, contract and source-only checks, mandatory shellcheck,
-the pinned Go check and unit tests, Python unit tests, and every functional test.
+the pinned Go check, golangci-lint, unit tests, Python unit tests, and every
+functional test.
 
 ## Where declarations live
 
