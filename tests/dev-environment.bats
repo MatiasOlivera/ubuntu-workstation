@@ -28,7 +28,8 @@ ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
 		! grep -q 'skip: shellcheck' "$ROOT/tests/static-test.sh" &&
 		grep -qE 'command -v shellcheck' "$ROOT/tests/static-test.sh" &&
 		grep -q 'python3 -m unittest' "$ROOT/tests/static-test.sh" &&
-		grep -qE 'go-toolchain-test\.sh' "$ROOT/tests/go-test.sh"
+		grep -qE 'go-toolchain-test\.sh' "$ROOT/tests/go-test.sh" &&
+		grep -qE 'golangci-lint run' "$ROOT/tests/go-test.sh"
 }
 
 @test 'the Multipass path runs the full test gate in Docker first' {
