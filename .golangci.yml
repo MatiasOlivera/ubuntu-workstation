@@ -1,12 +1,38 @@
 version: "2"
 
+issues:
+  # A strict gate reports every finding, not a sample per rule.
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
 linters:
   default: standard
   enable:
+    - bodyclose
+    - contextcheck
+    - errorlint
+    - exhaustive
+    - gocritic
+    - gosec
+    - misspell
+    - nilerr
+    - nilnil
+    - noctx
     - revive
+    - unconvert
+    - usestdlibvars
+    - wastedassign
   settings:
+    staticcheck:
+      checks: ["all"]
     revive:
+      # Strict defaults: report every finding at error severity, including
+      # revive's golint rules, instead of hiding low-confidence findings.
+      confidence: 0
+      severity: error
+      enable-default-rules: true
       rules:
+        # shortcut: checksums.ChecksumsFile predates this rule, drop when renamed
         - name: exported
           arguments:
             - disable-stuttering-check
@@ -15,6 +41,7 @@ linters:
         - name: error-strings
         - name: error-naming
         - name: error-return
+        # Best-effort CLI writes are intentional; errcheck excludes them below.
         - name: unhandled-error
           arguments:
             - fmt.Fprint
