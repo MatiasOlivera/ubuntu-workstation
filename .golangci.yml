@@ -1,0 +1,57 @@
+version: "2"
+
+issues:
+  # A strict gate reports every finding, not a sample per rule.
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - contextcheck
+    - errorlint
+    - exhaustive
+    - gocritic
+    - gosec
+    - misspell
+    - nilerr
+    - nilnil
+    - noctx
+    - revive
+    - unconvert
+    - usestdlibvars
+    - wastedassign
+  settings:
+    staticcheck:
+      checks: ["all"]
+    revive:
+      # Strict defaults: report every finding at error severity, including
+      # revive's golint rules, instead of hiding low-confidence findings.
+      confidence: 0
+      severity: error
+      enable-default-rules: true
+      rules:
+        - name: exported
+        - name: package-comments
+        - name: var-naming
+        - name: error-strings
+        - name: error-naming
+        - name: error-return
+        - name: unhandled-error
+        - name: context-as-argument
+        - name: cyclomatic
+          arguments: [10]
+        - name: cognitive-complexity
+          arguments: [7]
+        - name: function-length
+          arguments: [50, 75]
+  exclusions:
+    rules:
+      - path: '_test\.go'
+        linters:
+          - revive
+      # Response-body closes are best-effort in these packages.
+      - text: 'resp\.Body\.Close'
+        linters:
+          - errcheck

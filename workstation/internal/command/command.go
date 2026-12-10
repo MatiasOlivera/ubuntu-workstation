@@ -15,7 +15,10 @@ import (
 	"strings"
 
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/app"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/artifact"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/checksums"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/dependency"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/integrity"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/resolve"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/task"
 )
@@ -56,57 +59,89 @@ type resolved struct {
 // Dispatch runs the command named by args and returns its exit status.
 func Dispatch(ctx context.Context, c Context, args []string) int {
 	if len(args) == 0 {
-		fmt.Fprint(c.Stderr, usage)
-		return 2
+		return usageError(c.Stderr)
 	}
 	switch args[0] {
 	case "help":
-		if len(args) != 1 {
-			fmt.Fprint(c.Stderr, usage)
-			return 2
-		}
-		fmt.Fprint(c.Stdout, usage)
-		return 0
+		return helpCommand(c, args)
 	case "install":
-		if code := dependencyInstall(c); code != 0 {
-			return code
-		}
-		c.Env = append(c.Env, "UW_DEPENDENCIES_SATISFIED=1")
-		return runPhase(c, args)
+		return installCommand(ctx, c, args)
 	case "post-install":
-		return runPhase(c, args)
+		return runPhase(ctx, c, args)
 	case "dependency":
-		if len(args) != 2 || args[1] != "install" {
-			fmt.Fprint(c.Stderr, usage)
-			return 2
-		}
-		return dependencyInstall(c)
+		return dependencyCommand(ctx, c, args)
 	case "artifact":
-		if len(args) != 4 || args[1] != "resolve" {
-			fmt.Fprint(c.Stderr, usage)
-			return 2
-		}
-		return artifactResolve(c, args[2], args[3])
+		return artifactCommand(c, args)
 	case "v2-install":
-		if len(args) != 5 {
-			fmt.Fprint(c.Stderr, usage)
-			return 2
-		}
-		return v2Install(ctx, c, args[1], args[2], args[3], args[4])
+		return v2InstallCommand(ctx, c, args)
 	default:
-		fmt.Fprint(c.Stderr, usage)
-		return 2
+		return usageError(c.Stderr)
 	}
 }
 
-func runPhase(c Context, args []string) int {
+func usageError(w io.Writer) int {
+	if _, err := fmt.Fprint(w, usage); err != nil {
+		return 1
+	}
+	return 2
+}
+
+// fail reports a diagnostic and returns the failure status; a write error is
+// also a failure.
+func fail(w io.Writer, format string, args ...any) int {
+	if _, err := fmt.Fprintf(w, format, args...); err != nil {
+		return 1
+	}
+	return 1
+}
+
+func helpCommand(c Context, args []string) int {
+	if len(args) != 1 {
+		return usageError(c.Stderr)
+	}
+	if _, err := fmt.Fprint(c.Stdout, usage); err != nil {
+		return 1
+	}
+	return 0
+}
+
+func installCommand(ctx context.Context, c Context, args []string) int {
+	if code := dependencyInstall(ctx, c); code != 0 {
+		return code
+	}
+	c.Env = append(c.Env, "UW_DEPENDENCIES_SATISFIED=1")
+	return runPhase(ctx, c, args)
+}
+
+func dependencyCommand(ctx context.Context, c Context, args []string) int {
+	if len(args) != 2 || args[1] != "install" {
+		return usageError(c.Stderr)
+	}
+	return dependencyInstall(ctx, c)
+}
+
+func artifactCommand(c Context, args []string) int {
+	if len(args) != 4 || args[1] != "resolve" {
+		return usageError(c.Stderr)
+	}
+	return artifactResolve(c, args[2], args[3])
+}
+
+func v2InstallCommand(ctx context.Context, c Context, args []string) int {
+	if len(args) != 5 {
+		return usageError(c.Stderr)
+	}
+	return v2Install(ctx, c, args[1], args[2], args[3], args[4])
+}
+
+func runPhase(ctx context.Context, c Context, args []string) int {
 	phase := args[0]
 	script := filepath.Join(filepath.Dir(c.Exe), "provision", phase+".sh")
 	if _, err := os.Stat(script); err != nil {
-		fmt.Fprintf(c.Stderr, "error: cannot find phase script %s\n", script)
-		return 1
+		return fail(c.Stderr, "error: cannot find phase script %s\n", script)
 	}
-	cmd := exec.Command("/bin/bash", append([]string{script}, args[1:]...)...)
+	// #nosec G204 -- the phase script path comes from the provision tree
+	cmd := exec.CommandContext(ctx, "/bin/bash", append([]string{script}, args[1:]...)...)
 	cmd.Stdin = c.Stdin
 	cmd.Stdout = c.Stdout
 	cmd.Stderr = c.Stderr
@@ -119,63 +154,67 @@ func runPhase(c Context, args []string) int {
 			}
 			return 1
 		}
-		fmt.Fprintf(c.Stderr, "error: cannot run phase script %s: %v\n", script, err)
-		return 1
+		return fail(c.Stderr, "error: cannot run phase script %s: %v\n", script, err)
 	}
 	return 0
 }
 
-func dependencyInstall(c Context) int {
+func dependencyInstall(ctx context.Context, c Context) int {
 	root := filepath.Dir(c.Exe)
 	targets, err := dependency.Resolve(root)
 	if err != nil {
-		fmt.Fprintf(c.Stderr, "error: dependency install: %v\n", err)
-		return 1
+		return fail(c.Stderr, "error: dependency install: %v\n", err)
 	}
 	for _, target := range targets {
-		var rel, verb string
-		switch target.Kind {
-		case dependency.PackageKind:
-			rel = filepath.Join("provision", "package", target.Name, target.Name+".sh")
-			verb = "install"
-		case dependency.ApplicationKind:
-			rel = filepath.Join("provision", "application", target.Name, target.Name+".sh")
-			verb = "install"
-		case dependency.RepositoryKind:
-			rel = filepath.Join("provision", "repository", target.Name, target.Name+".sh")
-			verb = "register"
+		rel, verb := dependencyLeaf(target)
+		if code := runInstaller(ctx, c, filepath.Join(root, rel), verb); code != 0 {
+			return code
 		}
-		leaf := filepath.Join(root, rel)
-		cmd := exec.Command("/bin/bash", leaf, verb)
-		cmd.Stdin = c.Stdin
-		cmd.Stdout = c.Stdout
-		cmd.Stderr = c.Stderr
-		cmd.Env = append(os.Environ(), c.Env...)
-		if err := cmd.Run(); err != nil {
-			var exitErr *exec.ExitError
-			if errors.As(err, &exitErr) {
-				if code := exitErr.ExitCode(); code >= 0 {
-					return code
-				}
-				return 1
+	}
+	return 0
+}
+
+func dependencyLeaf(target dependency.Target) (string, string) {
+	switch target.Kind {
+	case dependency.PackageKind:
+		return filepath.Join("provision", "package", target.Name, target.Name+".sh"), "install"
+	case dependency.ApplicationKind:
+		return filepath.Join("provision", "application", target.Name, target.Name+".sh"), "install"
+	case dependency.RepositoryKind:
+		return filepath.Join("provision", "repository", target.Name, target.Name+".sh"), "register"
+	default:
+		return "", ""
+	}
+}
+
+func runInstaller(ctx context.Context, c Context, leaf, verb string) int {
+	// #nosec G204 -- the installer path comes from a dependency declaration
+	cmd := exec.CommandContext(ctx, "/bin/bash", leaf, verb)
+	cmd.Stdin = c.Stdin
+	cmd.Stdout = c.Stdout
+	cmd.Stderr = c.Stderr
+	cmd.Env = append(os.Environ(), c.Env...)
+	if err := cmd.Run(); err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			if code := exitErr.ExitCode(); code >= 0 {
+				return code
 			}
-			fmt.Fprintf(c.Stderr, "error: cannot run dependency installer %s: %v\n", leaf, err)
 			return 1
 		}
+		return fail(c.Stderr, "error: cannot run dependency installer %s: %v\n", leaf, err)
 	}
 	return 0
 }
 
 func artifactResolve(c Context, path, asset string) int {
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(filepath.Clean(path))
 	if err != nil {
-		fmt.Fprintf(c.Stderr, "error: artifact resolve: %v\n", err)
-		return 1
+		return fail(c.Stderr, "error: artifact resolve: %v\n", err)
 	}
 	a, i, _, err := resolve.FromGitHubRelease(raw, asset)
 	if err != nil {
-		fmt.Fprintf(c.Stderr, "error: artifact resolve: %v\n", err)
-		return 1
+		return fail(c.Stderr, "error: artifact resolve: %v\n", err)
 	}
 	out := resolved{
 		FileName:       a.FileName,
@@ -187,25 +226,47 @@ func artifactResolve(c Context, path, asset string) int {
 		MaterialURL:    i.MaterialURL,
 	}
 	if err := json.NewEncoder(c.Stdout).Encode(out); err != nil {
-		fmt.Fprintf(c.Stderr, "error: artifact resolve: %v\n", err)
-		return 1
+		return fail(c.Stderr, "error: artifact resolve: %v\n", err)
 	}
 	return 0
 }
 
 func v2Install(ctx context.Context, c Context, metaPath, asset, location, versionCommand string) int {
-	raw, err := os.ReadFile(metaPath)
+	a, i, cf, err := v2Selection(metaPath, asset)
 	if err != nil {
-		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
-		return 1
+		return fail(c.Stderr, "error: v2-install: %v\n", err)
 	}
-	a, i, cf, err := resolve.FromGitHubRelease(raw, asset)
-	if err != nil {
-		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
-		return 1
+	application := v2Application(a, location, versionCommand)
+	if version, err := application.Version(ctx); err == nil {
+		return reportSkip(c, a.FileName, version)
 	}
 
-	application := app.Application{
+	artifactBytes, material, err := fetchBoth(ctx, c, a.DownloadURL, i.MaterialURL)
+	if err != nil {
+		return fail(c.Stderr, "error: v2-install: %v\n", err)
+	}
+	if err := verifyInstall(&i, cf, material, artifactBytes); err != nil {
+		return fail(c.Stderr, "error: v2-install: %v\n", err)
+	}
+	if err := application.Install(ctx, artifactBytes); err != nil {
+		return fail(c.Stderr, "error: v2-install: %v\n", err)
+	}
+	if err := applyTasks(ctx, c); err != nil {
+		return fail(c.Stderr, "error: v2-install: task: %v\n", err)
+	}
+	return reportInstalled(c, a)
+}
+
+func v2Selection(metaPath, asset string) (artifact.Artifact, integrity.Integrity, checksums.File, error) {
+	raw, err := os.ReadFile(filepath.Clean(metaPath))
+	if err != nil {
+		return artifact.Artifact{}, integrity.Integrity{}, checksums.File{}, err
+	}
+	return resolve.FromGitHubRelease(raw, asset)
+}
+
+func v2Application(a artifact.Artifact, location, versionCommand string) app.Application {
+	return app.Application{
 		Name:            a.FileName,
 		Method:          app.MethodVerifiedArtifact,
 		TargetVersion:   a.Version,
@@ -214,9 +275,11 @@ func v2Install(ctx context.Context, c Context, metaPath, asset, location, versio
 	}.WithRunner(func(ctx context.Context, name string, args ...string) (string, error) {
 		switch name {
 		case "version":
+			// #nosec G204 -- the version command is declared in the release metadata call
 			out, err := exec.CommandContext(ctx, "sh", "-c", versionCommand).Output()
 			return strings.TrimSpace(string(out)), err
 		case "stage":
+			// #nosec G306 -- the staged artifact must be executable after the rename
 			return "", os.WriteFile(location+".stage", []byte(args[0]), 0o755)
 		case "replace":
 			return "", os.Rename(location+".stage", location)
@@ -224,39 +287,39 @@ func v2Install(ctx context.Context, c Context, metaPath, asset, location, versio
 			return "", fmt.Errorf("unknown operation %s", name)
 		}
 	})
-	if version, err := application.Version(ctx); err == nil {
-		fmt.Fprintf(c.Stdout, "skip: %s already installed (%s)\n", a.FileName, version)
-		return 0
-	}
+}
 
-	artifactBytes, material, err := fetchBoth(ctx, c, a.DownloadURL, i.MaterialURL)
-	if err != nil {
-		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
-		return 1
-	}
+func verifyInstall(i *integrity.Integrity, cf checksums.File, material, artifactBytes []byte) error {
 	if i.MaterialSource == "checksums" {
 		digest, err := cf.ResolveDigest(material, i.AssetName)
 		if err != nil {
-			fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
-			return 1
+			return err
 		}
 		i.Digest = digest
 	}
-	if err := i.Verify(artifactBytes); err != nil {
-		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
-		return 1
-	}
-	if err := application.Install(ctx, artifactBytes); err != nil {
-		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
-		return 1
-	}
-	for _, task := range c.Tasks {
-		if err := task.Apply(ctx); err != nil {
-			fmt.Fprintf(c.Stderr, "error: v2-install: task: %v\n", err)
-			return 1
+	return i.Verify(artifactBytes)
+}
+
+func applyTasks(ctx context.Context, c Context) error {
+	for _, pending := range c.Tasks {
+		if err := pending.Apply(ctx); err != nil {
+			return err
 		}
 	}
-	fmt.Fprintf(c.Stdout, "installed: %s %s\n", a.FileName, a.Version)
+	return nil
+}
+
+func reportSkip(c Context, name, version string) int {
+	if _, err := fmt.Fprintf(c.Stdout, "skip: %s already installed (%s)\n", name, version); err != nil {
+		return 1
+	}
+	return 0
+}
+
+func reportInstalled(c Context, a artifact.Artifact) int {
+	if _, err := fmt.Fprintf(c.Stdout, "installed: %s %s\n", a.FileName, a.Version); err != nil {
+		return 1
+	}
 	return 0
 }
 
@@ -273,13 +336,19 @@ func fetchBoth(ctx context.Context, c Context, artifactURL, materialURL string) 
 	}
 	results := make(chan fetched, len(urls))
 	for _, url := range urls {
-		go func(url string) {
-			data, err := fetch(ctx, c, url)
-			results <- fetched{url: url, data: data, err: err}
-		}(url)
+		go fetchInto(ctx, c, url, results)
 	}
+	return collectFetched(results, len(urls), artifactURL)
+}
+
+func fetchInto(ctx context.Context, c Context, url string, results chan<- fetched) {
+	data, err := fetch(ctx, c, url)
+	results <- fetched{url: url, data: data, err: err}
+}
+
+func collectFetched(results <-chan fetched, count int, artifactURL string) ([]byte, []byte, error) {
 	var artifactBytes, material []byte
-	for range urls {
+	for range count {
 		got := <-results
 		if got.err != nil {
 			return nil, nil, got.err

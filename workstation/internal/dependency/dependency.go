@@ -45,56 +45,103 @@ func Resolve(root string) ([]Target, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	packages := map[string]bool{}
-	applications := map[string]bool{}
-	repositories := map[string]bool{}
-	nodes := map[string]bool{}
-	edges := map[string][]string{}
-	for _, item := range decls {
-		for kind, targets := range item.decl.DependsOn {
-			switch kind {
-			case PackageKind:
-				for _, name := range targets {
-					if err := validate(root, kind, name, item.owner); err != nil {
-						return nil, err
-					}
-					packages[name] = true
-				}
-			case ApplicationKind, RepositoryKind:
-				for _, name := range targets {
-					if err := validate(root, kind, name, item.owner); err != nil {
-						return nil, err
-					}
-					nodes[name] = true
-					if kind == ApplicationKind {
-						applications[name] = true
-					} else {
-						repositories[name] = true
-					}
-				}
-				if item.tree == "application" || item.tree == "repository" {
-					edges[item.owner] = append(edges[item.owner], targets...)
-					nodes[item.owner] = true
-					if item.tree == "application" {
-						applications[item.owner] = true
-					} else {
-						repositories[item.owner] = true
-					}
-				}
-			default:
-				return nil, fmt.Errorf("%s: unknown dependency kind: %s", item.owner, kind)
-			}
-		}
+	sets := newTargetSets()
+	if err := addDeclarations(sets, root, decls); err != nil {
+		return nil, err
 	}
-
-	ordered, err := orderNodes(nodes, edges)
+	ordered, err := orderNodes(sets.nodes, sets.edges)
 	if err != nil {
 		return nil, err
 	}
+	return sets.targets(ordered), nil
+}
 
-	names := make([]string, 0, len(packages))
-	for name := range packages {
+func addDeclarations(sets *targetSets, root string, decls []ownerDeclaration) error {
+	for _, item := range decls {
+		for kind, names := range item.decl.DependsOn {
+			if err := sets.add(root, item, kind, names); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+type targetSets struct {
+	packages     map[string]bool
+	applications map[string]bool
+	repositories map[string]bool
+	nodes        map[string]bool
+	edges        map[string][]string
+}
+
+func newTargetSets() *targetSets {
+	return &targetSets{
+		packages:     map[string]bool{},
+		applications: map[string]bool{},
+		repositories: map[string]bool{},
+		nodes:        map[string]bool{},
+		edges:        map[string][]string{},
+	}
+}
+
+func (s *targetSets) add(root string, item ownerDeclaration, kind Kind, names []string) error {
+	switch kind {
+	case PackageKind:
+		return s.addPackages(root, item.owner, names)
+	case ApplicationKind, RepositoryKind:
+		return s.addNodes(root, item, kind, names)
+	default:
+		return fmt.Errorf("%s: unknown dependency kind: %s", item.owner, kind)
+	}
+}
+
+func (s *targetSets) addPackages(root, owner string, names []string) error {
+	for _, name := range names {
+		if err := validate(root, PackageKind, name, owner); err != nil {
+			return err
+		}
+		s.packages[name] = true
+	}
+	return nil
+}
+
+func (s *targetSets) addNodes(root string, item ownerDeclaration, kind Kind, names []string) error {
+	for _, name := range names {
+		if err := validate(root, kind, name, item.owner); err != nil {
+			return err
+		}
+		s.nodes[name] = true
+		s.mark(kind, name)
+	}
+	if item.tree == "application" || item.tree == "repository" {
+		s.edges[item.owner] = append(s.edges[item.owner], names...)
+		s.nodes[item.owner] = true
+		s.mark(nodeKind(item.tree), item.owner)
+	}
+	return nil
+}
+
+func (s *targetSets) mark(kind Kind, name string) {
+	if kind == ApplicationKind {
+		s.applications[name] = true
+		return
+	}
+	if kind == RepositoryKind {
+		s.repositories[name] = true
+	}
+}
+
+func nodeKind(tree string) Kind {
+	if tree == "application" {
+		return ApplicationKind
+	}
+	return RepositoryKind
+}
+
+func (s *targetSets) targets(ordered []string) []Target {
+	names := make([]string, 0, len(s.packages))
+	for name := range s.packages {
 		names = append(names, name)
 	}
 	sort.Strings(names)
@@ -105,39 +152,57 @@ func Resolve(root string) ([]Target, error) {
 	}
 	for _, name := range ordered {
 		kind := ApplicationKind
-		if repositories[name] {
+		if s.repositories[name] {
 			kind = RepositoryKind
 		}
 		targets = append(targets, Target{Kind: kind, Name: name})
 	}
-	return targets, nil
+	return targets
 }
 
 func readDeclarations(root string) ([]ownerDeclaration, error) {
 	var items []ownerDeclaration
 	for _, tree := range []string{"application", "repository", "task"} {
-		pattern := filepath.Join(root, "provision", tree, "*", "dependencies.json")
-		paths, err := filepath.Glob(pattern)
+		found, err := readTreeDeclarations(root, tree)
 		if err != nil {
 			return nil, err
 		}
-		for _, path := range paths {
-			data, err := os.ReadFile(path)
-			if err != nil {
-				return nil, err
-			}
-			var decl declaration
-			if err := json.Unmarshal(data, &decl); err != nil {
-				return nil, fmt.Errorf("%s: invalid dependency declaration: %w", path, err)
-			}
-			items = append(items, ownerDeclaration{
-				owner: filepath.Base(filepath.Dir(path)),
-				tree:  tree,
-				decl:  decl,
-			})
-		}
+		items = append(items, found...)
 	}
 	return items, nil
+}
+
+func readTreeDeclarations(root, tree string) ([]ownerDeclaration, error) {
+	pattern := filepath.Join(root, "provision", tree, "*", "dependencies.json")
+	paths, err := filepath.Glob(pattern)
+	if err != nil {
+		return nil, err
+	}
+	var items []ownerDeclaration
+	for _, path := range paths {
+		item, err := readDeclaration(path, tree)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, nil
+}
+
+func readDeclaration(path, tree string) (ownerDeclaration, error) {
+	data, err := os.ReadFile(filepath.Clean(path))
+	if err != nil {
+		return ownerDeclaration{}, err
+	}
+	var decl declaration
+	if err := json.Unmarshal(data, &decl); err != nil {
+		return ownerDeclaration{}, fmt.Errorf("%s: invalid dependency declaration: %w", path, err)
+	}
+	return ownerDeclaration{
+		owner: filepath.Base(filepath.Dir(path)),
+		tree:  tree,
+		decl:  decl,
+	}, nil
 }
 
 func validate(root string, kind Kind, name, owner string) error {
@@ -159,33 +224,24 @@ func validate(root string, kind Kind, name, owner string) error {
 	return nil
 }
 
+type nodeOrder struct {
+	nodes   map[string]bool
+	edges   map[string][]string
+	state   map[string]int
+	ordered []string
+}
+
+const (
+	unvisited = 0
+	visiting  = 1
+	done      = 2
+)
+
 func orderNodes(nodes map[string]bool, edges map[string][]string) ([]string, error) {
-	const (
-		unvisited = 0
-		visiting  = 1
-		done      = 2
-	)
-	state := map[string]int{}
-	ordered := make([]string, 0, len(nodes))
-	var visit func(string) error
-	visit = func(name string) error {
-		switch state[name] {
-		case visiting:
-			return fmt.Errorf("dependency cycle through application: %s", name)
-		case done:
-			return nil
-		}
-		state[name] = visiting
-		for _, dep := range edges[name] {
-			if nodes[dep] {
-				if err := visit(dep); err != nil {
-					return err
-				}
-			}
-		}
-		state[name] = done
-		ordered = append(ordered, name)
-		return nil
+	o := nodeOrder{
+		nodes: nodes,
+		edges: edges,
+		state: map[string]int{},
 	}
 	names := make([]string, 0, len(nodes))
 	for name := range nodes {
@@ -193,9 +249,36 @@ func orderNodes(nodes map[string]bool, edges map[string][]string) ([]string, err
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		if err := visit(name); err != nil {
+		if err := o.visit(name); err != nil {
 			return nil, err
 		}
 	}
-	return ordered, nil
+	return o.ordered, nil
+}
+
+func (o *nodeOrder) visit(name string) error {
+	switch o.state[name] {
+	case visiting:
+		return fmt.Errorf("dependency cycle through application: %s", name)
+	case done:
+		return nil
+	}
+	o.state[name] = visiting
+	if err := o.visitDeps(name); err != nil {
+		return err
+	}
+	o.state[name] = done
+	o.ordered = append(o.ordered, name)
+	return nil
+}
+
+func (o *nodeOrder) visitDeps(name string) error {
+	for _, dep := range o.edges[name] {
+		if o.nodes[dep] {
+			if err := o.visit(dep); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
