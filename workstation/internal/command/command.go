@@ -68,19 +68,19 @@ func Dispatch(ctx context.Context, c Context, args []string) int {
 		fmt.Fprint(c.Stdout, usage)
 		return 0
 	case "install":
-		if code := dependencyInstall(c); code != 0 {
+		if code := dependencyInstall(ctx, c); code != 0 {
 			return code
 		}
 		c.Env = append(c.Env, "UW_DEPENDENCIES_SATISFIED=1")
-		return runPhase(c, args)
+		return runPhase(ctx, c, args)
 	case "post-install":
-		return runPhase(c, args)
+		return runPhase(ctx, c, args)
 	case "dependency":
 		if len(args) != 2 || args[1] != "install" {
 			fmt.Fprint(c.Stderr, usage)
 			return 2
 		}
-		return dependencyInstall(c)
+		return dependencyInstall(ctx, c)
 	case "artifact":
 		if len(args) != 4 || args[1] != "resolve" {
 			fmt.Fprint(c.Stderr, usage)
@@ -99,14 +99,15 @@ func Dispatch(ctx context.Context, c Context, args []string) int {
 	}
 }
 
-func runPhase(c Context, args []string) int {
+func runPhase(ctx context.Context, c Context, args []string) int {
 	phase := args[0]
 	script := filepath.Join(filepath.Dir(c.Exe), "provision", phase+".sh")
 	if _, err := os.Stat(script); err != nil {
 		fmt.Fprintf(c.Stderr, "error: cannot find phase script %s\n", script)
 		return 1
 	}
-	cmd := exec.Command("/bin/bash", append([]string{script}, args[1:]...)...)
+	// #nosec G204 -- the phase script path comes from the provision tree
+	cmd := exec.CommandContext(ctx, "/bin/bash", append([]string{script}, args[1:]...)...)
 	cmd.Stdin = c.Stdin
 	cmd.Stdout = c.Stdout
 	cmd.Stderr = c.Stderr
@@ -125,7 +126,7 @@ func runPhase(c Context, args []string) int {
 	return 0
 }
 
-func dependencyInstall(c Context) int {
+func dependencyInstall(ctx context.Context, c Context) int {
 	root := filepath.Dir(c.Exe)
 	targets, err := dependency.Resolve(root)
 	if err != nil {
@@ -146,7 +147,8 @@ func dependencyInstall(c Context) int {
 			verb = "register"
 		}
 		leaf := filepath.Join(root, rel)
-		cmd := exec.Command("/bin/bash", leaf, verb)
+		// #nosec G204 -- the installer path comes from a dependency declaration
+		cmd := exec.CommandContext(ctx, "/bin/bash", leaf, verb)
 		cmd.Stdin = c.Stdin
 		cmd.Stdout = c.Stdout
 		cmd.Stderr = c.Stderr
@@ -167,7 +169,7 @@ func dependencyInstall(c Context) int {
 }
 
 func artifactResolve(c Context, path, asset string) int {
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(filepath.Clean(path))
 	if err != nil {
 		fmt.Fprintf(c.Stderr, "error: artifact resolve: %v\n", err)
 		return 1
@@ -194,7 +196,7 @@ func artifactResolve(c Context, path, asset string) int {
 }
 
 func v2Install(ctx context.Context, c Context, metaPath, asset, location, versionCommand string) int {
-	raw, err := os.ReadFile(metaPath)
+	raw, err := os.ReadFile(filepath.Clean(metaPath))
 	if err != nil {
 		fmt.Fprintf(c.Stderr, "error: v2-install: %v\n", err)
 		return 1
@@ -214,9 +216,11 @@ func v2Install(ctx context.Context, c Context, metaPath, asset, location, versio
 	}.WithRunner(func(ctx context.Context, name string, args ...string) (string, error) {
 		switch name {
 		case "version":
+			// #nosec G204 -- the version command is declared in the release metadata call
 			out, err := exec.CommandContext(ctx, "sh", "-c", versionCommand).Output()
 			return strings.TrimSpace(string(out)), err
 		case "stage":
+			// #nosec G306 -- the staged artifact must be executable after the rename
 			return "", os.WriteFile(location+".stage", []byte(args[0]), 0o755)
 		case "replace":
 			return "", os.Rename(location+".stage", location)

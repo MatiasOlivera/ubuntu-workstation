@@ -68,6 +68,7 @@ func (a Application) exec(ctx context.Context, name string, args ...string) (str
 	if name != "version" {
 		return "", fmt.Errorf("no runner configured for %s", name)
 	}
+	// #nosec G204 -- the version command is declared in the workstation definition
 	cmd := exec.CommandContext(ctx, "sh", "-c", a.VersionCommand)
 	out, err := cmd.Output()
 	return strings.TrimSpace(string(out)), err
