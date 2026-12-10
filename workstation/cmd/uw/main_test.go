@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -291,7 +290,7 @@ func TestV2InstallFetchesInParallelThenInstallsAndRunsTask(t *testing.T) {
 	artifactBytes := []byte("verified artifact bytes")
 	sum := sha256.Sum256(artifactBytes)
 	digest := hex.EncodeToString(sum[:])
-	meta := writeMetadata(t, fmt.Sprintf(`{"tag_name":"bun-v9.9.9","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip"},{"name":"SHASUMS256.txt","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/SHASUMS256.txt"}]}`))
+	meta := writeMetadata(t, `{"tag_name":"bun-v9.9.9","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip"},{"name":"SHASUMS256.txt","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/SHASUMS256.txt"}]}`)
 	started := make(chan string, 2)
 	release := make(chan struct{})
 	c := command.Context{Exe: "uw", Fetch: func(_ context.Context, url string) ([]byte, error) {
