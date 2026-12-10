@@ -1,0 +1,41 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - revive
+  settings:
+    revive:
+      rules:
+        - name: exported
+          arguments:
+            - disable-stuttering-check
+        - name: package-comments
+        - name: var-naming
+        - name: error-strings
+        - name: error-naming
+        - name: error-return
+        - name: unhandled-error
+          arguments:
+            - fmt.Fprint
+            - fmt.Fprintf
+        - name: context-as-argument
+        - name: cyclomatic
+          arguments: [20]
+        # shortcut: current Resolve/ParseGitHubRelease complexity is 46, tighten after they are split up
+        - name: cognitive-complexity
+          arguments: [50]
+        - name: function-length
+          arguments: [50, 75]
+  exclusions:
+    rules:
+      - path: '_test\.go'
+        linters:
+          - revive
+      # CLI writes and response-body closes are best-effort in these packages.
+      - text: 'fmt\.Fprint'
+        linters:
+          - errcheck
+      - text: 'resp\.Body\.Close'
+        linters:
+          - errcheck
