@@ -18,18 +18,23 @@ func cliAt(t *testing.T) (exe, provisionDir string) {
 	t.Helper()
 	dir := t.TempDir()
 	provisionDir = filepath.Join(dir, "provision")
-	if err := os.Mkdir(provisionDir, 0o755); err != nil {
+	if err := os.Mkdir(provisionDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
 	return filepath.Join(dir, "uw"), provisionDir
 }
 
-func writePhase(t *testing.T, provisionDir, name, body string) {
+func writeExecutable(t *testing.T, path string, body []byte) {
 	t.Helper()
-	path := filepath.Join(provisionDir, name+".sh")
-	if err := os.WriteFile(path, []byte("#!/usr/bin/env bash\n"+body), 0o755); err != nil {
+	// #nosec G306 -- fixture scripts must be executable to run as bash scripts
+	if err := os.WriteFile(path, body, 0o755); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func writePhase(t *testing.T, provisionDir, name, body string) {
+	t.Helper()
+	writeExecutable(t, filepath.Join(provisionDir, name+".sh"), []byte("#!/usr/bin/env bash\n"+body))
 }
 
 func invoke(args []string, exe, stdin string) (code int, stdout, stderr string) {
@@ -89,9 +94,7 @@ func TestPhaseDoesNotUseBashFromPATH(t *testing.T) {
 	binDir := t.TempDir()
 	marker := filepath.Join(t.TempDir(), "hijacked")
 	fakeBash := []byte("#!/bin/bash\nprintf hijacked > \"$HIJACK_MARKER\"\n")
-	if err := os.WriteFile(filepath.Join(binDir, "bash"), fakeBash, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(binDir, "bash"), fakeBash)
 	t.Setenv("PATH", binDir)
 	t.Setenv("HIJACK_MARKER", marker)
 
@@ -144,7 +147,7 @@ cat
 func TestPhaseRunsWithoutExecutableBit(t *testing.T) {
 	exe, provisionDir := cliAt(t)
 	path := filepath.Join(provisionDir, "install.sh")
-	if err := os.WriteFile(path, []byte("printf 'no-exec-bit'\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("printf 'no-exec-bit'\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -198,7 +201,7 @@ func TestArtifactResolveReportsTheSelectionWithoutInstalling(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "release.json")
 	const digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	raw := `{"tag_name":"bun-v9.9.9","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip","digest":"sha256:` + digest + `"}]}`
-	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	writePhase(t, provisionDir, "install", "printf installed\n")
@@ -220,7 +223,7 @@ func TestArtifactResolveReportsTheSelectionWithoutInstalling(t *testing.T) {
 func TestArtifactResolveFailsClosedOnMalformedMetadata(t *testing.T) {
 	exe, _ := cliAt(t)
 	path := filepath.Join(t.TempDir(), "release.json")
-	if err := os.WriteFile(path, []byte("not json"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -256,7 +259,7 @@ const testDigest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 func writeMetadata(t *testing.T, releaseJSON string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "release.json")
-	if err := os.WriteFile(path, []byte(releaseJSON), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(releaseJSON), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return path
@@ -329,7 +332,7 @@ func TestV2InstallFetchesInParallelThenInstallsAndRunsTask(t *testing.T) {
 	if got.code != 0 {
 		t.Fatalf("exit = %d, stderr = %q", got.code, got.stderr)
 	}
-	installed, err := os.ReadFile(location)
+	installed, err := os.ReadFile(filepath.Clean(location))
 	if err != nil {
 		t.Fatalf("artifact not installed: %v", err)
 	}
@@ -361,20 +364,18 @@ func TestV2InstallRejectsTamperedArtifact(t *testing.T) {
 
 func writeScriptAt(t *testing.T, path, body string) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("#!/usr/bin/env bash\n"+body), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, path, []byte("#!/usr/bin/env bash\n"+body))
 }
 
 func writeDataAt(t *testing.T, path, body string) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -404,7 +405,7 @@ func TestDependencyInstallRunsLeavesInGraphOrder(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("dependency install exit = %d, stderr = %q", code, stderr)
 	}
-	got, err := os.ReadFile(log)
+	got, err := os.ReadFile(filepath.Clean(log))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,7 +432,7 @@ func TestDependencyInstallRegistersRepositoryBeforeApplication(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("dependency install exit = %d, stderr = %q", code, stderr)
 	}
-	got, err := os.ReadFile(log)
+	got, err := os.ReadFile(filepath.Clean(log))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -467,7 +468,7 @@ func TestInstallSatisfiesDependenciesBeforeThePhase(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("install exit = %d, stderr = %q", code, stderr)
 	}
-	got, err := os.ReadFile(log)
+	got, err := os.ReadFile(filepath.Clean(log))
 	if err != nil {
 		t.Fatal(err)
 	}

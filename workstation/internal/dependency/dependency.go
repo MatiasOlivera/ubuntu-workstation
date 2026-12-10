@@ -122,7 +122,7 @@ func readDeclarations(root string) ([]ownerDeclaration, error) {
 			return nil, err
 		}
 		for _, path := range paths {
-			data, err := os.ReadFile(path)
+			data, err := os.ReadFile(filepath.Clean(path))
 			if err != nil {
 				return nil, err
 			}
