@@ -1,0 +1,5 @@
+Types: deb
+URIs: https://ppa.launchpadcontent.net/christian-boxdoerfer/fsearch-stable/ubuntu
+Suites: noble
+Components: main
+Signed-By: /usr/share/keyrings/fsearch.gpg
