@@ -177,7 +177,7 @@ step apply_dotfiles
 # a non-interactive run (reports pending and exits 0).
 advisory_step apply_credential_sync
 
-step report bash "$SCRIPT_DIR/../reports/report.sh"
+step report "$SCRIPT_DIR/../uw" report
 
 printf '[+%ds] install.sh total\n' "$((SECONDS - install_start))"
 phase_status=0

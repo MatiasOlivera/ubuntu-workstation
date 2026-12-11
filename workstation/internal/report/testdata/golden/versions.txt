@@ -1,0 +1,5 @@
+| Package | Version |
+|---|---|
+| alpha-tool | v1.2.3 |
+| beta | MISSING |
+| gamma | MISSING |

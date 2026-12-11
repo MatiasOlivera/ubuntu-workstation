@@ -73,10 +73,10 @@ run_entry() {
 	[[ $status -eq 0 ]]
 }
 
-@test 'both setup phases end with the entry point' {
+@test 'both setup phases end with the Go report command' {
 	local phase
 	for phase in install post-install; do
-		grep -Fq "step report bash \"\$SCRIPT_DIR/../reports/report.sh\"" \
+		grep -Fq "step report \"\$SCRIPT_DIR/../uw\" report" \
 			"$ROOT/provision/$phase.sh" || exit 1
 		! grep -q '^step versions ' "$ROOT/provision/$phase.sh" || exit 1
 	done

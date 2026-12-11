@@ -1,0 +1,19 @@
+| Package | Version |
+|---|---|
+| alpha-tool | v1.2.3 |
+| beta | MISSING |
+| gamma | MISSING |
+| Config | Status |
+|---|---|
+| alpha-setting | PRESENT |
+| sync-setting | NOT VERIFIABLE |
+
+| Informational | Status |
+|---|---|
+| credential-sync | advisory: interactive vault sign-in |
+| manual-steps | see provision/manual-steps.md |
+| Area | Defined | Present | Missing | Not verifiable |
+|---|---|---|---|---|
+| Apps and tools | 3 | 1 | 2 | 0 |
+| Configuration | 2 | 1 | 1 | 1 |
+Defined state: INCOMPLETE: beta, gamma

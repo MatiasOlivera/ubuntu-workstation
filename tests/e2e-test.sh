@@ -190,7 +190,7 @@ run_e2e_phase() {
 	phase_begin
 	report_out="$(mktemp)"
 	if multipass exec "$VM_NAME" -- \
-		bash /home/ubuntu/ubuntu-workstation/reports/report.sh >"$report_out" &&
+		/home/ubuntu/ubuntu-workstation/uw report >"$report_out" &&
 		{ grep -q '^Defined state: PRESENT (' "$report_out" ||
 		{ grep -q '^Defined state: INCOMPLETE: ' "$report_out" &&
 			grep -qE '^\| [^|]+ \| MISSING \|$' "$report_out"; }; }; then

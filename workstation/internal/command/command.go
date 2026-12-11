@@ -16,9 +16,11 @@ import (
 
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/app"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/artifact"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/capability"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/checksums"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/dependency"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/integrity"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/report"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/resolve"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/task"
 )
@@ -31,6 +33,7 @@ Commands:
   dependency install Satisfy declared dependencies
   artifact resolve Show the artifact selected from metadata
   v2-install       Run the install phase through the new contract path
+  report           Show the conformance report
   help             Show this help
 `
 
@@ -74,6 +77,8 @@ func Dispatch(ctx context.Context, c Context, args []string) int {
 		return artifactCommand(c, args)
 	case "v2-install":
 		return v2InstallCommand(ctx, c, args)
+	case "report":
+		return reportCommand(ctx, c, args)
 	default:
 		return usageError(c.Stderr)
 	}
@@ -132,6 +137,19 @@ func v2InstallCommand(ctx context.Context, c Context, args []string) int {
 		return usageError(c.Stderr)
 	}
 	return v2Install(ctx, c, args[1], args[2], args[3], args[4])
+}
+
+func reportCommand(ctx context.Context, c Context, args []string) int {
+	if len(args) != 1 {
+		return usageError(c.Stderr)
+	}
+	root := filepath.Dir(c.Exe)
+	registry := capability.New(root)
+	checks := report.Checkers{Version: registry.Version, Guard: registry.Guard}
+	if err := report.Report(ctx, root, checks, c.Stdout); err != nil {
+		return fail(c.Stderr, "error: report: %v\n", err)
+	}
+	return 0
 }
 
 func runPhase(ctx context.Context, c Context, args []string) int {
