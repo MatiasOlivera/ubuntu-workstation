@@ -51,7 +51,7 @@ step install_fnm
 step install_node
 step apply_fnm
 
-step report bash "$SCRIPT_DIR/../reports/report.sh"
+step report "$SCRIPT_DIR/../uw" report
 
 printf '[+%ds] post-install.sh total\n' "$((SECONDS - post_start))"
 phase_status=0
