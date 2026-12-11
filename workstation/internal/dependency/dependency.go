@@ -216,7 +216,7 @@ func validate(root string, kind Kind, name, owner string) error {
 	case ApplicationKind:
 		rel = filepath.Join("provision", "application", name, name+".sh")
 	case RepositoryKind:
-		rel = filepath.Join("provision", "repository", name, name+".sh")
+		rel = filepath.Join("provision", "repository", name)
 	}
 	if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
 		return fmt.Errorf("%s: unknown %s dependency: %s", owner, kind, name)

@@ -33,6 +33,7 @@ Commands:
   dependency install Satisfy declared dependencies
   artifact resolve Show the artifact selected from metadata
   v2-install       Run the install phase through the new contract path
+  register <name>  Register a package repository
   report           Show the conformance report
   help             Show this help
 `
@@ -40,13 +41,14 @@ Commands:
 // Context carries the streams, injected fetch, tasks and environment for one
 // command invocation.
 type Context struct {
-	Exe    string
-	Stdin  io.Reader
-	Stdout io.Writer
-	Stderr io.Writer
-	Fetch  func(context.Context, string) ([]byte, error)
-	Tasks  []task.Task
-	Env    []string
+	Exe      string
+	Stdin    io.Reader
+	Stdout   io.Writer
+	Stderr   io.Writer
+	Fetch    func(context.Context, string) ([]byte, error)
+	Register func(context.Context, string) error
+	Tasks    []task.Task
+	Env      []string
 }
 
 type resolved struct {
@@ -77,6 +79,8 @@ func Dispatch(ctx context.Context, c Context, args []string) int {
 		return artifactCommand(c, args)
 	case "v2-install":
 		return v2InstallCommand(ctx, c, args)
+	case "register":
+		return registerCommand(ctx, c, args)
 	case "report":
 		return reportCommand(ctx, c, args)
 	default:
@@ -139,6 +143,24 @@ func v2InstallCommand(ctx context.Context, c Context, args []string) int {
 	return v2Install(ctx, c, args[1], args[2], args[3], args[4])
 }
 
+func registerCommand(ctx context.Context, c Context, args []string) int {
+	if len(args) != 2 {
+		return usageError(c.Stderr)
+	}
+	if err := registerRepository(ctx, c, args[1]); err != nil {
+		return fail(c.Stderr, "error: register: %v\n", err)
+	}
+	return 0
+}
+
+func registerRepository(ctx context.Context, c Context, name string) error {
+	if c.Register != nil {
+		return c.Register(ctx, name)
+	}
+	registry := capability.New(filepath.Dir(c.Exe)).WithOutput(c.Stdout)
+	return registry.Register(ctx, name)
+}
+
 func reportCommand(ctx context.Context, c Context, args []string) int {
 	if len(args) != 1 {
 		return usageError(c.Stderr)
@@ -184,6 +206,12 @@ func dependencyInstall(ctx context.Context, c Context) int {
 		return fail(c.Stderr, "error: dependency install: %v\n", err)
 	}
 	for _, target := range targets {
+		if target.Kind == dependency.RepositoryKind {
+			if err := registerRepository(ctx, c, target.Name); err != nil {
+				return fail(c.Stderr, "error: register %s: %v\n", target.Name, err)
+			}
+			continue
+		}
 		rel, verb := dependencyLeaf(target)
 		if code := runInstaller(ctx, c, filepath.Join(root, rel), verb); code != 0 {
 			return code
@@ -198,8 +226,6 @@ func dependencyLeaf(target dependency.Target) (string, string) {
 		return filepath.Join("provision", "package", target.Name, target.Name+".sh"), "install"
 	case dependency.ApplicationKind:
 		return filepath.Join("provision", "application", target.Name, target.Name+".sh"), "install"
-	case dependency.RepositoryKind:
-		return filepath.Join("provision", "repository", target.Name, target.Name+".sh"), "register"
 	default:
 		return "", ""
 	}
