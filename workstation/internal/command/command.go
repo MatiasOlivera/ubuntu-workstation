@@ -66,6 +66,10 @@ func Dispatch(ctx context.Context, c Context, args []string) int {
 	if len(args) == 0 {
 		return usageError(c.Stderr)
 	}
+	return dispatchCommand(ctx, c, args)
+}
+
+func dispatchCommand(ctx context.Context, c Context, args []string) int {
 	switch args[0] {
 	case "help":
 		return helpCommand(c, args)
@@ -206,18 +210,22 @@ func dependencyInstall(ctx context.Context, c Context) int {
 		return fail(c.Stderr, "error: dependency install: %v\n", err)
 	}
 	for _, target := range targets {
-		if target.Kind == dependency.RepositoryKind {
-			if err := registerRepository(ctx, c, target.Name); err != nil {
-				return fail(c.Stderr, "error: register %s: %v\n", target.Name, err)
-			}
-			continue
-		}
-		rel, verb := dependencyLeaf(target)
-		if code := runInstaller(ctx, c, filepath.Join(root, rel), verb); code != 0 {
+		if code := installTarget(ctx, c, root, target); code != 0 {
 			return code
 		}
 	}
 	return 0
+}
+
+func installTarget(ctx context.Context, c Context, root string, target dependency.Target) int {
+	if target.Kind == dependency.RepositoryKind {
+		if err := registerRepository(ctx, c, target.Name); err != nil {
+			return fail(c.Stderr, "error: register %s: %v\n", target.Name, err)
+		}
+		return 0
+	}
+	rel, verb := dependencyLeaf(target)
+	return runInstaller(ctx, c, filepath.Join(root, rel), verb)
 }
 
 func dependencyLeaf(target dependency.Target) (string, string) {
@@ -226,6 +234,9 @@ func dependencyLeaf(target dependency.Target) (string, string) {
 		return filepath.Join("provision", "package", target.Name, target.Name+".sh"), "install"
 	case dependency.ApplicationKind:
 		return filepath.Join("provision", "application", target.Name, target.Name+".sh"), "install"
+	case dependency.RepositoryKind:
+		// Repositories are registered through the typed registry, not a leaf script.
+		return "", ""
 	default:
 		return "", ""
 	}

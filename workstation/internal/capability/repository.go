@@ -25,6 +25,8 @@ type RepositoryDeps struct {
 	Facts func(context.Context) (string, string, error)
 }
 
+const sourceDir = "/etc/apt/sources.list.d/"
+
 type keyKind uint8
 
 const (
@@ -190,24 +192,31 @@ func (s repositorySpec) register(ctx context.Context, deps RepositoryDeps, out i
 	if err := s.installKey(ctx, deps); err != nil {
 		return err
 	}
+	body, err := s.sourceBytes(ctx, deps)
+	if err != nil {
+		return err
+	}
+	return s.writeSource(ctx, deps, body)
+}
+
+func (s repositorySpec) sourceBytes(ctx context.Context, deps RepositoryDeps) (string, error) {
 	codename, arch := "", ""
 	if strings.Contains(s.sourceBody, "{codename}") || strings.Contains(s.sourceBody, "{arch}") {
 		var err error
 		codename, arch, err = deps.Facts(ctx)
 		if err != nil {
-			return fmt.Errorf("read environment facts: %w", err)
+			return "", fmt.Errorf("read environment facts: %w", err)
 		}
 	}
-	body := strings.NewReplacer("{codename}", codename, "{arch}", arch).Replace(s.sourceBody)
-	path := "/etc/apt/sources.list.d/" + s.sourceFile
+	return strings.NewReplacer("{codename}", codename, "{arch}", arch).Replace(s.sourceBody), nil
+}
+
+func (s repositorySpec) writeSource(ctx context.Context, deps RepositoryDeps, body string) error {
+	path := sourceDir + s.sourceFile
 	if _, err := deps.Run(ctx, body, "sudo", "tee", path); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
-	sibling := strings.TrimSuffix(s.sourceFile, ".sources") + ".list"
-	if strings.HasSuffix(s.sourceFile, ".list") {
-		sibling = strings.TrimSuffix(s.sourceFile, ".list") + ".sources"
-	}
-	for _, stale := range append([]string{"/etc/apt/sources.list.d/" + sibling}, s.prune...) {
+	for _, stale := range s.stalePaths() {
 		if _, err := deps.Run(ctx, "", "sudo", "rm", "-f", stale); err != nil {
 			return fmt.Errorf("prune %s: %w", stale, err)
 		}
@@ -215,39 +224,73 @@ func (s repositorySpec) register(ctx context.Context, deps RepositoryDeps, out i
 	return nil
 }
 
+func (s repositorySpec) stalePaths() []string {
+	sibling := strings.TrimSuffix(s.sourceFile, ".sources") + ".list"
+	if strings.HasSuffix(s.sourceFile, ".list") {
+		sibling = strings.TrimSuffix(s.sourceFile, ".list") + ".sources"
+	}
+	return append([]string{sourceDir + sibling}, s.prune...)
+}
+
 func (s repositorySpec) installKey(ctx context.Context, deps RepositoryDeps) error {
 	switch s.kind {
-	case dearmorSudo, dearmorTee:
-		key, err := deps.Fetch(ctx, s.keyURL)
-		if err != nil {
-			return fmt.Errorf("fetch %s: %w", s.keyURL, err)
-		}
-		if s.kind == dearmorSudo {
-			if _, err := deps.Run(ctx, string(key), "sudo", "gpg", "--dearmor", "--yes", s.gpgOutput, s.keyPath); err != nil {
-				return fmt.Errorf("install key %s: %w", s.keyPath, err)
-			}
-			break
-		}
-		dearmored, err := deps.Run(ctx, string(key), "gpg", "--dearmor")
-		if err != nil {
-			return fmt.Errorf("dearmor key %s: %w", s.keyURL, err)
-		}
-		if _, err := deps.Run(ctx, dearmored, "sudo", "tee", s.keyPath); err != nil {
-			return fmt.Errorf("install key %s: %w", s.keyPath, err)
-		}
+	case dearmorSudo:
+		return s.installKeyWithMode(ctx, deps, s.dearmorWithSudo)
+	case dearmorTee:
+		return s.installKeyWithMode(ctx, deps, s.dearmorWithTee)
 	case downloadKey:
-		dir := s.keyPath[:strings.LastIndex(s.keyPath, "/")]
-		if _, err := deps.Run(ctx, "", "sudo", "install", "-m", "0755", "-d", dir); err != nil {
-			return fmt.Errorf("create %s: %w", dir, err)
-		}
-		if _, err := deps.Run(ctx, "", "sudo", "curl", "-fsSL", s.keyURL, "-o", s.keyPath); err != nil {
-			return fmt.Errorf("download key %s: %w", s.keyURL, err)
-		}
+		return s.installKeyWithMode(ctx, deps, s.downloadKeyFile)
 	}
-	if s.keyMode != "" {
-		if _, err := deps.Run(ctx, "", "sudo", "chmod", s.keyMode, s.keyPath); err != nil {
-			return fmt.Errorf("chmod %s: %w", s.keyPath, err)
-		}
+	return nil
+}
+
+func (s repositorySpec) installKeyWithMode(ctx context.Context, deps RepositoryDeps,
+	install func(context.Context, RepositoryDeps) error) error {
+	if err := install(ctx, deps); err != nil {
+		return err
+	}
+	if s.keyMode == "" {
+		return nil
+	}
+	if _, err := deps.Run(ctx, "", "sudo", "chmod", s.keyMode, s.keyPath); err != nil {
+		return fmt.Errorf("chmod %s: %w", s.keyPath, err)
+	}
+	return nil
+}
+
+func (s repositorySpec) dearmorWithSudo(ctx context.Context, deps RepositoryDeps) error {
+	key, err := deps.Fetch(ctx, s.keyURL)
+	if err != nil {
+		return fmt.Errorf("fetch %s: %w", s.keyURL, err)
+	}
+	if _, err := deps.Run(ctx, string(key), "sudo", "gpg", "--dearmor", "--yes", s.gpgOutput, s.keyPath); err != nil {
+		return fmt.Errorf("install key %s: %w", s.keyPath, err)
+	}
+	return nil
+}
+
+func (s repositorySpec) dearmorWithTee(ctx context.Context, deps RepositoryDeps) error {
+	key, err := deps.Fetch(ctx, s.keyURL)
+	if err != nil {
+		return fmt.Errorf("fetch %s: %w", s.keyURL, err)
+	}
+	dearmored, err := deps.Run(ctx, string(key), "gpg", "--dearmor")
+	if err != nil {
+		return fmt.Errorf("dearmor key %s: %w", s.keyURL, err)
+	}
+	if _, err := deps.Run(ctx, dearmored, "sudo", "tee", s.keyPath); err != nil {
+		return fmt.Errorf("install key %s: %w", s.keyPath, err)
+	}
+	return nil
+}
+
+func (s repositorySpec) downloadKeyFile(ctx context.Context, deps RepositoryDeps) error {
+	dir := s.keyPath[:strings.LastIndex(s.keyPath, "/")]
+	if _, err := deps.Run(ctx, "", "sudo", "install", "-m", "0755", "-d", dir); err != nil {
+		return fmt.Errorf("create %s: %w", dir, err)
+	}
+	if _, err := deps.Run(ctx, "", "sudo", "curl", "-fsSL", s.keyURL, "-o", s.keyPath); err != nil {
+		return fmt.Errorf("download key %s: %w", s.keyURL, err)
 	}
 	return nil
 }
@@ -274,6 +317,7 @@ func writeFlathubState(out io.Writer, available int, message string) error {
 	if path == "" {
 		return nil
 	}
+	// #nosec G703 -- the state file path is supplied by the install phase
 	if err := os.WriteFile(path, []byte(strconv.Itoa(available)), 0o600); err != nil {
 		return fmt.Errorf("write flathub state: %w", err)
 	}

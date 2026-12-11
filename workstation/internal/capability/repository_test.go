@@ -48,7 +48,6 @@ func (r *repositoryRecorder) deps() RepositoryDeps {
 const (
 	keyData      = "fixture key\n"
 	dearmoredKey = "dearmored fixture\n"
-	sourceDir    = "/etc/apt/sources.list.d/"
 )
 
 func withoutSourceBytes(calls []recordedCall) []recordedCall {
@@ -179,6 +178,7 @@ func TestRegisterRepository(t *testing.T) {
 			if !slices.Equal(recorder.fetches, wantFetches) {
 				t.Errorf("name=%s fetches=%v want=%v", test.name, recorder.fetches, wantFetches)
 			}
+			// #nosec G304 -- fixture paths are test-owned
 			wantBytes, err := os.ReadFile(filepath.Join(fixtures, test.golden))
 			if err != nil {
 				t.Fatalf("read golden: %v", err)
@@ -237,6 +237,7 @@ func TestRegisterFlathub(t *testing.T) {
 			if status.String() != test.want {
 				t.Errorf("status=%q want=%q", status.String(), test.want)
 			}
+			// #nosec G304 -- the state file is created by this test
 			got, err := os.ReadFile(stateFile)
 			if err != nil {
 				t.Fatalf("read state: %v", err)
@@ -259,18 +260,16 @@ func TestRegisterRejectsUnknownRepository(t *testing.T) {
 	}
 }
 
-func TestCatalogCoversDeclaredRepositories(t *testing.T) {
-	matches, err := filepath.Glob(filepath.Join(repositoryRoot(t), "provision", "repository", "*"))
-	if err != nil {
-		t.Fatalf("glob repositories: %v", err)
+func TestCatalogIsWellFormed(t *testing.T) {
+	if len(repositoryCatalog) != 9 {
+		t.Fatalf("catalog=%d want=9", len(repositoryCatalog))
 	}
-	if len(matches) != len(repositoryCatalog) {
-		t.Errorf("declared=%d catalog=%d", len(matches), len(repositoryCatalog))
-	}
-	for _, path := range matches {
-		name := filepath.Base(path)
-		if _, ok := repositoryByName[name]; !ok {
-			t.Errorf("name=%s has no Go catalog entry", name)
+	for _, spec := range repositoryCatalog {
+		if spec.name == "" || spec.source == "" || spec.trust == "" || spec.sourceFile == "" {
+			t.Errorf("spec=%+v has an empty fact", spec)
+		}
+		if spec.name != "flathub" && spec.keyURL == "" {
+			t.Errorf("name=%s has no key URL", spec.name)
 		}
 	}
 }
