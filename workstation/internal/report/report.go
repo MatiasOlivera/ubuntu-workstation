@@ -1,0 +1,335 @@
+// Package report generates the conformance report tables and their verdict.
+package report
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+const (
+	versionsHeader     = "| Package | Version |\n|---|---|\n"
+	configHeader       = "| Config | Status |\n|---|---|\n"
+	informationalHead  = "\n| Informational | Status |\n|---|---|\n"
+	informationalRows  = "| credential-sync | advisory: interactive vault sign-in |\n| manual-steps | see provision/manual-steps.md |\n"
+	summaryHeader      = "| Area | Defined | Present | Missing | Not verifiable |\n|---|---|---|---|---|\n"
+	informationalCount = 2
+)
+
+// Checkers supplies the version and guard observations for one report run.
+type Checkers struct {
+	Version func(context.Context, string, string) (string, error)
+	Guard   func(context.Context, string, string) (string, error)
+}
+
+// Result is the aggregate line for one report area.
+type Result struct {
+	Area          string
+	Present       int
+	Total         int
+	NotVerifiable int
+	Informational int
+	Missing       []string
+}
+
+// Line renders the result in the format the summary report reads.
+func (r Result) Line() string {
+	return fmt.Sprintf("%s\t%d\t%d\t%d\t%d\t%s\n",
+		r.Area, r.Present, r.Total, r.NotVerifiable, r.Informational, strings.Join(r.Missing, ","))
+}
+
+// Versions writes the version table and appends its aggregate line.
+func Versions(ctx context.Context, root string, checks Checkers, out, results io.Writer) (Result, error) {
+	if _, err := io.WriteString(out, versionsHeader); err != nil {
+		return Result{}, err
+	}
+	rows, err := manifestRows(root)
+	if err != nil {
+		return Result{}, err
+	}
+	area := Result{Area: "apps"}
+	if err := writeVersions(ctx, rows, checks, out, &area); err != nil {
+		return Result{}, err
+	}
+	_, err = io.WriteString(results, area.Line())
+	return area, err
+}
+
+// Config writes the configuration table and appends its aggregate line.
+func Config(ctx context.Context, root string, checks Checkers, out, results io.Writer) (Result, error) {
+	if _, err := io.WriteString(out, configHeader); err != nil {
+		return Result{}, err
+	}
+	rows, err := manifestRows(root)
+	if err != nil {
+		return Result{}, err
+	}
+	area := Result{Area: "config", Informational: informationalCount}
+	if err := writeConfigRows(ctx, rows, checks, out, &area); err != nil {
+		return Result{}, err
+	}
+	if _, err := io.WriteString(out, informationalHead+informationalRows); err != nil {
+		return Result{}, err
+	}
+	_, err = io.WriteString(results, area.Line())
+	return area, err
+}
+
+// Summary writes the verdict derived from aggregate result lines.
+func Summary(out io.Writer, results io.Reader) error {
+	if _, err := io.WriteString(out, summaryHeader); err != nil {
+		return err
+	}
+	areas, missing, err := parseResults(results)
+	if err != nil {
+		return err
+	}
+	if len(areas) == 0 {
+		_, err = io.WriteString(out, "Defined state: NOT REPORTED\n")
+		return err
+	}
+	_, err = io.WriteString(out, verdictLine(areas, missing))
+	return err
+}
+
+// Report writes the complete conformance report to out.
+func Report(ctx context.Context, root string, checks Checkers, out io.Writer) error {
+	var results bytes.Buffer
+	if _, err := Versions(ctx, root, checks, out, &results); err != nil {
+		return err
+	}
+	if _, err := Config(ctx, root, checks, out, &results); err != nil {
+		return err
+	}
+	return Summary(out, &results)
+}
+
+func writeVersions(ctx context.Context, rows []manifestRow, checks Checkers, out io.Writer, area *Result) error {
+	for _, row := range rows {
+		if row.kind != "version" {
+			continue
+		}
+		area.Total++
+		present, err := writeVersionRow(ctx, out, row, checks)
+		if err != nil {
+			return err
+		}
+		if !present {
+			area.Missing = append(area.Missing, row.label)
+			continue
+		}
+		area.Present++
+	}
+	return nil
+}
+
+func writeConfigRows(ctx context.Context, rows []manifestRow, checks Checkers, out io.Writer, area *Result) error {
+	for _, row := range rows {
+		if row.kind != "config" {
+			continue
+		}
+		area.Total++
+		if err := writeConfigRow(ctx, out, row, checks, area); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeVersionRow(ctx context.Context, out io.Writer, row manifestRow, checks Checkers) (bool, error) {
+	value, err := checks.Version(ctx, row.capability, row.checker)
+	version := firstLine(value)
+	if err != nil || version == "" {
+		_, writeErr := fmt.Fprintf(out, "| %s | MISSING |\n", row.label)
+		return false, writeErr
+	}
+	_, err = fmt.Fprintf(out, "| %s | %s |\n", row.label, version)
+	return true, err
+}
+
+func writeConfigRow(ctx context.Context, out io.Writer, row manifestRow, checks Checkers, area *Result) error {
+	value, err := checks.Guard(ctx, row.capability, row.checker)
+	state := firstLine(value)
+	if err != nil && state == "" {
+		state = "MISSING"
+	}
+	switch state {
+	case "PRESENT":
+		area.Present++
+	case "NOT VERIFIABLE":
+		area.NotVerifiable++
+	default:
+		state = "MISSING"
+		area.Missing = append(area.Missing, row.label)
+	}
+	_, err = fmt.Fprintf(out, "| %s | %s |\n", row.label, state)
+	return err
+}
+
+type manifestRow struct {
+	capability string
+	kind       string
+	label      string
+	checker    string
+}
+
+func manifestRows(root string) ([]manifestRow, error) {
+	paths, err := manifestPaths(root)
+	if err != nil {
+		return nil, err
+	}
+	var rows []manifestRow
+	for _, path := range paths {
+		fromFile, err := readManifest(path)
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, fromFile...)
+	}
+	return rows, nil
+}
+
+func manifestPaths(root string) ([]string, error) {
+	patterns := []string{
+		filepath.Join(root, "provision", "application", "*", "report.tsv"),
+		filepath.Join(root, "provision", "task", "*", "report.tsv"),
+	}
+	var paths []string
+	for _, pattern := range patterns {
+		matched, err := filepath.Glob(pattern)
+		if err != nil {
+			return nil, err
+		}
+		paths = append(paths, matched...)
+	}
+	return paths, nil
+}
+
+func readManifest(path string) ([]manifestRow, error) {
+	file, err := os.Open(filepath.Clean(path))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = file.Close() }()
+	tree := filepath.Base(filepath.Dir(filepath.Dir(path)))
+	capability := tree + "/" + filepath.Base(filepath.Dir(path))
+	scanner := bufio.NewScanner(file)
+	var rows []manifestRow
+	for scanner.Scan() {
+		fields := strings.Split(scanner.Text(), "\t")
+		if len(fields) < 3 {
+			continue
+		}
+		if fields[0] != "version" && fields[0] != "config" {
+			continue
+		}
+		rows = append(rows, manifestRow{
+			capability: capability,
+			kind:       fields[0],
+			label:      fields[1],
+			checker:    fields[2],
+		})
+	}
+	return rows, scanner.Err()
+}
+
+func firstLine(value string) string {
+	trimmed := strings.TrimRight(value, "\n")
+	if index := strings.IndexByte(trimmed, '\n'); index >= 0 {
+		return trimmed[:index]
+	}
+	return trimmed
+}
+
+type summaryArea struct {
+	label         string
+	total         int
+	present       int
+	notVerifiable int
+	informational int
+	missing       int
+}
+
+func parseResults(results io.Reader) ([]summaryArea, []string, error) {
+	var areas []summaryArea
+	var missing []string
+	scanner := bufio.NewScanner(results)
+	for scanner.Scan() {
+		fields := strings.Split(scanner.Text(), "\t")
+		area, labels, ok := parseResultLine(fields)
+		if !ok {
+			continue
+		}
+		areas = append(areas, area)
+		if labels != "" {
+			missing = append(missing, strings.Split(labels, ",")...)
+		}
+	}
+	return areas, missing, scanner.Err()
+}
+
+func parseResultLine(fields []string) (summaryArea, string, bool) {
+	if len(fields) < 6 || (fields[0] != "apps" && fields[0] != "config") {
+		return summaryArea{}, "", false
+	}
+	numbers, ok := resultNumbers(fields)
+	if !ok {
+		return summaryArea{}, "", false
+	}
+	label := "Apps and tools"
+	if fields[0] == "config" {
+		label = "Configuration"
+	}
+	missing := numbers[1] - numbers[0]
+	if missing < 0 {
+		missing = 0
+	}
+	return summaryArea{
+		label: label, total: numbers[1], present: numbers[0],
+		notVerifiable: numbers[2], informational: numbers[3], missing: missing,
+	}, fields[5], true
+}
+
+func resultNumbers(fields []string) ([4]int, bool) {
+	var numbers [4]int
+	for i := range numbers {
+		value, err := strconv.Atoi(fields[i+1])
+		if err != nil {
+			return numbers, false
+		}
+		numbers[i] = value
+	}
+	return numbers, true
+}
+
+func verdictLine(areas []summaryArea, missing []string) string {
+	var out strings.Builder
+	for _, area := range areas {
+		writeSummaryRow(&out, area)
+	}
+	if len(missing) > 0 {
+		fmt.Fprintf(&out, "Defined state: INCOMPLETE: %s\n", strings.Join(missing, ", "))
+		return out.String()
+	}
+	present, defined, notVerifiable, informational := 0, 0, 0, 0
+	for _, area := range areas {
+		present += area.present
+		defined += area.total
+		notVerifiable += area.notVerifiable
+		informational += area.informational
+	}
+	fmt.Fprintf(&out, "Defined state: PRESENT (%d/%d automated checks; %d not verifiable; %d informational)\n",
+		present, defined, notVerifiable, informational)
+	return out.String()
+}
+
+func writeSummaryRow(out *strings.Builder, area summaryArea) {
+	fmt.Fprintf(out, "| %s | %d | %d | %d | %d |\n",
+		area.label, area.total, area.present, area.missing, area.notVerifiable)
+}
