@@ -148,12 +148,12 @@ func TestResolveOrdersRepositoryDependencies(t *testing.T) {
 
 func TestResolveRejectsUnknownTarget(t *testing.T) {
 	root := t.TempDir()
-	write(t, root, "provision/application/bun/dependencies.json", declJSON(`"missing"`, ""))
+	write(t, root, "provision/application/bun/dependencies.json", declJSON("", `"missing"`))
 	write(t, root, "provision/application/bun/bun.sh", "")
 
 	_, err := Resolve(root)
 	if err == nil {
-		t.Fatal("Resolve accepted an unknown package")
+		t.Fatal("Resolve accepted an unknown application")
 	}
 	if !strings.Contains(err.Error(), "bun") || !strings.Contains(err.Error(), "missing") {
 		t.Fatalf("error should name owner and target: %v", err)

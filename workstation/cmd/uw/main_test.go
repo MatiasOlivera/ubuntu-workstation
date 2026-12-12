@@ -68,7 +68,7 @@ func TestHelpListsCommands(t *testing.T) {
 	if stderr != "" {
 		t.Errorf("help stderr = %q, want empty", stderr)
 	}
-	for _, command := range []string{"install", "post-install", "register", "help"} {
+	for _, command := range []string{"install", "post-install", "register", "package install", "help"} {
 		if !strings.Contains(stdout, command) {
 			t.Errorf("help output missing %q: %q", command, stdout)
 		}
@@ -395,6 +395,17 @@ func writeDataAt(t *testing.T, path, body string) {
 	}
 }
 
+func logInstall(t *testing.T, path, line string) error {
+	t.Helper()
+	entry, err := os.OpenFile(filepath.Clean(path), os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o600)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = entry.Close() }()
+	_, err = fmt.Fprintln(entry, line)
+	return err
+}
+
 func TestHelpListsDependencyCommand(t *testing.T) {
 	exe, _ := cliAt(t)
 
@@ -410,13 +421,14 @@ func TestHelpListsDependencyCommand(t *testing.T) {
 func TestDependencyInstallRunsLeavesInGraphOrder(t *testing.T) {
 	exe, provisionDir := cliAt(t)
 	log := filepath.Join(t.TempDir(), "order")
-	writeScriptAt(t, filepath.Join(provisionDir, "package", "unzip", "unzip.sh"), "printf 'unzip\\n' >> "+log+"\n")
 	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs", "obs.sh"), "printf 'obs\\n' >> "+log+"\n")
 	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "obs-plugins.sh"), "printf 'plugins\\n' >> "+log+"\n")
 	writeDataAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "dependencies.json"),
 		`{"dependsOn":{"package":["unzip"],"application":["obs"]}}`)
 
-	code, _, stderr := invoke([]string{"dependency", "install"}, exe, "")
+	code, _, stderr := invokeWith([]string{"dependency", "install"}, exe, "", func(c *command.Context) {
+		c.Install = func(_ context.Context, name string) error { return logInstall(t, log, name) }
+	})
 	if code != 0 {
 		t.Fatalf("dependency install exit = %d, stderr = %q", code, stderr)
 	}
@@ -510,16 +522,51 @@ func TestRegisterCommandRejectsBadArguments(t *testing.T) {
 	}
 }
 
+func TestPackageCommandUsesInjectedRegistry(t *testing.T) {
+	exe, _ := cliAt(t)
+	var got []string
+	code, _, stderr := invokeWith([]string{"package", "install", "unzip"}, exe, "", func(c *command.Context) {
+		c.Install = func(_ context.Context, name string) error {
+			got = append(got, name)
+			return nil
+		}
+	})
+	if code != 0 {
+		t.Fatalf("package install exit = %d, stderr = %q", code, stderr)
+	}
+	if !slices.Equal(got, []string{"unzip"}) {
+		t.Errorf("installed=%v want=[unzip]", got)
+	}
+}
+
+func TestPackageCommandRejectsBadArguments(t *testing.T) {
+	exe, _ := cliAt(t)
+	for _, args := range [][]string{
+		{"package"}, {"package", "install"}, {"package", "register", "unzip"}, {"package", "install", "one", "two"},
+	} {
+		code, _, _ := invoke(args, exe, "")
+		if code != 2 {
+			t.Errorf("args=%v exit=%d want=2", args, code)
+		}
+	}
+}
+
 func TestInstallSatisfiesDependenciesBeforeThePhase(t *testing.T) {
 	exe, provisionDir := cliAt(t)
 	log := filepath.Join(t.TempDir(), "order")
-	writeScriptAt(t, filepath.Join(provisionDir, "package", "unzip", "unzip.sh"), "printf 'dependency\\n' >> "+log+"\n")
 	writeDataAt(t, filepath.Join(provisionDir, "application", "bun", "dependencies.json"),
 		`{"dependsOn":{"package":["unzip"]}}`)
 	writePhase(t, provisionDir, "install",
 		"printf 'marker=%s\\n' \"${UW_DEPENDENCIES_SATISFIED:-}\" >> "+log+"\nprintf 'phase\\n' >> "+log+"\n")
 
-	code, _, stderr := invoke([]string{"install"}, exe, "")
+	code, _, stderr := invokeWith([]string{"install"}, exe, "", func(c *command.Context) {
+		c.Install = func(_ context.Context, name string) error {
+			if name != "unzip" {
+				return fmt.Errorf("unexpected package %s", name)
+			}
+			return logInstall(t, log, "dependency")
+		}
+	})
 	if code != 0 {
 		t.Fatalf("install exit = %d, stderr = %q", code, stderr)
 	}
