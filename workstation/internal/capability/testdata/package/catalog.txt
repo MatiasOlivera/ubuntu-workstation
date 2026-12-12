@@ -1,0 +1,13 @@
+build_essential	build-essential
+ca_certificates	ca-certificates
+file	file
+flatpak	flatpak
+fontconfig	fontconfig
+fonts_firacode	fonts-firacode
+gnome_software_plugin_flatpak	gnome-software-plugin-flatpak
+libglib2_0_bin	libglib2.0-bin
+minisign	minisign
+procps	procps
+unzip	unzip
+util_linux_extra	util-linux-extra
+ydotool	ydotool

@@ -17,6 +17,7 @@ type Registry struct {
 	check    func(context.Context, string, string) (string, error)
 	out      io.Writer
 	repoDeps RepositoryDeps
+	pkgDeps  PackageDeps
 }
 
 // New returns a registry rooted at root that uses the temporary legacy bridge.
@@ -34,6 +35,10 @@ func New(root string) Registry {
 			Facts: func(ctx context.Context) (string, string, error) {
 				return repositoryFacts(ctx, run)
 			},
+		},
+		pkgDeps: PackageDeps{
+			Status:  packageStatus,
+			Install: packageInstall,
 		},
 	}
 }
@@ -53,6 +58,12 @@ func (r Registry) WithOutput(w io.Writer) Registry {
 // WithRepositoryDeps returns a registry whose registrations use deps.
 func (r Registry) WithRepositoryDeps(deps RepositoryDeps) Registry {
 	r.repoDeps = deps
+	return r
+}
+
+// WithPackageDeps returns a registry whose package installs use deps.
+func (r Registry) WithPackageDeps(deps PackageDeps) Registry {
+	r.pkgDeps = deps
 	return r
 }
 
