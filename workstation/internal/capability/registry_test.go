@@ -151,6 +151,42 @@ func readCheckerNames(path, tree string) ([]string, error) {
 	return keys, scanner.Err()
 }
 
+func TestRepositoryRoutesHaveOneImplementation(t *testing.T) {
+	root := repositoryRoot(t)
+	matches, err := filepath.Glob(filepath.Join(root, "provision", "repository", "*"))
+	if err != nil {
+		t.Fatalf("glob repositories: %v", err)
+	}
+	if len(matches) == 0 {
+		t.Fatal("no repositories declared")
+	}
+	for _, path := range matches {
+		name := filepath.Base(path)
+		_, hasGo := repositoryByName[name]
+		_, statErr := os.Stat(filepath.Join(path, name+".sh"))
+		hasLegacy := statErr == nil
+		if hasLegacy && hasGo {
+			t.Errorf("repository=%s has both a Go route and a legacy script", name)
+		}
+		if !hasLegacy && !hasGo {
+			t.Errorf("repository=%s has no implementation", name)
+		}
+	}
+	for name := range repositoryByName {
+		path := filepath.Join(root, "provision", "repository", name, name+".sh")
+		if _, err := os.Stat(path); err == nil {
+			t.Errorf("repository=%s still has a legacy script", name)
+		}
+	}
+	scripts, err := filepath.Glob(filepath.Join(root, "provision", "repository", "*", "*.sh"))
+	if err != nil {
+		t.Fatalf("glob legacy scripts: %v", err)
+	}
+	if len(scripts) != 0 {
+		t.Errorf("legacy repository scripts remain: %v", scripts)
+	}
+}
+
 func TestDomainPackagesDoNotImportBridge(t *testing.T) {
 	root := filepath.Join(repositoryRoot(t), "workstation", "internal")
 	domain := []string{"app", "artifact", "checksums", "dependency", "integrity", "metadata", "repository", "resolve", "task"}
