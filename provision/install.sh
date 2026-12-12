@@ -22,7 +22,6 @@ SCRIPT_DIR=$(dirname "$0")
 
 APPLICATION_DIR="$SCRIPT_DIR/application"
 
-REPOSITORY_DIR="$SCRIPT_DIR/repository"
 export DOTFILES_DIR="$SCRIPT_DIR/../dotfiles"
 
 # ponytail: SECONDS wall-clock per step, no external profiler.
@@ -34,16 +33,6 @@ if [[ -n ${OBSERVABILITY_RECORD_DIR:-} ]]; then
 		printf 'warning: e2e observability initialization failed\n' >&2
 	observability_phase_begin install.sh
 fi
-
-source "$REPOSITORY_DIR/chrome/chrome.sh"
-source "$REPOSITORY_DIR/cursor/cursor.sh"
-source "$REPOSITORY_DIR/docker/docker.sh"
-source "$REPOSITORY_DIR/fsearch/fsearch.sh"
-source "$REPOSITORY_DIR/github-cli/github-cli.sh"
-source "$REPOSITORY_DIR/spotify/spotify.sh"
-source "$REPOSITORY_DIR/vscode/vscode.sh"
-source "$REPOSITORY_DIR/beekeeper-studio/beekeeper-studio.sh"
-source "$REPOSITORY_DIR/flathub/flathub.sh"
 
 source "$APPLICATION_DIR/make/make.sh"
 source "$APPLICATION_DIR/curl/curl.sh"
@@ -104,7 +93,12 @@ source "$SCRIPT_DIR/task/git-identity/git-identity.sh"
 step install_make
 step install_curl
 step install_chezmoi
-step register_flathub
+UW_FLATHUB_STATE_FILE="$(mktemp "${TMPDIR:-/tmp}/uw-flathub.XXXXXX")"
+printf '1' >"$UW_FLATHUB_STATE_FILE"
+step register_flathub "$SCRIPT_DIR/../uw" register flathub
+FLATHUB_AVAILABLE="$(cat "$UW_FLATHUB_STATE_FILE")"
+export FLATHUB_AVAILABLE
+rm -f "$UW_FLATHUB_STATE_FILE"
 step install_flatpak
 step install_pulseaudio_utils
 step install_fuse
@@ -114,14 +108,14 @@ step install_pipx
 step install_keyring
 
 # Repositories (apt sources only, no installs, no apt update)
-step register_fsearch
-step register_spotify
-step register_chrome
-step register_cursor
-step register_vscode
-step register_docker
-step register_beekeeper_studio
-step register_github_cli
+step register_fsearch "$SCRIPT_DIR/../uw" register fsearch
+step register_spotify "$SCRIPT_DIR/../uw" register spotify
+step register_chrome "$SCRIPT_DIR/../uw" register chrome
+step register_cursor "$SCRIPT_DIR/../uw" register cursor
+step register_vscode "$SCRIPT_DIR/../uw" register vscode
+step register_docker "$SCRIPT_DIR/../uw" register docker
+step register_beekeeper_studio "$SCRIPT_DIR/../uw" register beekeeper-studio
+step register_github_cli "$SCRIPT_DIR/../uw" register github-cli
 
 # Single update covering all repositories above.
 step apt_update sudo apt update

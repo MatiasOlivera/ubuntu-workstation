@@ -5,8 +5,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,8 +40,21 @@ func writePhase(t *testing.T, provisionDir, name, body string) {
 }
 
 func invoke(args []string, exe, stdin string) (code int, stdout, stderr string) {
+	return invokeWith(args, exe, stdin, nil)
+}
+
+func invokeWith(args []string, exe, stdin string, setup func(*command.Context)) (code int, stdout, stderr string) {
 	var out, errOut bytes.Buffer
-	code = run(args, exe, strings.NewReader(stdin), &out, &errOut)
+	c := command.Context{
+		Exe:    exe,
+		Stdin:  strings.NewReader(stdin),
+		Stdout: &out,
+		Stderr: &errOut,
+	}
+	if setup != nil {
+		setup(&c)
+	}
+	code = command.Dispatch(context.Background(), c, args)
 	return code, out.String(), errOut.String()
 }
 
@@ -53,7 +68,7 @@ func TestHelpListsCommands(t *testing.T) {
 	if stderr != "" {
 		t.Errorf("help stderr = %q, want empty", stderr)
 	}
-	for _, command := range []string{"install", "post-install", "help"} {
+	for _, command := range []string{"install", "post-install", "register", "help"} {
 		if !strings.Contains(stdout, command) {
 			t.Errorf("help output missing %q: %q", command, stdout)
 		}
@@ -418,7 +433,6 @@ func TestDependencyInstallRegistersRepositoryBeforeApplication(t *testing.T) {
 	exe, provisionDir := cliAt(t)
 	log := filepath.Join(t.TempDir(), "order")
 	writeScriptAt(t, filepath.Join(provisionDir, "application", "flatpak", "flatpak.sh"), "printf 'flatpak:%s\\n' \"$1\" >> "+log+"\n")
-	writeScriptAt(t, filepath.Join(provisionDir, "repository", "flathub", "flathub.sh"), "printf 'flathub:%s\\n' \"$1\" >> "+log+"\n")
 	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs", "obs.sh"), "printf 'obs:%s\\n' \"$1\" >> "+log+"\n")
 	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "obs-plugins.sh"), "printf 'plugins:%s\\n' \"$1\" >> "+log+"\n")
 	writeDataAt(t, filepath.Join(provisionDir, "repository", "flathub", "dependencies.json"),
@@ -428,7 +442,21 @@ func TestDependencyInstallRegistersRepositoryBeforeApplication(t *testing.T) {
 	writeDataAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "dependencies.json"),
 		`{"dependsOn":{"application":["obs"]}}`)
 
-	code, _, stderr := invoke([]string{"dependency", "install"}, exe, "")
+	register := func(ctx context.Context, name string) error {
+		if name != "flathub" {
+			return fmt.Errorf("unexpected repository %s", name)
+		}
+		entry, err := os.OpenFile(filepath.Clean(log), os.O_APPEND|os.O_WRONLY, 0o600)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = entry.Close() }()
+		_, err = fmt.Fprintln(entry, "flathub:register")
+		return err
+	}
+	code, _, stderr := invokeWith([]string{"dependency", "install"}, exe, "", func(c *command.Context) {
+		c.Register = register
+	})
 	if code != 0 {
 		t.Fatalf("dependency install exit = %d, stderr = %q", code, stderr)
 	}
@@ -452,6 +480,33 @@ func TestDependencyInstallFailsOnUnknownTarget(t *testing.T) {
 	}
 	if !strings.Contains(stderr, "missing") {
 		t.Fatalf("stderr should name the missing package: %q", stderr)
+	}
+}
+
+func TestRegisterCommandUsesInjectedRegistry(t *testing.T) {
+	exe, _ := cliAt(t)
+	var got []string
+	code, _, stderr := invokeWith([]string{"register", "flathub"}, exe, "", func(c *command.Context) {
+		c.Register = func(_ context.Context, name string) error {
+			got = append(got, name)
+			return nil
+		}
+	})
+	if code != 0 {
+		t.Fatalf("register exit = %d, stderr = %q", code, stderr)
+	}
+	if !slices.Equal(got, []string{"flathub"}) {
+		t.Errorf("registered=%v want=[flathub]", got)
+	}
+}
+
+func TestRegisterCommandRejectsBadArguments(t *testing.T) {
+	exe, _ := cliAt(t)
+	for _, args := range [][]string{{"register"}, {"register", "one", "two"}} {
+		code, _, _ := invoke(args, exe, "")
+		if code != 2 {
+			t.Errorf("args=%v exit=%d want=2", args, code)
+		}
 	}
 }
 

@@ -64,7 +64,7 @@ application.
   See `0007-artifact-integrity-source-priority.md` in `docs/decisions/`.
 
 - Single-purpose script defining one `install_<pkg>()` or `config_<pkg>()`.
-- **Adding an apt source**: define `install_<pkg>_repository()` separately in `provision/repository/<repo>/` — sources/keys only, **no** `apt update`, no installs. Wired into the repositories phase so the single `apt update` in `install.sh` covers it. Overwrite the `.sources` file (never append) for rerun-safety (see `provision/repository/docker/docker.sh`).
+- **Adding an apt source**: add a repository entry to the catalog in `workstation/internal/capability/repository.go` and a `register <name>` step in `provision/install.sh` — sources/keys only, **no** `apt update`, no installs. The single `apt update` in `install.sh` covers it, and the source file is overwritten (never appended) for rerun-safety.
 - **Heavy install**: define `<stem>_version()` — fast, exit 0 iff installed, exactly one output line — as the single source of truth. Gate the install step on it:
   ```bash
   install_<pkg>() {
