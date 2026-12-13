@@ -35,6 +35,8 @@ Commands:
   v2-install       Run the install phase through the new contract path
   register <name>  Register a package repository
   package install <name>  Install a support package
+  task apply <name> [--force [item ...]]  Apply a task capability
+  task guard <name>  Report a task guard state
   report           Show the conformance report
   help             Show this help
 `
@@ -42,15 +44,17 @@ Commands:
 // Context carries the streams, injected fetch, tasks and environment for one
 // command invocation.
 type Context struct {
-	Exe      string
-	Stdin    io.Reader
-	Stdout   io.Writer
-	Stderr   io.Writer
-	Fetch    func(context.Context, string) ([]byte, error)
-	Register func(context.Context, string) error
-	Install  func(context.Context, string) error
-	Tasks    []task.Task
-	Env      []string
+	Exe       string
+	Stdin     io.Reader
+	Stdout    io.Writer
+	Stderr    io.Writer
+	Fetch     func(context.Context, string) ([]byte, error)
+	Register  func(context.Context, string) error
+	Install   func(context.Context, string) error
+	ApplyTask func(context.Context, string, bool, []string) error
+	GuardTask func(context.Context, string) (string, error)
+	Tasks     []task.Task
+	Env       []string
 }
 
 type resolved struct {
@@ -102,6 +106,8 @@ func dispatchLeaf(ctx context.Context, c Context, args []string) (int, bool) {
 		return registerCommand(ctx, c, args), true
 	case "package":
 		return packageCommand(ctx, c, args), true
+	case "task":
+		return taskCommand(ctx, c, args), true
 	default:
 		return 0, false
 	}
@@ -117,10 +123,14 @@ func usageError(w io.Writer) int {
 // fail reports a diagnostic and returns the failure status; a write error is
 // also a failure.
 func fail(w io.Writer, format string, args ...any) int {
+	return failWith(w, 1, format, args...)
+}
+
+func failWith(w io.Writer, code int, format string, args ...any) int {
 	if _, err := fmt.Fprintf(w, format, args...); err != nil {
 		return 1
 	}
-	return 1
+	return code
 }
 
 func helpCommand(c Context, args []string) int {
@@ -196,6 +206,76 @@ func installPackage(ctx context.Context, c Context, name string) error {
 	}
 	registry := capability.New(filepath.Dir(c.Exe)).WithOutput(c.Stdout)
 	return registry.Install(ctx, name)
+}
+
+func taskCommand(ctx context.Context, c Context, args []string) int {
+	if len(args) < 3 {
+		return usageError(c.Stderr)
+	}
+	switch args[1] {
+	case "apply":
+		return taskApplyCommand(ctx, c, args)
+	case "guard":
+		return taskGuardCommand(ctx, c, args)
+	default:
+		return usageError(c.Stderr)
+	}
+}
+
+func taskGuardCommand(ctx context.Context, c Context, args []string) int {
+	if len(args) != 3 {
+		return usageError(c.Stderr)
+	}
+	state, err := guardTask(ctx, c, args[2])
+	if err != nil {
+		return fail(c.Stderr, "error: task guard: %v\n", err)
+	}
+	if _, err := fmt.Fprint(c.Stdout, state); err != nil {
+		return 1
+	}
+	return 0
+}
+
+func taskApplyCommand(ctx context.Context, c Context, args []string) int {
+	force, items, ok := taskApplyArgs(args[3:])
+	if !ok {
+		return usageError(c.Stderr)
+	}
+	if err := applyTask(ctx, c, args[2], force, items); err != nil {
+		code := 1
+		if errors.Is(err, capability.ErrTaskUsage) {
+			code = 2
+		}
+		return failWith(c.Stderr, code, "error: task apply: %v\n", err)
+	}
+	return 0
+}
+
+func taskApplyArgs(args []string) (bool, []string, bool) {
+	if len(args) == 0 {
+		return false, nil, true
+	}
+	if args[0] != "--force" && args[0] != "-f" {
+		return false, nil, false
+	}
+	return true, args[1:], true
+}
+
+func applyTask(ctx context.Context, c Context, name string, force bool, items []string) error {
+	if c.ApplyTask != nil {
+		return c.ApplyTask(ctx, name, force, items)
+	}
+	registry := capability.New(filepath.Dir(c.Exe)).
+		WithOutput(c.Stdout).WithErrorOutput(c.Stderr).WithInput(c.Stdin)
+	return registry.Apply(ctx, name, force, items...)
+}
+
+func guardTask(ctx context.Context, c Context, name string) (string, error) {
+	if c.GuardTask != nil {
+		return c.GuardTask(ctx, name)
+	}
+	registry := capability.New(filepath.Dir(c.Exe)).WithOutput(c.Stdout).WithErrorOutput(c.Stderr)
+	return registry.Guard(ctx, "task/"+name, "task_guard")
 }
 
 func reportCommand(ctx context.Context, c Context, args []string) int {
