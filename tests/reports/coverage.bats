@@ -10,6 +10,10 @@ steps() {
 		awk '{print $2}' | sort -u
 }
 
+go_task() {
+	grep -Fq "\"$1\"" "$ROOT/workstation/internal/capability/task.go"
+}
+
 @test 'every installed application has a version check in the report' {
 	local step name
 	while IFS= read -r step; do
@@ -45,7 +49,8 @@ steps() {
 	while IFS= read -r step; do
 		[[ $step == apply_* ]] || continue
 		name=${step#apply_}
-		if ! grep -RqE "^${name}_guard\(\)" "$ROOT/provision" --include='*.sh'; then
+		if ! go_task "${name//_/-}" &&
+			! grep -RqE "^${name}_guard\(\)" "$ROOT/provision" --include='*.sh'; then
 			printf 'no status function for %s\n' "$step" >&2
 			exit 1
 		fi

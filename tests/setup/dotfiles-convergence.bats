@@ -79,5 +79,7 @@ teardown() {
 }
 
 @test 'the chezmoi step applies dotfiles with --force' {
-	grep -qF 'chezmoi apply --force --source' "$ROOT/provision/task/dotfiles/dotfiles.sh" || diagnose 'chezmoi step: missing --force on the apply command'
+	grep -qF '"chezmoi", "apply", "--force", "--source"' \
+		"$ROOT/workstation/internal/capability/task.go" ||
+		diagnose 'chezmoi step: missing --force on the Go apply command'
 }

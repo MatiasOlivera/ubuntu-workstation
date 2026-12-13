@@ -17,7 +17,11 @@ import (
 
 // goRoutes records checkers with a Go implementation; a stage flips a checker
 // by adding it here and deleting its legacy script in the same change.
-var goRoutes = map[string]bool{}
+var goRoutes = map[string]bool{
+	"task/credential-sync/credential_sync_guard": true,
+	"task/dotfiles/dotfiles_guard":               true,
+	"task/git-identity/git_identity_guard":       true,
+}
 
 func repositoryRoot(t *testing.T) string {
 	t.Helper()
@@ -199,6 +203,23 @@ func TestPackageRoutesHaveOneImplementation(t *testing.T) {
 	for name := range packageCatalogFixture(t) {
 		if _, ok := packageByName[name]; !ok {
 			t.Errorf("package=%s has no Go route", name)
+		}
+	}
+}
+
+func TestTaskRoutesHaveOneImplementation(t *testing.T) {
+	root := repositoryRoot(t)
+	scripts, err := filepath.Glob(filepath.Join(root, "provision", "task", "*", "*.sh"))
+	if err != nil {
+		t.Fatalf("glob task scripts: %v", err)
+	}
+	if len(scripts) != 0 {
+		t.Errorf("legacy task scripts remain: %v", scripts)
+	}
+	for name := range taskByName {
+		manifest := filepath.Join(root, "provision", "task", name, "report.tsv")
+		if _, err := os.Stat(manifest); err != nil {
+			t.Errorf("task=%s has no report manifest: %v", name, err)
 		}
 	}
 }
