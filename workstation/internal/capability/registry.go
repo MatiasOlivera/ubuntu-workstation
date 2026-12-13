@@ -22,6 +22,7 @@ type Registry struct {
 	repoDeps RepositoryDeps
 	pkgDeps  PackageDeps
 	taskDeps TaskDeps
+	appDeps  AppDeps
 }
 
 // New returns a registry rooted at root that uses the temporary legacy bridge.
@@ -36,6 +37,7 @@ func New(root string) Registry {
 		errOut:   os.Stderr,
 		in:       os.Stdin,
 		taskDeps: defaultTaskDeps(),
+		appDeps:  defaultAppDeps(),
 		repoDeps: RepositoryDeps{
 			Run:   run,
 			Fetch: repositoryFetch,
@@ -92,14 +94,45 @@ func (r Registry) WithPackageDeps(deps PackageDeps) Registry {
 	return r
 }
 
+// WithAppDeps returns a registry whose application capabilities use deps.
+func (r Registry) WithAppDeps(deps AppDeps) Registry {
+	r.appDeps = deps
+	return r
+}
+
 // Version reports the installed version of a capability.
 func (r Registry) Version(ctx context.Context, capability, checker string) (string, error) {
+	if v, ok, err := r.appVersionLine(ctx, capability); ok {
+		return v, err
+	}
 	return r.check(ctx, capability, checker)
 }
 
-// Guard reports the current guard state of a capability. Migrated tasks use
-// their Go implementation; unmigrated capabilities use the legacy bridge.
+func (r Registry) appVersionLine(ctx context.Context, capability string) (string, bool, error) {
+	name, ok := strings.CutPrefix(capability, "application/")
+	if !ok {
+		return "", false, nil
+	}
+	spec, ok := applicationByName[name]
+	if !ok {
+		return "", false, nil
+	}
+	v, err := spec.version(ctx, r)
+	if err != nil {
+		return "", true, err
+	}
+	if v != "" && !strings.HasSuffix(v, "\n") {
+		v += "\n"
+	}
+	return v, true, nil
+}
+
+// Guard reports the current guard state of a capability. Migrated tasks and
+// applications use their Go implementation; unmigrated capabilities use the legacy bridge.
 func (r Registry) Guard(ctx context.Context, capability, checker string) (string, error) {
+	if state, ok, err := r.appGuardLine(ctx, capability); ok {
+		return state, err
+	}
 	name, ok := strings.CutPrefix(capability, "task/")
 	if !ok {
 		return r.check(ctx, capability, checker)
@@ -113,4 +146,20 @@ func (r Registry) Guard(ctx context.Context, capability, checker string) (string
 		return "", err
 	}
 	return string(result) + "\n", nil
+}
+
+func (r Registry) appGuardLine(ctx context.Context, capability string) (string, bool, error) {
+	name, ok := strings.CutPrefix(capability, "application/")
+	if !ok {
+		return "", false, nil
+	}
+	spec, ok := applicationByName[name]
+	if !ok || spec.guard == nil {
+		return "", false, nil
+	}
+	result, err := spec.guard(ctx, r)
+	if err != nil {
+		return "", true, err
+	}
+	return string(result) + "\n", true, nil
 }
