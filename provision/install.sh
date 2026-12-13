@@ -85,9 +85,6 @@ source "$APPLICATION_DIR/ollama/ollama.sh"
 source "$APPLICATION_DIR/homebrew/homebrew.sh"
 source "$APPLICATION_DIR/bitwarden-cli/bitwarden-cli.sh"
 source "$APPLICATION_DIR/copilot/copilot.sh"
-source "$SCRIPT_DIR/task/credential-sync/credential-sync.sh"
-source "$SCRIPT_DIR/task/dotfiles/dotfiles.sh"
-source "$SCRIPT_DIR/task/git-identity/git-identity.sh"
 
 # Essentials
 step install_make
@@ -164,12 +161,12 @@ step install_homebrew
 step install_bitwarden_cli
 step install_copilot
 
-step apply_git_identity
-step apply_dotfiles
+step apply_git_identity "$SCRIPT_DIR/../uw" task apply git-identity
+step apply_dotfiles "$SCRIPT_DIR/../uw" task apply dotfiles
 
 # Interactive when secrets are missing, silent skip otherwise; never fails
 # a non-interactive run (reports pending and exits 0).
-advisory_step apply_credential_sync
+advisory_step apply_credential_sync "$SCRIPT_DIR/../uw" task apply credential-sync
 
 step report "$SCRIPT_DIR/../uw" report
 

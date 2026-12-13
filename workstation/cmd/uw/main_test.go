@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/capability"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/command"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/task"
 )
@@ -68,7 +70,7 @@ func TestHelpListsCommands(t *testing.T) {
 	if stderr != "" {
 		t.Errorf("help stderr = %q, want empty", stderr)
 	}
-	for _, command := range []string{"install", "post-install", "register", "package install", "help"} {
+	for _, command := range []string{"install", "post-install", "register", "package install", "task apply", "task guard", "help"} {
 		if !strings.Contains(stdout, command) {
 			t.Errorf("help output missing %q: %q", command, stdout)
 		}
@@ -548,6 +550,117 @@ func TestPackageCommandRejectsBadArguments(t *testing.T) {
 		if code != 2 {
 			t.Errorf("args=%v exit=%d want=2", args, code)
 		}
+	}
+}
+
+func TestTaskApplyUsesInjectedRegistry(t *testing.T) {
+	exe, _ := cliAt(t)
+	tests := []struct {
+		name      string
+		args      []string
+		wantName  string
+		wantForce bool
+		wantItems []string
+	}{
+		{
+			name:     "plain apply",
+			args:     []string{"task", "apply", "dotfiles"},
+			wantName: "dotfiles",
+		},
+		{
+			name:      "force with selected items",
+			args:      []string{"task", "apply", "credential-sync", "--force", "KILO_API_KEY", "SOFA_API_KEY"},
+			wantName:  "credential-sync",
+			wantForce: true,
+			wantItems: []string{"KILO_API_KEY", "SOFA_API_KEY"},
+		},
+		{
+			name:      "short force flag",
+			args:      []string{"task", "apply", "credential-sync", "-f"},
+			wantName:  "credential-sync",
+			wantForce: true,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var gotName string
+			var gotForce bool
+			var gotItems []string
+			code, _, stderr := invokeWith(tc.args, exe, "", func(c *command.Context) {
+				c.ApplyTask = func(_ context.Context, name string, force bool, items []string) error {
+					gotName, gotForce, gotItems = name, force, items
+					return nil
+				}
+			})
+			if code != 0 || stderr != "" {
+				t.Fatalf("exit=%d stderr=%q", code, stderr)
+			}
+			if gotName != tc.wantName || gotForce != tc.wantForce || !slices.Equal(gotItems, tc.wantItems) {
+				t.Errorf("apply=(%q, %v, %v) want=(%q, %v, %v)",
+					gotName, gotForce, gotItems, tc.wantName, tc.wantForce, tc.wantItems)
+			}
+		})
+	}
+}
+
+func TestTaskGuardUsesInjectedRegistry(t *testing.T) {
+	exe, _ := cliAt(t)
+	var gotName string
+	code, stdout, stderr := invokeWith([]string{"task", "guard", "dotfiles"}, exe, "", func(c *command.Context) {
+		c.GuardTask = func(_ context.Context, name string) (string, error) {
+			gotName = name
+			return "PRESENT\n", nil
+		}
+	})
+	if code != 0 || stderr != "" {
+		t.Fatalf("exit=%d stderr=%q", code, stderr)
+	}
+	if gotName != "dotfiles" {
+		t.Errorf("guard name=%q want dotfiles", gotName)
+	}
+	if stdout != "PRESENT\n" {
+		t.Errorf("stdout=%q want PRESENT", stdout)
+	}
+}
+
+func TestTaskCommandRejectsBadArguments(t *testing.T) {
+	exe, _ := cliAt(t)
+	for _, args := range [][]string{
+		{"task"},
+		{"task", "apply"},
+		{"task", "guard"},
+		{"task", "guard", "one", "two"},
+		{"task", "bogus", "dotfiles"},
+		{"task", "apply", "credential-sync", "KILO_API_KEY"},
+	} {
+		code, _, _ := invoke(args, exe, "")
+		if code != 2 {
+			t.Errorf("args=%v exit=%d want=2", args, code)
+		}
+	}
+}
+
+func TestTaskApplyReportsUsageErrorWithStatusTwo(t *testing.T) {
+	exe, _ := cliAt(t)
+	code, _, stderr := invokeWith([]string{"task", "apply", "credential-sync"}, exe, "", func(c *command.Context) {
+		c.ApplyTask = func(context.Context, string, bool, []string) error {
+			return fmt.Errorf("wrap: %w", capability.ErrTaskUsage)
+		}
+	})
+	if code != 2 || !strings.Contains(stderr, "task usage") {
+		t.Fatalf("exit=%d stderr=%q want status 2 and task usage", code, stderr)
+	}
+}
+
+func TestTaskApplyReportsFailure(t *testing.T) {
+	exe, _ := cliAt(t)
+	code, _, stderr := invokeWith([]string{"task", "apply", "dotfiles"}, exe, "", func(c *command.Context) {
+		c.ApplyTask = func(context.Context, string, bool, []string) error {
+			return errors.New("chezmoi failed")
+		}
+	})
+	if code != 1 || !strings.Contains(stderr, "chezmoi failed") {
+		t.Fatalf("exit=%d stderr=%q want status 1 and cause", code, stderr)
 	}
 }
 

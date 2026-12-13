@@ -30,7 +30,7 @@ an agent MUST obey when diagnosing or changing anything credential-related.
    anything else; an env var empty in every shell means the login keyring
    isn't unlocking — MUST check unlock before touching stored values.
 2. MUST treat `SECRETS_MAP` at the top of
-   `provision/task/credential-sync/credential-sync.sh` as the registry of covered secrets.
+   `workstation/internal/capability/task.go` (`secretsMap`) as the registry of covered secrets.
    MUST add new secrets there. MUST NOT keep a per-service list in prose —
    it would be a second source of truth churning on every addition.
 3. MUST keep the hybrid rule from
@@ -40,11 +40,12 @@ an agent MUST obey when diagnosing or changing anything credential-related.
    names are safe to commit, values never are.
 4. MUST bridge secrets via stdin (`bw get password <item> | secret-tool
    store ...`), never as command arguments, so values stay out of shell
-   history. SHOULD prefer the re-runnable script over the manual path.
-5. MUST rotate with `--force` (`credential-sync.sh --force [item ...]`):
+   history. SHOULD prefer the re-runnable CLI command over the manual path.
+5. MUST rotate with `--force` (`uw task apply credential-sync --force
+   [item ...]`, in a terminal):
    a plain re-run skips entries already stored, so without the flag a
    revoked value stays in place. MUST re-run any host-only literal-token
    wiring after rotation — it does not follow the Keyring automatically.
 6. MUST verify after every change with the consumer's own check (runbook's
    worked example) in a new shell, and MUST keep `tests/test.sh` green when
-   touching the script (see the `run-tests` skill for the loop).
+   touching the task (see the `run-tests` skill for the loop).

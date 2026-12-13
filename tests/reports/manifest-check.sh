@@ -52,6 +52,14 @@ for tree in application task; do
 					break
 				fi
 			done
+			# Tasks migrated to Go keep their manifest rows but no shell guard.
+			cap=$(basename "$cap_dir")
+			if ((declared == 0)) && [[ $tree == task ]] &&
+				[[ $checker == "${cap//-/_}_guard" ]] &&
+				grep -Fq "\"$cap\"" \
+					"$root/workstation/internal/capability/task.go"; then
+				declared=1
+			fi
 			if ((declared == 0)); then
 				fail "$manifest:$lineno: checker not declared in its capability: $checker"
 			fi

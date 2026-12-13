@@ -62,9 +62,10 @@ Per-consumer config wiring stays in chezmoi-managed files, never here.
 ## Rotation (on expiry or any leak suspicion)
 
 1. Create the new credential, update the Bitwarden item.
-2. Re-sync the Keyring with `bash provision/task/credential-sync/credential-sync.sh --force
-   <item>` — a plain re-run skips entries already stored, so without the
-   flag the revoked value stays. Re-run any host-only literal-token wiring
+2. Re-sync the Keyring in a terminal with
+   `uw task apply credential-sync --force <item>` — a plain re-run skips
+   entries already stored, so without the flag the revoked value stays.
+   Re-run any host-only literal-token wiring
    the consumer needs (it does not follow the Keyring automatically).
 3. Open a new shell, re-run that consumer's verification. Revoke the old
    credential on the provider side.

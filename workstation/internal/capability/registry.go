@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"strings"
 )
 
 // ErrInvalidChecker signals a checker name that cannot be a shell function.
@@ -16,8 +17,11 @@ type Registry struct {
 	Root     string
 	check    func(context.Context, string, string) (string, error)
 	out      io.Writer
+	errOut   io.Writer
+	in       io.Reader
 	repoDeps RepositoryDeps
 	pkgDeps  PackageDeps
+	taskDeps TaskDeps
 }
 
 // New returns a registry rooted at root that uses the temporary legacy bridge.
@@ -28,7 +32,10 @@ func New(root string) Registry {
 		check: func(ctx context.Context, capability, checker string) (string, error) {
 			return legacyCheck(ctx, root, capability, checker)
 		},
-		out: os.Stdout,
+		out:      os.Stdout,
+		errOut:   os.Stderr,
+		in:       os.Stdin,
+		taskDeps: defaultTaskDeps(),
 		repoDeps: RepositoryDeps{
 			Run:   run,
 			Fetch: repositoryFetch,
@@ -55,6 +62,24 @@ func (r Registry) WithOutput(w io.Writer) Registry {
 	return r
 }
 
+// WithErrorOutput returns a registry that writes task diagnostics to w.
+func (r Registry) WithErrorOutput(w io.Writer) Registry {
+	r.errOut = w
+	return r
+}
+
+// WithInput returns a registry that reads interactive task input from in.
+func (r Registry) WithInput(in io.Reader) Registry {
+	r.in = in
+	return r
+}
+
+// WithTaskDeps returns a registry whose task capabilities use deps.
+func (r Registry) WithTaskDeps(deps TaskDeps) Registry {
+	r.taskDeps = deps
+	return r
+}
+
 // WithRepositoryDeps returns a registry whose registrations use deps.
 func (r Registry) WithRepositoryDeps(deps RepositoryDeps) Registry {
 	r.repoDeps = deps
@@ -72,7 +97,20 @@ func (r Registry) Version(ctx context.Context, capability, checker string) (stri
 	return r.check(ctx, capability, checker)
 }
 
-// Guard reports the current guard state of a capability.
+// Guard reports the current guard state of a capability. Migrated tasks use
+// their Go implementation; unmigrated capabilities use the legacy bridge.
 func (r Registry) Guard(ctx context.Context, capability, checker string) (string, error) {
-	return r.check(ctx, capability, checker)
+	name, ok := strings.CutPrefix(capability, "task/")
+	if !ok {
+		return r.check(ctx, capability, checker)
+	}
+	spec, ok := taskByName[name]
+	if !ok {
+		return r.check(ctx, capability, checker)
+	}
+	result, err := spec.guard(ctx, r)
+	if err != nil {
+		return "", err
+	}
+	return string(result) + "\n", nil
 }
