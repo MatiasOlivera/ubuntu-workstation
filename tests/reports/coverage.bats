@@ -14,13 +14,18 @@ go_task() {
 	grep -Fq "\"$1\"" "$ROOT/workstation/internal/capability/task.go"
 }
 
+go_app() {
+	grep -Fq "\"$1\"" "$ROOT"/workstation/internal/capability/application*.go
+}
+
 @test 'every installed application has a version check in the report' {
 	local step name
 	while IFS= read -r step; do
 		[[ $step == install_* ]] || continue
 		[[ $step == *_repository ]] && continue
 		name=${step#install_}
-		if ! grep -RqE "^${name}_version\(\)" "$ROOT/provision" --include='*.sh'; then
+		if ! go_app "${name//_/-}" &&
+			! grep -RqE "^${name}_version\(\)" "$ROOT/provision" --include='*.sh'; then
 			printf 'no version function for %s\n' "$step" >&2
 			exit 1
 		fi
@@ -49,7 +54,7 @@ go_task() {
 	while IFS= read -r step; do
 		[[ $step == apply_* ]] || continue
 		name=${step#apply_}
-		if ! go_task "${name//_/-}" &&
+		if ! go_task "${name//_/-}" && ! go_app "${name//_/-}" &&
 			! grep -RqE "^${name}_guard\(\)" "$ROOT/provision" --include='*.sh'; then
 			printf 'no status function for %s\n' "$step" >&2
 			exit 1
