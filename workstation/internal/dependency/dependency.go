@@ -212,7 +212,8 @@ func validate(root string, kind Kind, name, owner string) error {
 	var rel string
 	switch kind {
 	case PackageKind:
-		rel = filepath.Join("provision", "package", name, name+".sh")
+		// Package names are validated by the typed install route, not a leaf file.
+		return nil
 	case ApplicationKind:
 		rel = filepath.Join("provision", "application", name, name+".sh")
 	case RepositoryKind:

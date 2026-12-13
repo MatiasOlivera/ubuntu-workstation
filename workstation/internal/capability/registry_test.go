@@ -187,9 +187,25 @@ func TestRepositoryRoutesHaveOneImplementation(t *testing.T) {
 	}
 }
 
+func TestPackageRoutesHaveOneImplementation(t *testing.T) {
+	root := repositoryRoot(t)
+	scripts, err := filepath.Glob(filepath.Join(root, "provision", "package", "*", "*.sh"))
+	if err != nil {
+		t.Fatalf("glob package scripts: %v", err)
+	}
+	if len(scripts) != 0 {
+		t.Errorf("legacy package scripts remain: %v", scripts)
+	}
+	for name := range packageCatalogFixture(t) {
+		if _, ok := packageByName[name]; !ok {
+			t.Errorf("package=%s has no Go route", name)
+		}
+	}
+}
+
 func TestDomainPackagesDoNotImportBridge(t *testing.T) {
 	root := filepath.Join(repositoryRoot(t), "workstation", "internal")
-	domain := []string{"app", "artifact", "checksums", "dependency", "integrity", "metadata", "repository", "resolve", "task"}
+	domain := []string{"app", "artifact", "checksums", "dependency", "integrity", "metadata", "pkg", "repository", "resolve", "task"}
 	for _, name := range domain {
 		dir := filepath.Join(root, name)
 		entries, err := os.ReadDir(dir)

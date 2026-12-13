@@ -2,8 +2,8 @@
 
 setup() {
 	REPO_ROOT="$(mktemp -d)"
-	mkdir -p "$REPO_ROOT/provision/package/unzip" "$REPO_ROOT/provision/application/bun"
-	printf '#!/usr/bin/env bash\nsudo apt install -y unzip\n' >"$REPO_ROOT/provision/package/unzip/unzip.sh"
+	mkdir -p "$REPO_ROOT/provision/application/bun" "$REPO_ROOT/workstation/internal/capability"
+	printf 'var packageCatalog = []packageSpec{{name: "unzip", apt: "unzip"}}\n' >"$REPO_ROOT/workstation/internal/capability/package.go"
 	counter=0
 }
 

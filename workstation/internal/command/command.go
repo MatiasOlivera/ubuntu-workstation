@@ -34,6 +34,7 @@ Commands:
   artifact resolve Show the artifact selected from metadata
   v2-install       Run the install phase through the new contract path
   register <name>  Register a package repository
+  package install <name>  Install a support package
   report           Show the conformance report
   help             Show this help
 `
@@ -47,6 +48,7 @@ type Context struct {
 	Stderr   io.Writer
 	Fetch    func(context.Context, string) ([]byte, error)
 	Register func(context.Context, string) error
+	Install  func(context.Context, string) error
 	Tasks    []task.Task
 	Env      []string
 }
@@ -70,25 +72,38 @@ func Dispatch(ctx context.Context, c Context, args []string) int {
 }
 
 func dispatchCommand(ctx context.Context, c Context, args []string) int {
+	if code, handled := dispatchLeaf(ctx, c, args); handled {
+		return code
+	}
 	switch args[0] {
-	case "help":
-		return helpCommand(c, args)
 	case "install":
 		return installCommand(ctx, c, args)
 	case "post-install":
 		return runPhase(ctx, c, args)
 	case "dependency":
 		return dependencyCommand(ctx, c, args)
-	case "artifact":
-		return artifactCommand(c, args)
 	case "v2-install":
 		return v2InstallCommand(ctx, c, args)
-	case "register":
-		return registerCommand(ctx, c, args)
 	case "report":
 		return reportCommand(ctx, c, args)
 	default:
 		return usageError(c.Stderr)
+	}
+}
+
+// dispatchLeaf handles the capability commands that do not run a phase.
+func dispatchLeaf(ctx context.Context, c Context, args []string) (int, bool) {
+	switch args[0] {
+	case "help":
+		return helpCommand(c, args), true
+	case "artifact":
+		return artifactCommand(c, args), true
+	case "register":
+		return registerCommand(ctx, c, args), true
+	case "package":
+		return packageCommand(ctx, c, args), true
+	default:
+		return 0, false
 	}
 }
 
@@ -165,6 +180,24 @@ func registerRepository(ctx context.Context, c Context, name string) error {
 	return registry.Register(ctx, name)
 }
 
+func packageCommand(ctx context.Context, c Context, args []string) int {
+	if len(args) != 3 || args[1] != "install" {
+		return usageError(c.Stderr)
+	}
+	if err := installPackage(ctx, c, args[2]); err != nil {
+		return fail(c.Stderr, "error: package install: %v\n", err)
+	}
+	return 0
+}
+
+func installPackage(ctx context.Context, c Context, name string) error {
+	if c.Install != nil {
+		return c.Install(ctx, name)
+	}
+	registry := capability.New(filepath.Dir(c.Exe)).WithOutput(c.Stdout)
+	return registry.Install(ctx, name)
+}
+
 func reportCommand(ctx context.Context, c Context, args []string) int {
 	if len(args) != 1 {
 		return usageError(c.Stderr)
@@ -224,18 +257,21 @@ func installTarget(ctx context.Context, c Context, root string, target dependenc
 		}
 		return 0
 	}
+	if target.Kind == dependency.PackageKind {
+		if err := installPackage(ctx, c, target.Name); err != nil {
+			return fail(c.Stderr, "error: install %s: %v\n", target.Name, err)
+		}
+		return 0
+	}
 	rel, verb := dependencyLeaf(target)
 	return runInstaller(ctx, c, filepath.Join(root, rel), verb)
 }
 
 func dependencyLeaf(target dependency.Target) (string, string) {
 	switch target.Kind {
-	case dependency.PackageKind:
-		return filepath.Join("provision", "package", target.Name, target.Name+".sh"), "install"
 	case dependency.ApplicationKind:
 		return filepath.Join("provision", "application", target.Name, target.Name+".sh"), "install"
-	case dependency.RepositoryKind:
-		// Repositories are registered through the typed registry, not a leaf script.
+	case dependency.PackageKind, dependency.RepositoryKind:
 		return "", ""
 	default:
 		return "", ""

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# dependency-declaration-check.sh — text-only check that support packages are
-# installed only by their package leaf, never inline in a capability.
+# dependency-declaration-check.sh — text-only check that catalogued support
+# packages are never installed inline in a capability.
 # Files are read, never sourced or executed. Fail-closed.
 
 set -u
@@ -9,11 +9,13 @@ root=${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 provision_root="$root/provision"
 status=0
 
+catalog="$root/workstation/internal/capability/package.go"
+[[ -f $catalog ]] || { printf 'missing package catalog: %s\n' "$catalog" >&2; exit 1; }
+
 declare -a apt_names=()
-while IFS= read -r leaf; do
-	name=$(grep -Eo 'apt install -y [^[:space:]]+' "$leaf" | head -n 1 | awk '{ print $NF }')
+while IFS= read -r name; do
 	[[ -n $name ]] && apt_names+=("$name")
-done < <(find "$provision_root/package" -mindepth 2 -maxdepth 2 -name '*.sh' 2>/dev/null | sort)
+done < <(grep -Eo 'apt: *"[^"]+"' "$catalog" | sed -E 's/apt: *"([^"]+)"/\1/' | sort -u)
 
 for tree in application repository task; do
 	tree_root="$provision_root/$tree"

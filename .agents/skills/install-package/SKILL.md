@@ -87,8 +87,8 @@ application.
     }
   }
   ```
-  Package targets live under `provision/package/<package>/` with one guarded
-  `install_<package>()` leaf. Capability scripts must not install support
+  Package targets are entries in the catalog in `workstation/internal/capability/package.go`;
+  the Go registry installs them. Capability scripts must not install support
   packages directly; application prerequisites are resolved through the graph.
 - **Rerun-safe**: guard repeated runs, `groupadd -f`, overwrite apt sources.
 - **`config_*` scripts** must also run standalone:
