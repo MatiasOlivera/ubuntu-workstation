@@ -34,21 +34,17 @@ fi
 # ponytail: SECONDS wall-clock per step, no external profiler.
 post_start=$SECONDS
 
-source "$APPLICATION_DIR/oh-my-zsh/oh-my-zsh.sh"
-source "$APPLICATION_DIR/oh-my-zsh-plugins/oh-my-zsh-plugins.sh"
-source "$APPLICATION_DIR/powerlevel10k/powerlevel10k.sh"
 source "$APPLICATION_DIR/antigravity-cli/antigravity-cli.sh"
 source "$APPLICATION_DIR/fnm/fnm.sh"
-source "$APPLICATION_DIR/node/node.sh"
 source "$APPLICATION_DIR/fnm/fnm-config.sh"
 
 # Development
-step install_oh_my_zsh
-step install_oh_my_zsh_plugins
-step install_powerlevel10k
+step install_oh_my_zsh "$SCRIPT_DIR/../uw" app install oh-my-zsh
+step install_oh_my_zsh_plugins "$SCRIPT_DIR/../uw" app install oh-my-zsh-plugins
+step install_powerlevel10k "$SCRIPT_DIR/../uw" app install powerlevel10k
 step install_antigravity_cli
 step install_fnm
-step install_node
+step install_node "$SCRIPT_DIR/../uw" app install node
 step apply_fnm
 
 step report "$SCRIPT_DIR/../uw" report
