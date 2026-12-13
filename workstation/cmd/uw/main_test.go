@@ -430,6 +430,12 @@ func TestDependencyInstallRunsLeavesInGraphOrder(t *testing.T) {
 
 	code, _, stderr := invokeWith([]string{"dependency", "install"}, exe, "", func(c *command.Context) {
 		c.Install = func(_ context.Context, name string) error { return logInstall(t, log, name) }
+		c.InstallApp = func(_ context.Context, name string) error {
+			if name == "obs-plugins" {
+				return logInstall(t, log, "plugins")
+			}
+			return logInstall(t, log, name)
+		}
 	})
 	if code != 0 {
 		t.Fatalf("dependency install exit = %d, stderr = %q", code, stderr)
@@ -470,6 +476,18 @@ func TestDependencyInstallRegistersRepositoryBeforeApplication(t *testing.T) {
 	}
 	code, _, stderr := invokeWith([]string{"dependency", "install"}, exe, "", func(c *command.Context) {
 		c.Register = register
+		c.InstallApp = func(_ context.Context, name string) error {
+			if name == "obs-plugins" {
+				name = "plugins"
+			}
+			entry, err := os.OpenFile(filepath.Clean(log), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = entry.Close() }()
+			_, err = fmt.Fprintf(entry, "%s:install\n", name)
+			return err
+		}
 	})
 	if code != 0 {
 		t.Fatalf("dependency install exit = %d, stderr = %q", code, stderr)
@@ -689,5 +707,61 @@ func TestInstallSatisfiesDependenciesBeforeThePhase(t *testing.T) {
 	}
 	if want := "dependency\nmarker=1\nphase\n"; string(got) != want {
 		t.Fatalf("install order = %q, want %q", got, want)
+	}
+}
+
+func TestAppCommandUsesInjectedHooks(t *testing.T) {
+	exe, _ := cliAt(t)
+	var calls []string
+	hooks := func(c *command.Context) {
+		c.InstallApp = func(_ context.Context, name string) error {
+			calls = append(calls, "install:"+name)
+			return nil
+		}
+		c.VersionApp = func(_ context.Context, name string) (string, error) {
+			calls = append(calls, "version:"+name)
+			return "1.2.3", nil
+		}
+		c.ApplyApp = func(_ context.Context, name string) error {
+			calls = append(calls, "apply:"+name)
+			return nil
+		}
+		c.GuardApp = func(_ context.Context, name string) (string, error) {
+			calls = append(calls, "guard:"+name)
+			return "PRESENT\n", nil
+		}
+	}
+
+	if code, _, stderr := invokeWith([]string{"app", "install", "curl"}, exe, "", hooks); code != 0 {
+		t.Fatalf("app install exit=%d stderr=%q", code, stderr)
+	}
+	if code, stdout, stderr := invokeWith([]string{"app", "version", "curl"}, exe, "", hooks); code != 0 || stdout != "1.2.3\n" {
+		t.Fatalf("app version exit=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+	if code, _, stderr := invokeWith([]string{"app", "apply", "zsh"}, exe, "", hooks); code != 0 {
+		t.Fatalf("app apply exit=%d stderr=%q", code, stderr)
+	}
+	if code, stdout, stderr := invokeWith([]string{"app", "guard", "zsh"}, exe, "", hooks); code != 0 || stdout != "PRESENT\n" {
+		t.Fatalf("app guard exit=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+
+	want := []string{"install:curl", "version:curl", "apply:zsh", "guard:zsh"}
+	if !slices.Equal(calls, want) {
+		t.Errorf("calls=%v want=%v", calls, want)
+	}
+}
+
+func TestAppCommandRejectsBadArguments(t *testing.T) {
+	exe, _ := cliAt(t)
+	for _, args := range [][]string{
+		{"app"},
+		{"app", "install"},
+		{"app", "install", "curl", "extra"},
+		{"app", "bogus", "curl"},
+	} {
+		code, _, _ := invoke(args, exe, "")
+		if code != 2 {
+			t.Errorf("args=%v exit=%d want=2", args, code)
+		}
 	}
 }

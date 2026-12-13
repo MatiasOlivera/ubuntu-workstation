@@ -37,6 +37,10 @@ Commands:
   package install <name>  Install a support package
   task apply <name> [--force [item ...]]  Apply a task capability
   task guard <name>  Report a task guard state
+  app install <name> Install an application capability
+  app version <name> Report an application version
+  app apply <name>   Apply an application configuration
+  app guard <name>   Report an application guard state
   report           Show the conformance report
   help             Show this help
 `
@@ -44,17 +48,21 @@ Commands:
 // Context carries the streams, injected fetch, tasks and environment for one
 // command invocation.
 type Context struct {
-	Exe       string
-	Stdin     io.Reader
-	Stdout    io.Writer
-	Stderr    io.Writer
-	Fetch     func(context.Context, string) ([]byte, error)
-	Register  func(context.Context, string) error
-	Install   func(context.Context, string) error
-	ApplyTask func(context.Context, string, bool, []string) error
-	GuardTask func(context.Context, string) (string, error)
-	Tasks     []task.Task
-	Env       []string
+	Exe        string
+	Stdin      io.Reader
+	Stdout     io.Writer
+	Stderr     io.Writer
+	Fetch      func(context.Context, string) ([]byte, error)
+	Register   func(context.Context, string) error
+	Install    func(context.Context, string) error
+	ApplyTask  func(context.Context, string, bool, []string) error
+	GuardTask  func(context.Context, string) (string, error)
+	InstallApp func(context.Context, string) error
+	VersionApp func(context.Context, string) (string, error)
+	ApplyApp   func(context.Context, string) error
+	GuardApp   func(context.Context, string) (string, error)
+	Tasks      []task.Task
+	Env        []string
 }
 
 type resolved struct {
@@ -108,6 +116,8 @@ func dispatchLeaf(ctx context.Context, c Context, args []string) (int, bool) {
 		return packageCommand(ctx, c, args), true
 	case "task":
 		return taskCommand(ctx, c, args), true
+	case "app":
+		return appCommand(ctx, c, args), true
 	default:
 		return 0, false
 	}
@@ -278,6 +288,99 @@ func guardTask(ctx context.Context, c Context, name string) (string, error) {
 	return registry.Guard(ctx, "task/"+name, "task_guard")
 }
 
+func appCommand(ctx context.Context, c Context, args []string) int {
+	if len(args) != 3 {
+		return usageError(c.Stderr)
+	}
+	switch args[1] {
+	case "install":
+		return appInstallCommand(ctx, c, args[2])
+	case "version":
+		return appVersionCommand(ctx, c, args[2])
+	case "apply":
+		return appApplyCommand(ctx, c, args[2])
+	case "guard":
+		return appGuardCommand(ctx, c, args[2])
+	default:
+		return usageError(c.Stderr)
+	}
+}
+
+func appInstallCommand(ctx context.Context, c Context, name string) int {
+	if err := installApp(ctx, c, name); err != nil {
+		return fail(c.Stderr, "error: app install: %v\n", err)
+	}
+	return 0
+}
+
+func appVersionCommand(ctx context.Context, c Context, name string) int {
+	ver, err := versionApp(ctx, c, name)
+	if err != nil {
+		return fail(c.Stderr, "error: app version: %v\n", err)
+	}
+	if ver != "" && !strings.HasSuffix(ver, "\n") {
+		ver += "\n"
+	}
+	if _, err := fmt.Fprint(c.Stdout, ver); err != nil {
+		return 1
+	}
+	return 0
+}
+
+func appApplyCommand(ctx context.Context, c Context, name string) int {
+	if err := applyApp(ctx, c, name); err != nil {
+		return fail(c.Stderr, "error: app apply: %v\n", err)
+	}
+	return 0
+}
+
+func appGuardCommand(ctx context.Context, c Context, name string) int {
+	state, err := guardApp(ctx, c, name)
+	if err != nil {
+		return fail(c.Stderr, "error: app guard: %v\n", err)
+	}
+	if _, err := fmt.Fprint(c.Stdout, state); err != nil {
+		return 1
+	}
+	return 0
+}
+
+func installApp(ctx context.Context, c Context, name string) error {
+	if c.InstallApp != nil {
+		return c.InstallApp(ctx, name)
+	}
+	registry := capability.New(filepath.Dir(c.Exe)).WithOutput(c.Stdout).WithErrorOutput(c.Stderr).WithInput(c.Stdin)
+	return registry.InstallApp(ctx, name)
+}
+
+func versionApp(ctx context.Context, c Context, name string) (string, error) {
+	if c.VersionApp != nil {
+		return c.VersionApp(ctx, name)
+	}
+	registry := capability.New(filepath.Dir(c.Exe)).WithOutput(c.Stdout).WithErrorOutput(c.Stderr)
+	return registry.VersionApp(ctx, name)
+}
+
+func applyApp(ctx context.Context, c Context, name string) error {
+	if c.ApplyApp != nil {
+		return c.ApplyApp(ctx, name)
+	}
+	registry := capability.New(filepath.Dir(c.Exe)).WithOutput(c.Stdout).WithErrorOutput(c.Stderr).WithInput(c.Stdin)
+	return registry.ApplyApp(ctx, name)
+}
+
+func guardApp(ctx context.Context, c Context, name string) (string, error) {
+	if c.GuardApp != nil {
+		return c.GuardApp(ctx, name)
+	}
+	registry := capability.New(filepath.Dir(c.Exe)).WithOutput(c.Stdout).WithErrorOutput(c.Stderr)
+	res, err := registry.GuardApp(ctx, name)
+	if err != nil {
+		return "", err
+	}
+	return string(res) + "\n", nil
+}
+
 func reportCommand(ctx context.Context, c Context, args []string) int {
 	if len(args) != 1 {
 		return usageError(c.Stderr)
@@ -331,20 +434,35 @@ func dependencyInstall(ctx context.Context, c Context) int {
 }
 
 func installTarget(ctx context.Context, c Context, root string, target dependency.Target) int {
-	if target.Kind == dependency.RepositoryKind {
+	switch target.Kind {
+	case dependency.RepositoryKind:
 		if err := registerRepository(ctx, c, target.Name); err != nil {
 			return fail(c.Stderr, "error: register %s: %v\n", target.Name, err)
 		}
 		return 0
-	}
-	if target.Kind == dependency.PackageKind {
+	case dependency.PackageKind:
 		if err := installPackage(ctx, c, target.Name); err != nil {
 			return fail(c.Stderr, "error: install %s: %v\n", target.Name, err)
 		}
 		return 0
+	case dependency.ApplicationKind:
+		if code, handled := installAppTarget(ctx, c, target.Name); handled {
+			return code
+		}
 	}
 	rel, verb := dependencyLeaf(target)
 	return runInstaller(ctx, c, filepath.Join(root, rel), verb)
+}
+
+func installAppTarget(ctx context.Context, c Context, name string) (int, bool) {
+	err := installApp(ctx, c, name)
+	if err == nil {
+		return 0, true
+	}
+	if errors.Is(err, capability.ErrUnknownApplication) {
+		return 0, false
+	}
+	return fail(c.Stderr, "error: app install: %v\n", err), true
 }
 
 func dependencyLeaf(target dependency.Target) (string, string) {
