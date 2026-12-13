@@ -52,12 +52,18 @@ for tree in application task; do
 					break
 				fi
 			done
-			# Tasks migrated to Go keep their manifest rows but no shell guard.
+			# Tasks and applications migrated to Go keep their manifest rows without shell checkers.
 			cap=$(basename "$cap_dir")
 			if ((declared == 0)) && [[ $tree == task ]] &&
 				[[ $checker == "${cap//-/_}_guard" ]] &&
 				grep -Fq "\"$cap\"" \
 					"$root/workstation/internal/capability/task.go"; then
+				declared=1
+			fi
+			if ((declared == 0)) && [[ $tree == application ]] &&
+				{ [[ $checker == "${cap//-/_}_version" ]] || [[ $checker == "${cap//-/_}_guard" ]]; } &&
+				grep -Fq "\"$cap\"" \
+					"$root"/workstation/internal/capability/application*.go; then
 				declared=1
 			fi
 			if ((declared == 0)); then

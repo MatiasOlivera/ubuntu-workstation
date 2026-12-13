@@ -1,15 +1,19 @@
 #!/usr/bin/env bats
-# versions.bats — hermetic test for the report-only version table.
+# versions.bats — hermetic test for the report-only version table via `uw report`.
 # A closed PATH leaves every tool missing except curl, which is stubbed.
 
 bats_require_minimum_version 1.5.0
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-SRC="$ROOT/reports/versions.sh"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2
 	return 1
+}
+
+setup_file() {
+	(cd "$ROOT/workstation" && GOPROXY=off GOSUMDB=off go build -buildvcs=false -o "$BATS_FILE_TMPDIR/uw" ./cmd/uw)
+	ln -s "$ROOT/provision" "$BATS_FILE_TMPDIR/provision"
 }
 
 setup() {
@@ -34,8 +38,9 @@ teardown() {
 
 run_report() {
 	run --separate-stderr env PATH="$T/bin:$T/sysbin" CURL_OK="$1" \
-		UW_REPORT_RESULTS="$T/results" bash "$SRC"
-	printf '%s\n' "$output" > "$T/out"
+		"$BATS_FILE_TMPDIR/uw" report
+	printf '%s\n' "$output" > "$T/full"
+	awk '/^\| Package \|/{p=1} /^\| Config \|/{p=0} p' "$T/full" > "$T/out"
 	printf '%s\n' "$stderr" > "$T/err"
 }
 
@@ -57,11 +62,11 @@ rows() {
 		diagnose "present tool (rc=$status out=$(grep -F '| curl |' "$T/out"))"
 }
 
-@test 'the report appends an apps result line counting every row' {
+@test 'the report appends an apps summary row counting every row' {
 	run_report 0
-	[[ $status -eq 0 ]] || diagnose "result line (rc=$status)"
-	grep -Eq $'^apps\t[0-9]+\t'"$(rows)"$'\t0\t0\t.+' "$T/results" ||
-		diagnose "result line (out=$(cat "$T/results"))"
+	[[ $status -eq 0 ]] || diagnose "summary line (rc=$status)"
+	grep -Eq '^\| Apps and tools \| '"$(rows)"' \| [0-9]+ \| [0-9]+ \| 0 \|$' "$T/full" ||
+		diagnose "summary line (full=$(cat "$T/full"))"
 }
 
 @test 'the version report no longer prints configuration rows' {

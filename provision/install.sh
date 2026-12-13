@@ -34,61 +34,19 @@ if [[ -n ${OBSERVABILITY_RECORD_DIR:-} ]]; then
 	observability_phase_begin install.sh
 fi
 
-source "$APPLICATION_DIR/make/make.sh"
-source "$APPLICATION_DIR/curl/curl.sh"
 source "$APPLICATION_DIR/chezmoi/chezmoi.sh"
-source "$APPLICATION_DIR/flatpak/flatpak.sh"
-source "$APPLICATION_DIR/pulseaudio-utils/pulseaudio-utils.sh"
-source "$APPLICATION_DIR/fuse/fuse.sh"
-source "$APPLICATION_DIR/synaptic/synaptic.sh"
-source "$APPLICATION_DIR/pip/pip.sh"
-source "$APPLICATION_DIR/pipx/pipx.sh"
-source "$APPLICATION_DIR/keyring/keyring.sh"
 
-source "$APPLICATION_DIR/timeshift/timeshift.sh"
-source "$APPLICATION_DIR/fsearch/fsearch.sh"
-source "$APPLICATION_DIR/chrome/chrome.sh"
-source "$APPLICATION_DIR/discord/discord.sh"
-source "$APPLICATION_DIR/obs/obs.sh"
-source "$APPLICATION_DIR/obs-plugins/obs-plugins.sh"
-source "$APPLICATION_DIR/obsidian/obsidian.sh"
 source "$APPLICATION_DIR/anythingllm/anythingllm.sh"
-source "$APPLICATION_DIR/spotify/spotify.sh"
-source "$APPLICATION_DIR/handy/handy.sh"
-source "$APPLICATION_DIR/handy/handy-config.sh"
-source "$APPLICATION_DIR/orca/orca.sh"
-source "$APPLICATION_DIR/gnome-browser-connector/gnome-browser-connector.sh"
-source "$APPLICATION_DIR/deja-vu/deja-vu.sh"
 
-source "$APPLICATION_DIR/git/git.sh"
-source "$APPLICATION_DIR/github-cli/github-cli.sh"
-source "$APPLICATION_DIR/cursor-cli/cursor-cli.sh"
-source "$APPLICATION_DIR/cursor-ide/cursor-ide.sh"
-source "$APPLICATION_DIR/gitkraken/gitkraken.sh"
-source "$APPLICATION_DIR/vscode/vscode.sh"
-source "$APPLICATION_DIR/fonts/fonts.sh"
-source "$APPLICATION_DIR/docker/docker.sh"
-source "$APPLICATION_DIR/docker-compose/docker-compose.sh"
-source "$APPLICATION_DIR/sbx/sbx.sh"
-source "$APPLICATION_DIR/postman/postman.sh"
-source "$APPLICATION_DIR/beekeeper-studio/beekeeper-studio.sh"
-source "$APPLICATION_DIR/zsh/zsh.sh"
-source "$APPLICATION_DIR/zsh/zsh-config.sh"
-source "$APPLICATION_DIR/zoxide/zoxide.sh"
 source "$APPLICATION_DIR/uv/uv.sh"
 source "$APPLICATION_DIR/pnpm/pnpm.sh"
 source "$APPLICATION_DIR/bun/bun.sh"
 source "$APPLICATION_DIR/opencode/opencode.sh"
-source "$APPLICATION_DIR/ghostty/ghostty.sh"
-source "$APPLICATION_DIR/ghostty/ghostty-config.sh"
-source "$APPLICATION_DIR/ollama/ollama.sh"
-source "$APPLICATION_DIR/homebrew/homebrew.sh"
 source "$APPLICATION_DIR/bitwarden-cli/bitwarden-cli.sh"
-source "$APPLICATION_DIR/copilot/copilot.sh"
 
 # Essentials
-step install_make
-step install_curl
+step install_make "$SCRIPT_DIR/../uw" app install make
+step install_curl "$SCRIPT_DIR/../uw" app install curl
 step install_chezmoi
 UW_FLATHUB_STATE_FILE="$(mktemp "${TMPDIR:-/tmp}/uw-flathub.XXXXXX")"
 printf '1' >"$UW_FLATHUB_STATE_FILE"
@@ -96,13 +54,13 @@ step register_flathub "$SCRIPT_DIR/../uw" register flathub
 FLATHUB_AVAILABLE="$(cat "$UW_FLATHUB_STATE_FILE")"
 export FLATHUB_AVAILABLE
 rm -f "$UW_FLATHUB_STATE_FILE"
-step install_flatpak
-step install_pulseaudio_utils
-step install_fuse
-step install_synaptic
-step install_pip
-step install_pipx
-step install_keyring
+step install_flatpak "$SCRIPT_DIR/../uw" app install flatpak
+step install_pulseaudio_utils "$SCRIPT_DIR/../uw" app install pulseaudio-utils
+step install_fuse "$SCRIPT_DIR/../uw" app install fuse
+step install_synaptic "$SCRIPT_DIR/../uw" app install synaptic
+step install_pip "$SCRIPT_DIR/../uw" app install pip
+step install_pipx "$SCRIPT_DIR/../uw" app install pipx
+step install_keyring "$SCRIPT_DIR/../uw" app install keyring
 
 # Repositories (apt sources only, no installs, no apt update)
 step register_fsearch "$SCRIPT_DIR/../uw" register fsearch
@@ -118,48 +76,48 @@ step register_github_cli "$SCRIPT_DIR/../uw" register github-cli
 step apt_update sudo apt update
 
 # Desktop Apps
-step install_timeshift
-step install_fsearch
-step install_chrome
-step install_discord
-step install_obs
-step install_obs_plugins
-step install_obsidian
+step install_timeshift "$SCRIPT_DIR/../uw" app install timeshift
+step install_fsearch "$SCRIPT_DIR/../uw" app install fsearch
+step install_chrome "$SCRIPT_DIR/../uw" app install chrome
+step install_discord "$SCRIPT_DIR/../uw" app install discord
+step install_obs "$SCRIPT_DIR/../uw" app install obs
+step install_obs_plugins "$SCRIPT_DIR/../uw" app install obs-plugins
+step install_obsidian "$SCRIPT_DIR/../uw" app install obsidian
 step install_anythingllm
-step install_spotify
-step install_handy
-step apply_handy
-step install_orca
-step install_gnome_browser_connector
-step install_deja_vu
-step apply_deja_vu
+step install_spotify "$SCRIPT_DIR/../uw" app install spotify
+step install_handy "$SCRIPT_DIR/../uw" app install handy
+step apply_handy "$SCRIPT_DIR/../uw" app apply handy
+step install_orca "$SCRIPT_DIR/../uw" app install orca
+step install_gnome_browser_connector "$SCRIPT_DIR/../uw" app install gnome-browser-connector
+step install_deja_vu "$SCRIPT_DIR/../uw" app install deja-vu
+step apply_deja_vu "$SCRIPT_DIR/../uw" app apply deja-vu
 
 # Development
-step install_git
-step install_github_cli
-step install_cursor_cli
-step install_cursor_ide
-step install_gitkraken
-step install_vscode
-step install_fonts
-step install_docker
-step install_docker_compose
-step install_sbx
-step install_postman
-step install_beekeeper_studio
-step install_zsh
-step apply_zsh
-step install_zoxide
+step install_git "$SCRIPT_DIR/../uw" app install git
+step install_github_cli "$SCRIPT_DIR/../uw" app install github-cli
+step install_cursor_cli "$SCRIPT_DIR/../uw" app install cursor-cli
+step install_cursor_ide "$SCRIPT_DIR/../uw" app install cursor-ide
+step install_gitkraken "$SCRIPT_DIR/../uw" app install gitkraken
+step install_vscode "$SCRIPT_DIR/../uw" app install vscode
+step install_fonts "$SCRIPT_DIR/../uw" app install fonts
+step install_docker "$SCRIPT_DIR/../uw" app install docker
+step install_docker_compose "$SCRIPT_DIR/../uw" app install docker-compose
+step install_sbx "$SCRIPT_DIR/../uw" app install sbx
+step install_postman "$SCRIPT_DIR/../uw" app install postman
+step install_beekeeper_studio "$SCRIPT_DIR/../uw" app install beekeeper-studio
+step install_zsh "$SCRIPT_DIR/../uw" app install zsh
+step apply_zsh "$SCRIPT_DIR/../uw" app apply zsh
+step install_zoxide "$SCRIPT_DIR/../uw" app install zoxide
 step install_uv
 step install_pnpm
 step install_bun
 step install_opencode
-step install_ghostty
-step apply_ghostty
-step install_ollama
-step install_homebrew
+step install_ghostty "$SCRIPT_DIR/../uw" app install ghostty
+step apply_ghostty "$SCRIPT_DIR/../uw" app apply ghostty
+step install_ollama "$SCRIPT_DIR/../uw" app install ollama
+step install_homebrew "$SCRIPT_DIR/../uw" app install homebrew
 step install_bitwarden_cli
-step install_copilot
+step install_copilot "$SCRIPT_DIR/../uw" app install copilot
 
 step apply_git_identity "$SCRIPT_DIR/../uw" task apply git-identity
 step apply_dotfiles "$SCRIPT_DIR/../uw" task apply dotfiles
