@@ -20,8 +20,6 @@ trap 'kill "$SUDO_KEEPALIVE" 2>/dev/null' EXIT
 
 SCRIPT_DIR=$(dirname "$0")
 
-APPLICATION_DIR="$SCRIPT_DIR/application"
-
 export DOTFILES_DIR="$SCRIPT_DIR/../dotfiles"
 
 # ponytail: SECONDS wall-clock per step, no external profiler.
@@ -34,20 +32,10 @@ if [[ -n ${OBSERVABILITY_RECORD_DIR:-} ]]; then
 	observability_phase_begin install.sh
 fi
 
-source "$APPLICATION_DIR/chezmoi/chezmoi.sh"
-
-source "$APPLICATION_DIR/anythingllm/anythingllm.sh"
-
-source "$APPLICATION_DIR/uv/uv.sh"
-source "$APPLICATION_DIR/pnpm/pnpm.sh"
-source "$APPLICATION_DIR/bun/bun.sh"
-source "$APPLICATION_DIR/opencode/opencode.sh"
-source "$APPLICATION_DIR/bitwarden-cli/bitwarden-cli.sh"
-
 # Essentials
 step install_make "$SCRIPT_DIR/../uw" app install make
 step install_curl "$SCRIPT_DIR/../uw" app install curl
-step install_chezmoi
+step install_chezmoi "$SCRIPT_DIR/../uw" app install chezmoi
 UW_FLATHUB_STATE_FILE="$(mktemp "${TMPDIR:-/tmp}/uw-flathub.XXXXXX")"
 printf '1' >"$UW_FLATHUB_STATE_FILE"
 step register_flathub "$SCRIPT_DIR/../uw" register flathub
@@ -83,7 +71,7 @@ step install_discord "$SCRIPT_DIR/../uw" app install discord
 step install_obs "$SCRIPT_DIR/../uw" app install obs
 step install_obs_plugins "$SCRIPT_DIR/../uw" app install obs-plugins
 step install_obsidian "$SCRIPT_DIR/../uw" app install obsidian
-step install_anythingllm
+step install_anythingllm "$SCRIPT_DIR/../uw" app install anythingllm
 step install_spotify "$SCRIPT_DIR/../uw" app install spotify
 step install_handy "$SCRIPT_DIR/../uw" app install handy
 step apply_handy "$SCRIPT_DIR/../uw" app apply handy
@@ -108,15 +96,15 @@ step install_beekeeper_studio "$SCRIPT_DIR/../uw" app install beekeeper-studio
 step install_zsh "$SCRIPT_DIR/../uw" app install zsh
 step apply_zsh "$SCRIPT_DIR/../uw" app apply zsh
 step install_zoxide "$SCRIPT_DIR/../uw" app install zoxide
-step install_uv
-step install_pnpm
-step install_bun
-step install_opencode
+step install_uv "$SCRIPT_DIR/../uw" app install uv
+step install_pnpm "$SCRIPT_DIR/../uw" app install pnpm
+step install_bun "$SCRIPT_DIR/../uw" app install bun
+step install_opencode "$SCRIPT_DIR/../uw" app install opencode
 step install_ghostty "$SCRIPT_DIR/../uw" app install ghostty
 step apply_ghostty "$SCRIPT_DIR/../uw" app apply ghostty
 step install_ollama "$SCRIPT_DIR/../uw" app install ollama
 step install_homebrew "$SCRIPT_DIR/../uw" app install homebrew
-step install_bitwarden_cli
+step install_bitwarden_cli "$SCRIPT_DIR/../uw" app install bitwarden-cli
 step install_copilot "$SCRIPT_DIR/../uw" app install copilot
 
 step apply_git_identity "$SCRIPT_DIR/../uw" task apply git-identity

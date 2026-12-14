@@ -15,7 +15,6 @@ trap 'kill "$SUDO_KEEPALIVE" 2>/dev/null' EXIT
 
 SCRIPT_DIR=$(dirname "$0")
 
-APPLICATION_DIR="$SCRIPT_DIR/application"
 source "$SCRIPT_DIR/shared/steps.sh"
 
 if [[ -n ${OBSERVABILITY_RECORD_DIR:-} ]]; then
@@ -34,18 +33,14 @@ fi
 # ponytail: SECONDS wall-clock per step, no external profiler.
 post_start=$SECONDS
 
-source "$APPLICATION_DIR/antigravity-cli/antigravity-cli.sh"
-source "$APPLICATION_DIR/fnm/fnm.sh"
-source "$APPLICATION_DIR/fnm/fnm-config.sh"
-
 # Development
 step install_oh_my_zsh "$SCRIPT_DIR/../uw" app install oh-my-zsh
 step install_oh_my_zsh_plugins "$SCRIPT_DIR/../uw" app install oh-my-zsh-plugins
 step install_powerlevel10k "$SCRIPT_DIR/../uw" app install powerlevel10k
-step install_antigravity_cli
-step install_fnm
+step install_antigravity_cli "$SCRIPT_DIR/../uw" app install antigravity-cli
+step install_fnm "$SCRIPT_DIR/../uw" app install fnm
 step install_node "$SCRIPT_DIR/../uw" app install node
-step apply_fnm
+step apply_fnm "$SCRIPT_DIR/../uw" app apply fnm
 
 step report "$SCRIPT_DIR/../uw" report
 
