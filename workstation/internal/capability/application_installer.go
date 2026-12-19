@@ -190,7 +190,7 @@ func homebrewPathEnv(r Registry) []string {
 func homebrewVersion(ctx context.Context, r Registry) (string, error) {
 	out, err := r.appDeps.Run(ctx, Exec{
 		Env:  homebrewPathEnv(r),
-		Args: []string{"brew", "--version"},
+		Args: []string{r.pathBinary("/home/linuxbrew/.linuxbrew/bin", "brew"), "--version"},
 	})
 	if err != nil {
 		return "", err
@@ -249,7 +249,7 @@ func installNode(ctx context.Context, r Registry) error {
 	}
 	_, err := r.appDeps.Run(ctx, Exec{
 		Env:  fnmPathEnv(r),
-		Args: []string{"fnm", "install", "24"},
+		Args: []string{r.pathBinary(filepath.Join(r.homeDir(), ".local", "share", "fnm"), "fnm"), "install", "24"},
 		Out:  r.appOut(),
 		Err:  r.appErrOut(),
 	})
