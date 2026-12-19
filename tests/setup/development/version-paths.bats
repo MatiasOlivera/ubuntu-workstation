@@ -3,6 +3,8 @@
 # version-paths.bats — version checks must find per-user installs without
 # relying on an interactive shell's PATH. Hermetic: fake binaries in a temp HOME.
 
+bats_require_minimum_version 1.5.0
+
 ROOT="$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)"
 
 diagnose() {
@@ -10,10 +12,14 @@ diagnose() {
 	return 1
 }
 
+setup_file() {
+	(cd "$ROOT/workstation" && GOPROXY=off GOSUMDB=off go build -buildvcs=false -o "$BATS_FILE_TMPDIR/uw" ./cmd/uw)
+	ln -s "$ROOT/provision" "$BATS_FILE_TMPDIR/provision"
+}
+
 setup() {
 	T="$(mktemp -d)"
 	export HOME="$T"
-	# Exclude host installations so only the fake per-user binaries can be found.
 	export PATH=/usr/bin:/bin
 
 	mkdir -p "$T/.opencode/bin"
@@ -26,9 +32,6 @@ teardown() {
 }
 
 @test 'the opencode version check finds the per-user install' {
-	actual=$(bash -c '
-		source "$1"
-		"$2"
-	' _ "$ROOT/provision/application/opencode/opencode.sh" opencode_version 2>/dev/null)
+	actual=$("$BATS_FILE_TMPDIR/uw" app version opencode 2>/dev/null || true)
 	[[ $actual == *"v2.4.1"* ]] || diagnose "opencode: not detected (got: ${actual:-nothing})"
 }

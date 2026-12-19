@@ -20,6 +20,7 @@ import (
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/checksums"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/dependency"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/integrity"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/phase"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/report"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/resolve"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/task"
@@ -61,6 +62,7 @@ type Context struct {
 	VersionApp func(context.Context, string) (string, error)
 	ApplyApp   func(context.Context, string) error
 	GuardApp   func(context.Context, string) (string, error)
+	RunPhase   func(context.Context, string) int
 	Tasks      []task.Task
 	Env        []string
 }
@@ -395,28 +397,57 @@ func reportCommand(ctx context.Context, c Context, args []string) int {
 }
 
 func runPhase(ctx context.Context, c Context, args []string) int {
-	phase := args[0]
-	script := filepath.Join(filepath.Dir(c.Exe), "provision", phase+".sh")
-	if _, err := os.Stat(script); err != nil {
-		return fail(c.Stderr, "error: cannot find phase script %s\n", script)
+	name := args[0]
+	if c.RunPhase != nil {
+		return c.RunPhase(ctx, name)
 	}
-	// #nosec G204 -- the phase script path comes from the provision tree
-	cmd := exec.CommandContext(ctx, "/bin/bash", append([]string{script}, args[1:]...)...)
+	root := filepath.Dir(c.Exe)
+	registry := capability.New(root).WithOutput(c.Stdout).WithErrorOutput(c.Stderr).WithInput(c.Stdin)
+	for _, kv := range c.Env {
+		if key, value, ok := strings.Cut(kv, "="); ok {
+			_ = os.Setenv(key, value)
+		}
+	}
+	cfg := phase.Config{
+		Root:           root,
+		Out:            c.Stdout,
+		ErrOut:         c.Stderr,
+		Env:            c.Env,
+		Register:       registry.Register,
+		InstallPackage: registry.Install,
+		InstallApp:     registry.InstallApp,
+		ApplyApp:       registry.ApplyApp,
+		ApplyTask: func(ctx context.Context, name string, items []string) error {
+			return registry.Apply(ctx, name, false, items...)
+		},
+		Run: func(ctx context.Context, cmdArgs ...string) error {
+			return runPhaseCommand(ctx, c, cmdArgs...)
+		},
+		Capture: func(ctx context.Context, cmdArgs ...string) (string, error) {
+			// #nosec G204 -- phase commands are declared by the step list
+			out, err := exec.CommandContext(ctx, cmdArgs[0], cmdArgs[1:]...).Output()
+			return string(out), err
+		},
+		Report: func(ctx context.Context) error {
+			checks := report.Checkers{Version: registry.Version, Guard: registry.Guard}
+			return report.Report(ctx, root, checks, c.Stdout)
+		},
+	}
+	steps := cfg.PostInstallSteps()
+	if name == "install" {
+		steps = cfg.InstallSteps()
+	}
+	return phase.Run(ctx, name, cfg, steps)
+}
+
+func runPhaseCommand(ctx context.Context, c Context, args ...string) error {
+	// #nosec G204 -- phase commands are declared by the step list
+	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
 	cmd.Stdin = c.Stdin
 	cmd.Stdout = c.Stdout
 	cmd.Stderr = c.Stderr
 	cmd.Env = append(os.Environ(), c.Env...)
-	if err := cmd.Run(); err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			if code := exitErr.ExitCode(); code >= 0 {
-				return code
-			}
-			return 1
-		}
-		return fail(c.Stderr, "error: cannot run phase script %s: %v\n", script, err)
-	}
-	return 0
+	return cmd.Run()
 }
 
 func dependencyInstall(ctx context.Context, c Context) int {

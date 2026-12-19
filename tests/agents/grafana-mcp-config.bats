@@ -112,12 +112,12 @@ PY
 }
 
 @test 'install.sh has no Grafana MCP wiring' {
-	! grep -qE 'mcp-grafana|GRAFANA_SERVICE_ACCOUNT_TOKEN|GRAFANA_URL' "$ROOT/provision/install.sh" ||
+	! grep -qE 'mcp-grafana|GRAFANA_SERVICE_ACCOUNT_TOKEN|GRAFANA_URL' "$ROOT/workstation/internal/phase/phase.go" ||
 		diagnose 'provision/install.sh must not wire the development MCP'
 }
 
 @test 'post-install.sh has no Grafana MCP wiring' {
-	! grep -qE 'mcp-grafana|GRAFANA_SERVICE_ACCOUNT_TOKEN|GRAFANA_URL' "$ROOT/provision/post-install.sh" ||
+	! grep -qE 'mcp-grafana|GRAFANA_SERVICE_ACCOUNT_TOKEN|GRAFANA_URL' "$ROOT/workstation/internal/phase/phase.go" ||
 		diagnose 'provision/post-install.sh must not wire the development MCP'
 }
 

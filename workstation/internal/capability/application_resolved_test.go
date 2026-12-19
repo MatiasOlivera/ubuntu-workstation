@@ -56,9 +56,11 @@ func resolvedRunFake(cmds *[]string, installed *bool) func(context.Context, Exec
 			}
 			for _, m := range members {
 				path := filepath.Join(dir, m)
+				// #nosec G301 -- test extraction dir
 				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 					return "", err
 				}
+				// #nosec G306 -- fake staged binary must be executable by the runner
 				if err := os.WriteFile(path, []byte("#!/bin/sh\necho 1.2.3\n"), 0o755); err != nil {
 					return "", err
 				}
@@ -75,6 +77,7 @@ func resolvedRunFake(cmds *[]string, installed *bool) func(context.Context, Exec
 				*installed = true
 				dest := e.Args[len(e.Args)-1]
 				if !strings.HasPrefix(dest, "/usr/") && !strings.HasPrefix(dest, "/etc/") {
+					// #nosec G306 -- fake installed binary must be executable
 					if err := os.WriteFile(dest, []byte("#!/bin/sh\necho 1.2.3\n"), 0o755); err != nil {
 						return "", err
 					}
@@ -116,7 +119,7 @@ func TestResolvedApplicationsInstallAndRerun(t *testing.T) {
 		{
 			name: "bun", install: installBun, version: bunVersion,
 			fetch: map[string][]byte{
-				"https://api.github.com/repos/oven-sh/bun/releases/latest":                  []byte(fmt.Sprintf(`{"tag_name":"v1.2.3","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/v1.2.3/bun-linux-x64.zip"},{"name":"SHASUMS256.txt","browser_download_url":"https://github.com/oven-sh/bun/releases/download/v1.2.3/SHASUMS256.txt"}]}`)),
+				"https://api.github.com/repos/oven-sh/bun/releases/latest":                  []byte(`{"tag_name":"v1.2.3","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/v1.2.3/bun-linux-x64.zip"},{"name":"SHASUMS256.txt","browser_download_url":"https://github.com/oven-sh/bun/releases/download/v1.2.3/SHASUMS256.txt"}]}`),
 				"https://github.com/oven-sh/bun/releases/download/v1.2.3/SHASUMS256.txt":    []byte(digest + "  bun-linux-x64.zip\n"),
 				"https://github.com/oven-sh/bun/releases/download/v1.2.3/bun-linux-x64.zip": []byte(resolvedArtifactBytes),
 			},
@@ -295,6 +298,7 @@ func TestResolvedApplicationFailsClosed(t *testing.T) {
 
 func readFixture(t *testing.T, name string) []byte {
 	t.Helper()
+	// #nosec G304 -- fixture name comes from the test table
 	data, err := os.ReadFile(filepath.Join("testdata", "application", name))
 	if err != nil {
 		t.Fatalf("read fixture %s: %v", name, err)

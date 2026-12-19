@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -34,11 +35,6 @@ func writeExecutable(t *testing.T, path string, body []byte) {
 	if err := os.WriteFile(path, body, 0o755); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func writePhase(t *testing.T, provisionDir, name, body string) {
-	t.Helper()
-	writeExecutable(t, filepath.Join(provisionDir, name+".sh"), []byte("#!/usr/bin/env bash\n"+body))
 }
 
 func invoke(args []string, exe, stdin string) (code int, stdout, stderr string) {
@@ -104,55 +100,37 @@ func TestMissingAndUnknownCommandsFailWithUsage(t *testing.T) {
 	}
 }
 
-func TestPhaseDoesNotUseBashFromPATH(t *testing.T) {
-	exe, provisionDir := cliAt(t)
-	writePhase(t, provisionDir, "install", "printf 'real-shell'\n")
-
-	binDir := t.TempDir()
-	marker := filepath.Join(t.TempDir(), "hijacked")
-	fakeBash := []byte("#!/bin/bash\nprintf hijacked > \"$HIJACK_MARKER\"\n")
-	writeExecutable(t, filepath.Join(binDir, "bash"), fakeBash)
-	t.Setenv("PATH", binDir)
-	t.Setenv("HIJACK_MARKER", marker)
-
-	code, stdout, _ := invoke([]string{"install"}, exe, "")
-	if code != 0 {
-		t.Fatalf("exit = %d, want 0", code)
-	}
-	if stdout != "real-shell" {
-		t.Errorf("stdout = %q, want real-shell", stdout)
-	}
-	if _, err := os.Stat(marker); err == nil {
-		t.Error("fake bash from PATH was used")
+func TestPhaseUsesInjectedRunner(t *testing.T) {
+	exe, _ := cliAt(t)
+	code, stdout, _ := invokeWith([]string{"install"}, exe, "", func(c *command.Context) {
+		c.RunPhase = func(_ context.Context, phase string) int {
+			_, _ = fmt.Fprintln(c.Stdout, phase)
+			return 0
+		}
+	})
+	if code != 0 || stdout != "install\n" {
+		t.Fatalf("exit=%d stdout=%q", code, stdout)
 	}
 }
 
-func TestPhasesForwardArgsEnvironmentAndStreams(t *testing.T) {
-	exe, provisionDir := cliAt(t)
+func TestPhasesForwardEnvironmentAndStreams(t *testing.T) {
+	exe, _ := cliAt(t)
 	t.Setenv("CLI_TEST_VALUE", "from-test")
 
-	body := `printf 'phase:__PHASE__\n'
-printf 'args:%s\n' "$*"
-printf 'env:%s\n' "${CLI_TEST_VALUE:-}"
-cat
-`
 	for _, phase := range []string{"install", "post-install"} {
 		t.Run(phase, func(t *testing.T) {
-			writePhase(t, provisionDir, phase, strings.ReplaceAll(body, "__PHASE__", phase))
-
-			code, stdout, stderr := invoke([]string{phase, "one", "two"}, exe, "stdin-data\n")
-			if code != 0 {
-				t.Fatalf("exit = %d, want 0", code)
+			code, stdout, stderr := invokeWith([]string{phase, "one", "two"}, exe, "stdin-data\n", func(c *command.Context) {
+				c.RunPhase = func(_ context.Context, name string) int {
+					_, _ = fmt.Fprintf(c.Stdout, "phase:%s\nenv:%s\n", name, os.Getenv("CLI_TEST_VALUE"))
+					data, _ := io.ReadAll(c.Stdin)
+					_, _ = fmt.Fprintf(c.Stdout, "stdin:%s", data)
+					return 0
+				}
+			})
+			if code != 0 || stderr != "" {
+				t.Fatalf("exit=%d stderr=%q", code, stderr)
 			}
-			if stderr != "" {
-				t.Errorf("stderr = %q, want empty", stderr)
-			}
-			for _, want := range []string{
-				"phase:" + phase,
-				"args:one two",
-				"env:from-test",
-				"stdin-data",
-			} {
+			for _, want := range []string{"phase:" + phase, "env:from-test", "stdin:stdin-data"} {
 				if !strings.Contains(stdout, want) {
 					t.Errorf("stdout = %q, missing %q", stdout, want)
 				}
@@ -161,68 +139,24 @@ cat
 	}
 }
 
-func TestPhaseRunsWithoutExecutableBit(t *testing.T) {
-	exe, provisionDir := cliAt(t)
-	path := filepath.Join(provisionDir, "install.sh")
-	if err := os.WriteFile(path, []byte("printf 'no-exec-bit'\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	code, stdout, stderr := invoke([]string{"install"}, exe, "")
-	if code != 0 {
-		t.Fatalf("exit = %d, want 0; stderr = %q", code, stderr)
-	}
-	if stdout != "no-exec-bit" {
-		t.Errorf("stdout = %q, want no-exec-bit", stdout)
-	}
-}
-
-func TestPhaseKilledBySignalReturnsFailureStatus(t *testing.T) {
-	exe, provisionDir := cliAt(t)
-	writePhase(t, provisionDir, "install", "kill -TERM $$\n")
-
-	code, _, stderr := invoke([]string{"install"}, exe, "")
-	if code != 1 {
-		t.Fatalf("exit = %d, want 1; stderr = %q", code, stderr)
-	}
-}
-
 func TestPhaseExitStatusIsForwarded(t *testing.T) {
-	exe, provisionDir := cliAt(t)
-	writePhase(t, provisionDir, "install", "exit 7\n")
-
-	code, _, _ := invoke([]string{"install"}, exe, "")
+	exe, _ := cliAt(t)
+	code, _, _ := invokeWith([]string{"install"}, exe, "", func(c *command.Context) {
+		c.RunPhase = func(context.Context, string) int { return 7 }
+	})
 	if code != 7 {
 		t.Fatalf("exit = %d, want 7", code)
 	}
 }
 
-func TestMissingPhaseReportsItsPath(t *testing.T) {
-	exe, provisionDir := cliAt(t)
-	expected := filepath.Join(provisionDir, "install.sh")
-
-	code, stdout, stderr := invoke([]string{"install"}, exe, "")
-	if code != 1 {
-		t.Fatalf("exit = %d, want 1", code)
-	}
-	if stdout != "" {
-		t.Errorf("stdout = %q, want empty", stdout)
-	}
-	if !strings.Contains(stderr, expected) {
-		t.Errorf("stderr = %q, want path %q", stderr, expected)
-	}
-}
-
 func TestArtifactResolveReportsTheSelectionWithoutInstalling(t *testing.T) {
-	exe, provisionDir := cliAt(t)
+	exe, _ := cliAt(t)
 	path := filepath.Join(t.TempDir(), "release.json")
 	const digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	raw := `{"tag_name":"bun-v9.9.9","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip","digest":"sha256:` + digest + `"}]}`
 	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	writePhase(t, provisionDir, "install", "printf installed\n")
-
 	code, stdout, stderr := invoke([]string{"artifact", "resolve", path, "bun-linux-x64.zip"}, exe, "")
 	if code != 0 {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
@@ -687,15 +621,22 @@ func TestInstallSatisfiesDependenciesBeforeThePhase(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "order")
 	writeDataAt(t, filepath.Join(provisionDir, "application", "bun", "dependencies.json"),
 		`{"dependsOn":{"package":["unzip"]}}`)
-	writePhase(t, provisionDir, "install",
-		"printf 'marker=%s\\n' \"${UW_DEPENDENCIES_SATISFIED:-}\" >> "+log+"\nprintf 'phase\\n' >> "+log+"\n")
-
 	code, _, stderr := invokeWith([]string{"install"}, exe, "", func(c *command.Context) {
 		c.Install = func(_ context.Context, name string) error {
 			if name != "unzip" {
 				return fmt.Errorf("unexpected package %s", name)
 			}
 			return logInstall(t, log, "dependency")
+		}
+		c.RunPhase = func(_ context.Context, _ string) int {
+			// #nosec G304 -- test log path comes from a temporary directory
+			file, err := os.OpenFile(log, os.O_APPEND|os.O_WRONLY, 0o600)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = file.Close() }()
+			_, _ = fmt.Fprintf(file, "phase\n")
+			return 0
 		}
 	})
 	if code != 0 {
@@ -705,7 +646,7 @@ func TestInstallSatisfiesDependenciesBeforeThePhase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "dependency\nmarker=1\nphase\n"; string(got) != want {
+	if want := "dependency\nphase\n"; string(got) != want {
 		t.Fatalf("install order = %q, want %q", got, want)
 	}
 }

@@ -112,6 +112,8 @@ func (r Registry) Version(ctx context.Context, capability string, _ string) (str
 }
 
 // Guard reports the guard state of a task or application capability.
+//
+//nolint:revive // both capability trees share one report-facing guard route
 func (r Registry) Guard(ctx context.Context, capability string, _ string) (string, error) {
 	if name, ok := strings.CutPrefix(capability, "application/"); ok {
 		spec, ok := applicationByName[name]

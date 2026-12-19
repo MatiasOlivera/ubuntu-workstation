@@ -90,11 +90,11 @@ PY
 }
 
 @test 'install.sh has no Context7 wiring' {
-	! grep -qEi 'context7|CONTEXT7_API_KEY|ctx7' "$ROOT/provision/install.sh" ||
+	! grep -qEi 'context7|CONTEXT7_API_KEY|ctx7' "$ROOT/workstation/internal/phase/phase.go" ||
 		diagnose 'provision/install.sh must not wire the docs MCP'
 }
 
 @test 'post-install.sh has no Context7 wiring' {
-	! grep -qEi 'context7|CONTEXT7_API_KEY|ctx7' "$ROOT/provision/post-install.sh" ||
+	! grep -qEi 'context7|CONTEXT7_API_KEY|ctx7' "$ROOT/workstation/internal/phase/phase.go" ||
 		diagnose 'provision/post-install.sh must not wire the docs MCP'
 }

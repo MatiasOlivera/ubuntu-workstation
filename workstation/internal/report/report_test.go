@@ -6,9 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -113,82 +111,4 @@ func TestReportMatchesCapturedOutput(t *testing.T) {
 		t.Fatalf("report: %v", err)
 	}
 	checkOutput(t, "report", out.String(), golden(t, "report.txt"))
-}
-
-func TestLegacyParity(t *testing.T) {
-	repoRoot := repositoryRoot(t)
-	work := t.TempDir()
-	copyTree(t, filepath.Join(repoRoot, "reports"), filepath.Join(work, "reports"))
-	copyTree(t, fixtureRoot, work)
-
-	legacy := runLegacyReport(t, work)
-	var got bytes.Buffer
-	checks := fixtureChecks
-	checks.Version = func(ctx context.Context, capability, checker string) (string, error) {
-		return sourceChecker(ctx, work, capability, checker)
-	}
-	checks.Guard = checks.Version
-	if err := Report(t.Context(), work, checks, &got); err != nil {
-		t.Fatalf("go report: %v", err)
-	}
-	checkOutput(t, "legacy parity", got.String(), legacy)
-}
-
-func repositoryRoot(t *testing.T) string {
-	t.Helper()
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("cannot locate test source")
-	}
-	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", ".."))
-}
-
-func copyTree(t *testing.T, src, dst string) {
-	t.Helper()
-	entries, err := os.ReadDir(src)
-	if err != nil {
-		t.Fatalf("read %s: %v", src, err)
-	}
-	for _, entry := range entries {
-		from := filepath.Join(src, entry.Name())
-		to := filepath.Join(dst, entry.Name())
-		if entry.IsDir() {
-			copyTree(t, from, to)
-			continue
-		}
-		// #nosec G304 -- copyTree only reads from the repository fixture tree
-		raw, err := os.ReadFile(from)
-		if err != nil {
-			t.Fatalf("read %s: %v", from, err)
-		}
-		if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
-			t.Fatalf("mkdir %s: %v", to, err)
-		}
-		// #nosec G703 -- destination paths are built from fixture-relative names
-		if err := os.WriteFile(to, raw, 0o600); err != nil {
-			t.Fatalf("write %s: %v", to, err)
-		}
-	}
-}
-
-func runLegacyReport(t *testing.T, root string) string {
-	t.Helper()
-	// #nosec G204 -- the report script is copied from the repository under test
-	cmd := exec.CommandContext(t.Context(), "/bin/bash", filepath.Join(root, "reports", "report.sh"))
-	cmd.Dir = root
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("legacy report: %v: %s", err, out)
-	}
-	return string(out)
-}
-
-func sourceChecker(ctx context.Context, root, capability, checker string) (string, error) {
-	name := filepath.Base(capability) + ".sh"
-	script := filepath.Join(root, "provision", capability, name)
-	// #nosec G204 -- both arguments come from repository-owned manifests
-	cmd := exec.CommandContext(ctx, "/bin/bash", "-c", "source \"$1\"\n\"$2\"", "uw-check", script, checker)
-	cmd.Dir = root
-	out, err := cmd.CombinedOutput()
-	return string(out), err
 }

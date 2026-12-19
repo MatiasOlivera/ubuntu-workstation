@@ -44,10 +44,10 @@ managed_flatpak() {
 		sort -u
 }
 
-# AppImage filenames literally referenced in provision/*.sh (e.g. the AnythingLLM
-# Desktop artifact that provision/application/anythingllm/anythingllm.sh downloads).
+# AppImage filenames declared by a capability, in its manifest or Go source.
 managed_appimage() {
-	grep -rhoIE '[A-Za-z0-9._-]+\.(appimage|AppImage)' "$PROVISION_DIR" 2>/dev/null |
+	grep -rhoIE '[A-Za-z0-9._-]+\.(appimage|AppImage)' \
+		"$PROVISION_DIR" "$ROOT/workstation/internal/capability" 2>/dev/null |
 		sort -u
 }
 

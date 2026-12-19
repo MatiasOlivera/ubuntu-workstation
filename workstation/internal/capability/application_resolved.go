@@ -173,6 +173,7 @@ func (r Registry) extractTar(ctx context.Context, archive, dir string, members .
 // extractZipMember writes one member of a verified zip into dir as name.
 func (r Registry) extractZipMember(ctx context.Context, archive, member, dir, name string) error {
 	dest := filepath.Join(dir, name)
+	// #nosec G302,G304 -- staged binaries must be executable after extraction
 	file, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o700)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", name, err)
@@ -187,6 +188,7 @@ func (r Registry) extractZipMember(ctx context.Context, archive, member, dir, na
 
 // publishBinary installs a staged executable into dest using sudo when asked.
 func (r Registry) publishBinary(ctx context.Context, src, dest string, sudo bool) error {
+	// #nosec G301 -- install destinations are user or system bin directories
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return fmt.Errorf("create %s: %w", filepath.Dir(dest), err)
 	}
@@ -215,9 +217,21 @@ func (r Registry) stagedVersion(ctx context.Context, path string) (string, error
 	return v, nil
 }
 
+// pathBinary resolves a per-user install explicitly: exec resolves a command
+// name against the parent PATH, not the Env passed to the child process.
+func (r Registry) pathBinary(dir, bin string) string {
+	path := filepath.Join(dir, bin)
+	if r.appDeps.Stat != nil {
+		if _, err := r.appDeps.Stat(path); err == nil {
+			return path
+		}
+	}
+	return bin
+}
+
 // pathVersion runs a binary found only on a prepended PATH.
 func (r Registry) pathVersion(ctx context.Context, dir, bin string, args ...string) (string, error) {
-	cmdArgs := append([]string{bin}, args...)
+	cmdArgs := append([]string{r.pathBinary(dir, bin)}, args...)
 	out, err := r.appDeps.Run(ctx, Exec{Env: []string{"PATH=" + dir + ":" + r.pathEnv()}, Args: cmdArgs})
 	if err != nil {
 		return "", err
@@ -275,6 +289,7 @@ func installAntigravityCLI(ctx context.Context, r Registry) error {
 	return r.installAntigravityBinary(ctx, data, s)
 }
 
+//nolint:revive // the two manifest sources and their validation belong in one resolution
 func (r Registry) resolveAntigravity(ctx context.Context, arch string) (resolved, error) {
 	manifestURL := "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_" + arch + ".json"
 	raw, err := r.appDeps.Fetch(ctx, manifestURL)
@@ -426,10 +441,12 @@ func installAnythingLLM(ctx context.Context, r Registry) error {
 
 func (r Registry) installAnythingLLMAppImage(ctx context.Context, data []byte, s resolved, asset string) error {
 	dir := anythingLLMDir(r)
+	// #nosec G301 -- the AppImage install dir is a user Applications folder
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("anythingllm: create %s: %w", dir, err)
 	}
 	part := filepath.Join(dir, anythingLLMApp(r)+".part")
+	// #nosec G306 -- the staged AppImage must be executable
 	if err := os.WriteFile(part, data, 0o755); err != nil {
 		return fmt.Errorf("anythingllm: stage %s: %w", asset, err)
 	}
@@ -441,10 +458,12 @@ func (r Registry) installAnythingLLMAppImage(ctx context.Context, data []byte, s
 		return fmt.Errorf("anythingllm: publish %s: %w", asset, err)
 	}
 	state := anythingLLMStateFile(r)
+	// #nosec G301 -- the state directory is under the user's XDG state home
 	if err := os.MkdirAll(filepath.Dir(state), 0o755); err != nil {
 		return err
 	}
 	version := strings.TrimPrefix(s.artifact.Version, "v")
+	// #nosec G306 -- the version marker is a readable user-state file
 	return os.WriteFile(state, []byte(version+"\n"), 0o644)
 }
 
@@ -453,6 +472,7 @@ func (r Registry) applyAnythingLLMExtras(ctx context.Context) {
 	r.writeAnythingLLMDesktopEntry()
 }
 
+//nolint:revive // the best-effort profile steps are intentionally sequential
 func (r Registry) applyAnythingLLMAppArmor(ctx context.Context) {
 	const profile = "/etc/apparmor.d/anythingllmdesktop"
 	if r.appDeps.Stat == nil {
@@ -540,9 +560,11 @@ Exec="%s"
 Icon=%s/.config/anythingllm-desktop/storage/icon.png
 Categories=Utility;
 `, quoted, r.homeDir())
+	// #nosec G301 -- desktop entries live in the user's applications folder
 	if err := os.MkdirAll(filepath.Dir(entry), 0o755); err != nil {
 		return
 	}
+	// #nosec G306 -- desktop entries must be readable by the desktop session
 	_ = os.WriteFile(entry, []byte(body), 0o644)
 }
 
@@ -579,6 +601,7 @@ func installBitwardenCLI(ctx context.Context, r Registry) error {
 	return r.installBitwardenBinary(ctx, data, s)
 }
 
+//nolint:revive // release selection and validation are one trust-boundary operation
 func (r Registry) resolveBitwarden(ctx context.Context, arch string) (resolved, error) {
 	const releasesURL = "https://api.github.com/repos/bitwarden/clients/releases?per_page=100"
 	raw, err := r.appDeps.Fetch(ctx, releasesURL)
@@ -870,7 +893,7 @@ func applyFnm(ctx context.Context, r Registry) error {
 	dir := filepath.Join(r.homeDir(), ".local", "share", "fnm")
 	_, err := r.appDeps.Run(ctx, Exec{
 		Env:  []string{"PATH=" + dir + ":" + r.pathEnv()},
-		Args: []string{"fnm", "default", fnmNodeVersion},
+		Args: []string{r.pathBinary(dir, "fnm"), "default", fnmNodeVersion},
 		Out:  r.appOut(),
 		Err:  r.appErrOut(),
 	})
@@ -882,12 +905,14 @@ func guardFnm(ctx context.Context, r Registry) (domaintask.GuardResult, error) {
 	if _, err := r.appDeps.Stat(bin); err != nil {
 		found, err := r.appDeps.LookPath("fnm")
 		if err != nil {
+			//nolint:nilerr // a missing fnm binary is NOT VERIFIABLE, not an error
 			return domaintask.GuardNotVerifiable, nil
 		}
 		bin = found
 	}
 	out, err := r.runApp(ctx, bin, "default")
 	if err != nil {
+		//nolint:nilerr // a failed guard command reports MISSING, not an error
 		return domaintask.GuardMissing, nil
 	}
 	if strings.Contains(out, fnmNodeVersion) {
@@ -1069,6 +1094,7 @@ func installUV(ctx context.Context, r Registry) error {
 	return r.installUVBinary(ctx, data, s, dirName)
 }
 
+//nolint:revive // the companion checksums file is part of this resolution
 func (r Registry) resolveUV(ctx context.Context, asset string) (resolved, error) {
 	const metadataURL = "https://api.github.com/repos/astral-sh/uv/releases/latest"
 	raw, err := r.appDeps.Fetch(ctx, metadataURL)
@@ -1110,6 +1136,7 @@ func (r Registry) resolveUV(ctx context.Context, asset string) (resolved, error)
 	}, nil
 }
 
+//nolint:revive // uv publishes two binaries from one verified archive
 func (r Registry) installUVBinary(ctx context.Context, data []byte, s resolved, dirName string) error {
 	work, err := os.MkdirTemp("", "uw-uv-*")
 	if err != nil {
