@@ -115,8 +115,8 @@ Deleting an Orca worktree with hooks enabled (`orca worktree rm --worktree <sele
 
 ## Test-VM upgrade
 
-`post-install.sh` runs `apt upgrade` unless skipped (test VMs only — run the full upgrade on real machines):
+The post-install phase runs `apt upgrade` unless skipped (test VMs only — run the full upgrade on real machines):
 
 ```sh
-SKIP_UPGRADE=1 bash provision/post-install.sh
+SKIP_UPGRADE=1 ./uw post-install
 ```

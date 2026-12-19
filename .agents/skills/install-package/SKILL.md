@@ -63,20 +63,18 @@ application.
   material found, and the reason for any GitHub fallback in the issue or PR.
   See `0007-artifact-integrity-source-priority.md` in `docs/decisions/`.
 
-- Single-purpose script defining one `install_<pkg>()` or `config_<pkg>()`.
-- **Adding an apt source**: add a repository entry to the catalog in `workstation/internal/capability/repository.go` and a `register <name>` step in `provision/install.sh` — sources/keys only, **no** `apt update`, no installs. The single `apt update` in `install.sh` covers it, and the source file is overwritten (never appended) for rerun-safety.
-- **Heavy install**: define `<stem>_version()` — fast, exit 0 iff installed, exactly one output line — as the single source of truth. Gate the install step on it:
-  ```bash
-  install_<pkg>() {
-      local installed_ver
-      if installed_ver="$(<stem>_version 2>/dev/null)"; then
-          printf 'skip: <pkg> already installed (%s)\n' "$installed_ver"
-          return 0
-      fi
-      # ...install...
-  }
-  ```
-  Never gate cheap state (`groupadd`/`usermod`/`gsettings`/`chsh`/`remote-add`/`ensurepath`, `chezmoi apply`, `versions.sh`, `apt update`, repo functions, node pin) — those run every time.
+- Implement the capability in `workstation/internal/capability/` behind its
+  domain verb: `install` and `version` for applications, `register` for
+  repositories, `apply`/`guard` for tasks.
+- **Adding an apt source**: add a repository entry to the catalog in
+  `workstation/internal/capability/repository.go` and a `repoRegister` step in
+  `workstation/internal/phase/phase.go` — sources/keys only, **no** dedicated
+  `apt update`; the single `apt_update` step covers all sources and overwrites
+  (never appends) the source file for rerun-safety.
+- **Heavy install**: the `version` function is the single source of truth.
+  Gate the install on it and print `skip: <name> already installed (<version>)`
+  when it succeeds; never gate cheap state (group membership, gsettings, chsh,
+  remote-add, chezmoi apply) — those run every time.
 - **Dependencies**: declare support packages and application prerequisites in
   the capability's colocated `dependencies.json`:
   ```json
@@ -87,21 +85,16 @@ application.
     }
   }
   ```
-  Package targets are entries in the catalog in `workstation/internal/capability/package.go`;
-  the Go registry installs them. Capability scripts must not install support
-  packages directly; application prerequisites are resolved through the graph.
-- **Rerun-safe**: guard repeated runs, `groupadd -f`, overwrite apt sources.
-- **`config_*` scripts** must also run standalone:
-  ```bash
-  if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
-      config_<pkg>
-  fi
-  ```
-- Match the surrounding file's indentation (tabs vs spaces varies by file).
+  Package targets are entries in the catalog in
+  `workstation/internal/capability/package.go`; the Go registry installs them.
+- **Rerun-safe**: make the version guard authoritative and overwrite apt sources.
+- Follow `workstation/AGENTS.md` for naming, errors, injection and tests.
 
 ## 4. Wire it up — both places
 
-1. **`provision/install.sh`**: source `provision/application/<pkg>/<pkg>.sh` next to its neighbors, then call `step install_<pkg>` / `step config_<pkg>` in the correct phase. `install_<pkg>_repository` calls go in the repositories phase, **before** `step apt_update`. Post-install-category scripts go in `provision/post-install.sh` instead.
+1. **`workstation/internal/phase/phase.go`**: add the step to `InstallSteps` or
+   `PostInstallSteps` in the correct order. Repository steps go before the
+   single `apt_update` step.
 2. **`provision/application/<pkg>/report.tsv`**: add `version<TAB><label><TAB><pkg>_version`; add `config<TAB><label><TAB><pkg>_config_guard` for configuration. Report discovery reads these manifests automatically.
 
 ## 5. Verify

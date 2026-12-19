@@ -24,9 +24,10 @@ for filing and verification.
 
 ## Migration
 
-New general-purpose tooling is written in Go. Bash and Python are legacy
-implementation languages: Bash remains install-time authoring and Python is
-limited to the grandfathered parsers pending migration
+New general-purpose tooling is written in Go. Install and post-install phases,
+capability implementations and conformance reports are owned by Go under
+`workstation/`; Bash remains only as shared test instrumentation for
+observability, and no Python parser is kept
 ([development direction](docs/development-direction.md)).
 
 ## Constitution
