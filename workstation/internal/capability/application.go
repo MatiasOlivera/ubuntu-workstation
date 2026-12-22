@@ -128,7 +128,8 @@ func appExec(ctx context.Context, spec Exec) (string, error) {
 }
 
 func appFetch(ctx context.Context, url string) ([]byte, error) {
-	client := &http.Client{Timeout: 60 * time.Second}
+	// Large release artifacts can exceed a fixed timeout; ctx bounds the request.
+	client := &http.Client{}
 	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
 		if err := waitRetry(ctx, attempt); err != nil {
