@@ -10,6 +10,7 @@ linters:
   enable:
     - bodyclose
     - contextcheck
+    - depguard
     - errorlint
     - exhaustive
     - gocritic
@@ -25,6 +26,47 @@ linters:
   settings:
     staticcheck:
       checks: ["all"]
+    depguard:
+      rules:
+        domain-direction:
+          files:
+            - "**/workstation/internal/app/**"
+            - "**/workstation/internal/artifact/**"
+            - "**/workstation/internal/checksums/**"
+            - "**/workstation/internal/dependency/**"
+            - "**/workstation/internal/integrity/**"
+            - "**/workstation/internal/manifest/**"
+            - "**/workstation/internal/metadata/**"
+            - "**/workstation/internal/pkg/**"
+            - "**/workstation/internal/repository/**"
+            - "**/workstation/internal/resolve/**"
+            - "**/workstation/internal/task/**"
+          deny:
+            - pkg: github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/capability
+              desc: domain packages must not import the capability bridge
+            - pkg: github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/command
+              desc: domain packages must not import the command layer
+            - pkg: github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/phase
+              desc: domain packages must not import the phase runner
+            - pkg: github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/report
+              desc: domain packages must not import the report generator
+        capability-direction:
+          files:
+            - "**/workstation/internal/capability/**"
+          deny:
+            - pkg: github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/command
+              desc: capabilities must not import the command layer
+            - pkg: github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/phase
+              desc: capabilities must not import the phase runner
+            - pkg: github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/report
+              desc: capabilities must not import the report generator
+        cli-direction:
+          files:
+            - "**/workstation/cmd/uw/main.go"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/command
     revive:
       # Strict defaults: report every finding at error severity, including
       # revive's golint rules, instead of hiding low-confidence findings.

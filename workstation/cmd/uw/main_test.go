@@ -189,21 +189,6 @@ func TestArtifactResolveFailsClosedOnMalformedMetadata(t *testing.T) {
 	}
 }
 
-func TestCmdDelegatesThroughTheCommandLayer(t *testing.T) {
-	raw, err := os.ReadFile("main.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(raw), "internal/command") {
-		t.Error("cmd does not import the command layer")
-	}
-	for _, domain := range []string{"internal/app", "internal/artifact", "internal/resolve", "internal/metadata"} {
-		if strings.Contains(string(raw), domain) {
-			t.Errorf("cmd imports domain package %s", domain)
-		}
-	}
-}
-
 const testDigest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 func writeMetadata(t *testing.T, releaseJSON string) string {

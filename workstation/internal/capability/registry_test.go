@@ -1,10 +1,7 @@
 package capability
 
 import (
-	"go/parser"
-	"go/token"
 	"io/fs"
-	"os"
 	"path"
 	"path/filepath"
 	"runtime"
@@ -142,32 +139,6 @@ func TestTaskRoutesHaveOneImplementation(t *testing.T) {
 		file := "data/task/" + name + "/report.tsv"
 		if _, err := fs.Stat(manifest.Files, file); err != nil {
 			t.Errorf("task=%s has no report manifest: %v", name, err)
-		}
-	}
-}
-
-func TestDomainPackagesDoNotImportBridge(t *testing.T) {
-	root := filepath.Join(repositoryRoot(t), "workstation", "internal")
-	domain := []string{"app", "artifact", "checksums", "dependency", "integrity", "metadata", "pkg", "repository", "resolve", "task"}
-	for _, name := range domain {
-		dir := filepath.Join(root, name)
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			t.Fatalf("read %s: %v", dir, err)
-		}
-		for _, entry := range entries {
-			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".go") {
-				continue
-			}
-			file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, entry.Name()), nil, parser.ImportsOnly)
-			if err != nil {
-				t.Fatalf("parse %s: %v", entry.Name(), err)
-			}
-			for _, spec := range file.Imports {
-				if strings.Contains(spec.Path.Value, "/internal/capability") {
-					t.Errorf("domain package %s imports the capability bridge", name)
-				}
-			}
 		}
 	}
 }
