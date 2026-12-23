@@ -2,8 +2,60 @@ package task
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
+
+func TestObservationPairsGuardResultWithConformanceRole(t *testing.T) {
+	tests := []struct {
+		name       string
+		result     GuardResult
+		role       ConformanceRole
+		wantAffect bool
+	}{
+		{"required present", GuardPresent, RoleConformance, true},
+		{"required missing", GuardMissing, RoleConformance, true},
+		{"required not verifiable", GuardNotVerifiable, RoleConformance, true},
+		{"informational present", GuardPresent, RoleInformational, false},
+		{"informational missing", GuardMissing, RoleInformational, false},
+		{"informational not verifiable", GuardNotVerifiable, RoleInformational, false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			observation, err := NewObservation(test.result, test.role)
+			if err != nil {
+				t.Fatalf("new observation result=%q role=%q: %v", test.result, test.role, err)
+			}
+			if got := observation.Result(); got != test.result {
+				t.Errorf("result=%q want=%q", got, test.result)
+			}
+			if got := observation.Role(); got != test.role {
+				t.Errorf("role=%q want=%q", got, test.role)
+			}
+			if got := observation.AffectsConformance(); got != test.wantAffect {
+				t.Errorf("affects conformance=%t want=%t", got, test.wantAffect)
+			}
+		})
+	}
+}
+
+func TestNewObservationRejectsUnknownValues(t *testing.T) {
+	tests := []struct {
+		name   string
+		result GuardResult
+		role   ConformanceRole
+	}{
+		{"unknown result", GuardResult("BOGUS"), RoleConformance},
+		{"unknown role", GuardPresent, ConformanceRole("BOGUS")},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := NewObservation(test.result, test.role); !errors.Is(err, ErrInvalidObservation) {
+				t.Errorf("result=%q role=%q error=%v want %v", test.result, test.role, err, ErrInvalidObservation)
+			}
+		})
+	}
+}
 
 func TestGuardReportsAllThreeStatesWithoutApplying(t *testing.T) {
 	for _, want := range []GuardResult{GuardPresent, GuardMissing, GuardNotVerifiable} {
