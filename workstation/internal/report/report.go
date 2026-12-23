@@ -17,7 +17,7 @@ const (
 	versionsHeader     = "| Package | Version |\n|---|---|\n"
 	configHeader       = "| Config | Status |\n|---|---|\n"
 	informationalHead  = "\n| Informational | Status |\n|---|---|\n"
-	informationalRows  = "| credential-sync | advisory: interactive vault sign-in |\n| manual-steps | see provision/manual-steps.md |\n"
+	informationalRows  = "| credential-sync | advisory: interactive vault sign-in |\n| manual-steps | see docs/manual-steps.md |\n"
 	summaryHeader      = "| Area | Defined | Present | Missing | Not verifiable |\n|---|---|---|---|---|\n"
 	informationalCount = 2
 )

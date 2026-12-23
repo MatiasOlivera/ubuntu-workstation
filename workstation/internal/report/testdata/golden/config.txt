@@ -6,4 +6,4 @@
 | Informational | Status |
 |---|---|
 | credential-sync | advisory: interactive vault sign-in |
-| manual-steps | see provision/manual-steps.md |
+| manual-steps | see docs/manual-steps.md |
