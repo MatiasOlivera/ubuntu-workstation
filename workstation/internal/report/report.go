@@ -313,7 +313,7 @@ func parseManifestRow(file string, line int, capability, text string) (manifestR
 	if len(fields) != 3 {
 		return manifestRow{}, fmt.Errorf("%w: file=%s line=%d has %d columns, want 3", errInvalidManifest, file, line, len(fields))
 	}
-	if fields[0] != "version" && fields[0] != "config" {
+	if fields[0] != "version" && fields[0] != "config" && fields[0] != "informational" {
 		return manifestRow{}, fmt.Errorf("%w: file=%s line=%d has unknown kind %q", errInvalidManifest, file, line, fields[0])
 	}
 	if strings.TrimSpace(fields[1]) == "" || strings.TrimSpace(fields[2]) == "" {
