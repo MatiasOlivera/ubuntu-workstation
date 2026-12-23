@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 var fixtureRoot = filepath.Join("testdata", "fixture")
@@ -111,4 +112,37 @@ func TestReportMatchesCapturedOutput(t *testing.T) {
 		t.Fatalf("report: %v", err)
 	}
 	checkOutput(t, "report", out.String(), golden(t, "report.txt"))
+}
+
+func TestReportRejectsInvalidManifestRows(t *testing.T) {
+	tests := []struct {
+		name  string
+		files map[string]string
+	}{
+		{name: "too few columns", files: map[string]string{"data/application/alpha/report.tsv": "version\talpha\n"}},
+		{name: "unknown kind", files: map[string]string{"data/application/alpha/report.tsv": "other\talpha\talpha_version\n"}},
+		{name: "empty label", files: map[string]string{"data/application/alpha/report.tsv": "version\t \talpha_version\n"}},
+		{name: "invalid checker", files: map[string]string{"data/application/alpha/report.tsv": "version\talpha\tbad-checker\n"}},
+		{name: "duplicate label", files: map[string]string{
+			"data/application/alpha/report.tsv": "version\talpha\talpha_version\n",
+			"data/application/beta/report.tsv":  "version\talpha\tbeta_version\n",
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			fsys := fstest.MapFS{}
+			for name, content := range test.files {
+				fsys[name] = &fstest.MapFile{Data: []byte(content)}
+			}
+			checks := Checkers{
+				Version: func(context.Context, string, string) (string, error) { return "", nil },
+				Guard:   func(context.Context, string, string) (string, error) { return "", nil },
+			}
+			var out bytes.Buffer
+			err := From(t.Context(), fsys, checks, &out)
+			if !errors.Is(err, errInvalidManifest) {
+				t.Errorf("manifest=%v got error %v want invalid report manifest", fsys, err)
+			}
+		})
+	}
 }
