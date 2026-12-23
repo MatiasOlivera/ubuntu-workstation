@@ -61,33 +61,39 @@ func (r Registry) runRemoteScript(ctx context.Context, url, shell string, env []
 
 func (r Registry) gitClone(ctx context.Context, repoURL, dest string, extra ...string) error {
 	parent := filepath.Dir(dest)
-	name := filepath.Base(dest)
-	if err := os.MkdirAll(parent, 0o755); err != nil {
+	if err := os.MkdirAll(parent, 0o750); err != nil {
 		return fmt.Errorf("prepare git clone destination %s: %w", dest, err)
 	}
 	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
-		stage, err := os.MkdirTemp(parent, "."+name+".clone-*")
-		if err != nil {
-			return fmt.Errorf("stage git clone %s: %w", repoURL, err)
-		}
-		cloneDest := filepath.Join(stage, name)
-		args := []string{"git", "clone"}
-		args = append(args, extra...)
-		args = append(args, repoURL, cloneDest)
-		err = r.runAppStream(ctx, args...)
+		err := r.gitCloneAttempt(ctx, repoURL, dest, extra...)
 		if err == nil {
-			if err := os.Rename(cloneDest, dest); err != nil {
-				_ = os.RemoveAll(stage)
-				return fmt.Errorf("publish git clone %s: %w", repoURL, err)
-			}
-			_ = os.RemoveAll(stage)
 			return nil
 		}
-		_ = os.RemoveAll(stage)
 		lastErr = err
 	}
 	return fmt.Errorf("git clone %s: %w", repoURL, lastErr)
+}
+
+func (r Registry) gitCloneAttempt(ctx context.Context, repoURL, dest string, extra ...string) error {
+	name := filepath.Base(dest)
+	stage, err := os.MkdirTemp(filepath.Dir(dest), "."+name+".clone-*")
+	if err != nil {
+		return fmt.Errorf("stage git clone %s: %w", repoURL, err)
+	}
+	defer func() { _ = os.RemoveAll(stage) }()
+
+	cloneDest := filepath.Join(stage, name)
+	args := []string{"git", "clone"}
+	args = append(args, extra...)
+	args = append(args, repoURL, cloneDest)
+	if err := r.runAppStream(ctx, args...); err != nil {
+		return err
+	}
+	if err := os.Rename(cloneDest, dest); err != nil {
+		return fmt.Errorf("publish git clone %s: %w", repoURL, err)
+	}
+	return nil
 }
 
 func ohMyZshVersion(_ context.Context, r Registry) (string, error) {

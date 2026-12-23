@@ -51,7 +51,7 @@ func TestGitCloneRetriesInFreshStagingDirectory(t *testing.T) {
 		Run: func(_ context.Context, cmd Exec) (string, error) {
 			cloneDest := cmd.Args[len(cmd.Args)-1]
 			attempts = append(attempts, cloneDest)
-			if err := os.MkdirAll(cloneDest, 0o755); err != nil {
+			if err := os.MkdirAll(cloneDest, 0o750); err != nil {
 				return "", err
 			}
 			if len(attempts) == 1 {
@@ -76,7 +76,7 @@ func TestGitCloneRetriesInFreshStagingDirectory(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(attempts[0], "partial")); !os.IsNotExist(err) {
 		t.Errorf("partial checkout remains at %q: %v", attempts[0], err)
 	}
-	if got, err := os.ReadFile(filepath.Join(dest, "complete")); err != nil || string(got) != "ready" {
+	if got, err := os.ReadFile(filepath.Clean(filepath.Join(dest, "complete"))); err != nil || string(got) != "ready" {
 		t.Errorf("completed checkout = %q, %v; want ready", got, err)
 	}
 	if _, err := os.Stat(filepath.Join(dest, "partial")); !os.IsNotExist(err) {
