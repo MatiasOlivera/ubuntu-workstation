@@ -5,15 +5,20 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/manifest"
 )
+
+var errInvalidManifest = errors.New("invalid report manifest")
+var checkerName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 const (
 	versionsHeader     = "| Package | Version |\n|---|---|\n"
@@ -192,14 +197,32 @@ func manifestRows(fsys fs.FS) ([]manifestRow, error) {
 		return nil, err
 	}
 	var rows []manifestRow
+	seen := make(map[string]string)
 	for _, file := range paths {
 		fromFile, err := readManifest(fsys, file)
 		if err != nil {
 			return nil, err
 		}
-		rows = append(rows, fromFile...)
+		rows, err = appendManifestRows(rows, seen, file, fromFile)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if len(rows) == 0 {
+		return nil, fmt.Errorf("%w: no report rows found", errInvalidManifest)
 	}
 	return rows, nil
+}
+
+func appendManifestRows(rows []manifestRow, seen map[string]string, file string, added []manifestRow) ([]manifestRow, error) {
+	for _, row := range added {
+		key := row.kind + "\t" + row.label
+		if owner, ok := seen[key]; ok {
+			return nil, fmt.Errorf("%w: file=%s label=%q duplicates %s", errInvalidManifest, file, row.label, owner)
+		}
+		seen[key] = file
+	}
+	return append(rows, added...), nil
 }
 
 func manifestPaths(fsys fs.FS) ([]string, error) {
@@ -227,22 +250,35 @@ func readManifest(fsys fs.FS, file string) ([]manifestRow, error) {
 	capability := tree + "/" + path.Base(capDir)
 	scanner := bufio.NewScanner(bytes.NewReader(content))
 	var rows []manifestRow
-	for scanner.Scan() {
-		fields := strings.Split(scanner.Text(), "\t")
-		if len(fields) < 3 {
+	for line := 1; scanner.Scan(); line++ {
+		text := scanner.Text()
+		if text == "" {
 			continue
 		}
-		if fields[0] != "version" && fields[0] != "config" {
-			continue
+		row, err := parseManifestRow(file, line, capability, text)
+		if err != nil {
+			return nil, err
 		}
-		rows = append(rows, manifestRow{
-			capability: capability,
-			kind:       fields[0],
-			label:      fields[1],
-			checker:    fields[2],
-		})
+		rows = append(rows, row)
 	}
 	return rows, scanner.Err()
+}
+
+func parseManifestRow(file string, line int, capability, text string) (manifestRow, error) {
+	fields := strings.Split(text, "\t")
+	if len(fields) != 3 {
+		return manifestRow{}, fmt.Errorf("%w: file=%s line=%d has %d columns, want 3", errInvalidManifest, file, line, len(fields))
+	}
+	if fields[0] != "version" && fields[0] != "config" {
+		return manifestRow{}, fmt.Errorf("%w: file=%s line=%d has unknown kind %q", errInvalidManifest, file, line, fields[0])
+	}
+	if strings.TrimSpace(fields[1]) == "" || strings.TrimSpace(fields[2]) == "" {
+		return manifestRow{}, fmt.Errorf("%w: file=%s line=%d has an empty label or checker", errInvalidManifest, file, line)
+	}
+	if !checkerName.MatchString(fields[2]) {
+		return manifestRow{}, fmt.Errorf("%w: file=%s line=%d has invalid checker %q", errInvalidManifest, file, line, fields[2])
+	}
+	return manifestRow{capability: capability, kind: fields[0], label: fields[1], checker: fields[2]}, nil
 }
 
 func firstLine(value string) string {
