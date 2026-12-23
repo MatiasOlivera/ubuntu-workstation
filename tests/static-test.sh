@@ -19,33 +19,13 @@ run_static_checks() {
 		fi
 	done
 
-	# 2. every library script is sourced by install.sh or post-install.sh.
-	for f in "${ALL_SCRIPTS[@]}"; do
-		case "$f" in
-		"$PROVISION_DIR/install.sh" | "$PROVISION_DIR/post-install.sh") continue ;;
-		"$PROVISION_DIR/shared/"* | "$PROVISION_DIR/package/"*) continue ;;
-		esac
-		if reason="$(bash "$ROOT/tests/contract-check.sh" sourced "$PROVISION_DIR/install.sh" "$PROVISION_DIR/post-install.sh" "$f" 2>&1)"; then
-			pass "sourced $f"
-		else
-			fail "${reason:-not sourced: $f}"
-		fi
-	done
-
-	# 3. source-only: each library script defines >=1 install_*/config_* function
-	# at top level and has no top-level commands. Parsed as text — scripts are
-	# never sourced here, so the check cannot execute untrusted repo code.
-	for f in "${ALL_SCRIPTS[@]}"; do
-		case "$f" in
-		"$PROVISION_DIR/install.sh" | "$PROVISION_DIR/post-install.sh") continue ;;
-		"$PROVISION_DIR/shared/"* | "$PROVISION_DIR/package/"*) continue ;;
-		esac
-		if reason="$(bash "$ROOT/tests/source-only-check.sh" "$f" 2>&1)"; then
-			pass "source-only $f"
-		else
-			fail "source-only $f: ${reason:-check failed}"
-		fi
-	done
+	# 2. no capability or phase implementation remains in the provision tree.
+	mapfile -t LEAF_SCRIPTS < <(find "$PROVISION_DIR" -name '*.'"sh" -not -path "*/shared/*" | sort)
+	if [[ ${#LEAF_SCRIPTS[@]} -eq 0 ]]; then
+		pass "no legacy capability or phase scripts"
+	else
+		fail "legacy capability or phase scripts remain: ${LEAF_SCRIPTS[*]}"
+	fi
 
 	# 3b. capability sources point only down the allowed dependency direction.
 	if bash "$ROOT/tests/dependency-check.sh"; then
@@ -92,20 +72,14 @@ run_static_checks() {
 		fail "go test ./..."
 	fi
 
-	# 7. Python metadata parser unit tests: hermetic, no network, no host mutation.
-	mapfile -t PYTHON_TEST_DIRS < <(
-		find "$ROOT/provision" -type f -name 'test_*.py' -printf '%h\n' | sort -u
+	# 7. No legacy parser or test remains; their fixtures live in Go tests.
+	mapfile -t LEGACY_PARSERS < <(
+		find "$ROOT/provision" -type f \( -name '*.py' -o -name 'test_*.py' \) -print | sort
 	)
-	if [[ ${#PYTHON_TEST_DIRS[@]} -eq 0 ]]; then
-		fail "python3 -m unittest"
+	if [[ ${#LEGACY_PARSERS[@]} -eq 0 ]]; then
+		pass "no legacy Python parsers"
 	else
-		for dir in "${PYTHON_TEST_DIRS[@]}"; do
-			if (cd "$ROOT" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s "$dir" -p 'test_*.py' -v); then
-				pass "python3 -m unittest $dir"
-			else
-				fail "python3 -m unittest $dir"
-			fi
-		done
+		fail "legacy Python parsers remain: ${LEGACY_PARSERS[*]}"
 	fi
 
 	# 8. functional tests: every *.bats under tests/ and setup capabilities must pass.

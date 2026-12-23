@@ -2,15 +2,11 @@ package capability
 
 import (
 	"bufio"
-	"context"
-	"errors"
-	"fmt"
 	"go/parser"
 	"go/token"
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -18,7 +14,14 @@ import (
 // goRoutes records checkers with a Go implementation; a stage flips a checker
 // by adding it here and deleting its legacy script in the same change.
 var goRoutes = map[string]bool{
+	"application/antigravity-cli/antigravity_cli_version":                 true,
+	"application/anythingllm/anythingllm_version":                         true,
 	"application/beekeeper-studio/beekeeper_studio_version":               true,
+	"application/bitwarden-cli/bitwarden_cli_version":                     true,
+	"application/bun/bun_version":                                         true,
+	"application/chezmoi/chezmoi_version":                                 true,
+	"application/fnm/fnm_guard":                                           true,
+	"application/fnm/fnm_version":                                         true,
 	"application/chrome/chrome_version":                                   true,
 	"application/copilot/copilot_version":                                 true,
 	"application/curl/curl_version":                                       true,
@@ -51,9 +54,11 @@ var goRoutes = map[string]bool{
 	"application/oh-my-zsh-plugins/oh_my_zsh_plugins_version":             true,
 	"application/oh-my-zsh/oh_my_zsh_version":                             true,
 	"application/ollama/ollama_version":                                   true,
+	"application/opencode/opencode_version":                               true,
 	"application/orca/orca_version":                                       true,
 	"application/pip/pip_version":                                         true,
 	"application/pipx/pipx_version":                                       true,
+	"application/pnpm/pnpm_version":                                       true,
 	"application/postman/postman_version":                                 true,
 	"application/powerlevel10k/powerlevel10k_version":                     true,
 	"application/pulseaudio-utils/pulseaudio_utils_version":               true,
@@ -61,6 +66,7 @@ var goRoutes = map[string]bool{
 	"application/spotify/spotify_version":                                 true,
 	"application/synaptic/synaptic_version":                               true,
 	"application/timeshift/timeshift_version":                             true,
+	"application/uv/uv_version":                                           true,
 	"application/vscode/vscode_version":                                   true,
 	"application/zoxide/zoxide_version":                                   true,
 	"application/zsh/zsh_guard":                                           true,
@@ -79,70 +85,6 @@ func repositoryRoot(t *testing.T) string {
 	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", ".."))
 }
 
-func TestVerbsUseInjectedRunner(t *testing.T) {
-	var calls []string
-	runner := func(_ context.Context, capability, checker string) (string, error) {
-		calls = append(calls, capability+"/"+checker)
-		return "value", nil
-	}
-	registry := New("/checkout").WithRunner(runner)
-	ctx := t.Context()
-	if _, err := registry.Version(ctx, "application/alpha", "alpha_version"); err != nil {
-		t.Fatalf("version: %v", err)
-	}
-	if _, err := registry.Guard(ctx, "task/sync", "sync_guard"); err != nil {
-		t.Fatalf("guard: %v", err)
-	}
-	want := []string{"application/alpha/alpha_version", "task/sync/sync_guard"}
-	if !slices.Equal(calls, want) {
-		t.Errorf("calls=%v want=%v", calls, want)
-	}
-}
-
-func TestLegacyBridge(t *testing.T) {
-	root := filepath.Join(repositoryRoot(t), "workstation", "internal", "report", "testdata", "fixture")
-	tests := []struct {
-		name       string
-		capability string
-		checker    string
-		guard      bool
-		want       string
-		wantErr    bool
-	}{
-		{name: "present version", capability: "application/alpha", checker: "alpha_version", want: "v1.2.3\n"},
-		{name: "failed version", capability: "application/beta", checker: "beta_version", want: "boom\n", wantErr: true},
-		{name: "empty version", capability: "application/gamma", checker: "gamma_version", want: ""},
-		{name: "present guard", capability: "application/alpha", checker: "alpha_guard", guard: true, want: "PRESENT\n"},
-		{name: "unverifiable guard", capability: "task/sync", checker: "sync_guard", guard: true, want: "NOT VERIFIABLE\n"},
-	}
-	registry := New(root)
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			var got string
-			var err error
-			if test.guard {
-				got, err = registry.Guard(t.Context(), test.capability, test.checker)
-			} else {
-				got, err = registry.Version(t.Context(), test.capability, test.checker)
-			}
-			if got != test.want {
-				t.Errorf("checker=%s got=%q want=%q", test.checker, got, test.want)
-			}
-			if (err != nil) != test.wantErr {
-				t.Errorf("checker=%s err=%v wantErr=%t", test.checker, err, test.wantErr)
-			}
-		})
-	}
-}
-
-func TestInvalidCheckerIsRejected(t *testing.T) {
-	registry := New("/checkout")
-	_, err := registry.Version(t.Context(), "application/alpha", "alpha_version; true")
-	if !errors.Is(err, ErrInvalidChecker) {
-		t.Errorf("err=%v want %v", err, ErrInvalidChecker)
-	}
-}
-
 func TestEachCheckerHasOneImplementation(t *testing.T) {
 	root := repositoryRoot(t)
 	checkers, err := declaredCheckers(filepath.Join(root, "provision"))
@@ -153,15 +95,17 @@ func TestEachCheckerHasOneImplementation(t *testing.T) {
 		t.Fatal("no checkers declared")
 	}
 	for _, key := range checkers {
-		parts := strings.SplitN(key, "/", 3)
-		_, statErr := os.Stat(scriptPath(root, parts[0]+"/"+parts[1]))
-		hasLegacy := statErr == nil
-		hasGo := goRoutes[key]
-		if hasLegacy && hasGo {
-			t.Errorf("checker=%s has both a Go route and a legacy script", key)
+		if !goRoutes[key] {
+			t.Errorf("checker=%s has no Go implementation", key)
 		}
-		if !hasLegacy && !hasGo {
-			t.Errorf("checker=%s has no implementation", key)
+	}
+	for _, tree := range []string{"application", "task"} {
+		scripts, err := filepath.Glob(filepath.Join(root, "provision", tree, "*", "*.sh"))
+		if err != nil {
+			t.Fatalf("glob legacy scripts: %v", err)
+		}
+		if len(scripts) != 0 {
+			t.Errorf("legacy %s scripts remain: %v", tree, scripts)
 		}
 	}
 }
@@ -295,17 +239,4 @@ func TestDomainPackagesDoNotImportBridge(t *testing.T) {
 			}
 		}
 	}
-}
-
-func ExampleRegistry_Version() {
-	registry := New("/checkout").WithRunner(func(context.Context, string, string) (string, error) {
-		return "v1.2.3", nil
-	})
-	version, err := registry.Version(context.Background(), "application/alpha", "alpha_version")
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
-	fmt.Println(version)
-	// Output: v1.2.3
 }

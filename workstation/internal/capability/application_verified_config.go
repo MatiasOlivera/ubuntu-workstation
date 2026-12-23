@@ -69,6 +69,8 @@ func copilotPlatformArch(r Registry) (string, string, error) {
 	return platform, arch, nil
 }
 
+var copilotTag = regexp.MustCompile(`releases/tag/(v?[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?)`)
+
 func copilotLatestTag(ctx context.Context, r Registry) (string, error) {
 	const latestURL = "https://github.com/github/copilot-cli/releases/latest"
 	if tag, ok := fetchLatestTag(ctx, r, latestURL); ok {
@@ -85,13 +87,13 @@ func fetchLatestTag(ctx context.Context, r Registry, latestURL string) (string, 
 	if err != nil {
 		return "", false
 	}
-	if _, tag, ok := strings.Cut(strings.TrimSpace(string(raw)), "/tag/"); ok && tag != "" {
-		return strings.Fields(tag)[0], true
+	if match := copilotTag.FindSubmatch(raw); match != nil {
+		return string(match[1]), true
 	}
 	var payload struct {
 		TagName string `json:"tag_name"`
 	}
-	if json.Unmarshal(raw, &payload) == nil && payload.TagName != "" {
+	if json.Unmarshal(raw, &payload) == nil && copilotTag.MatchString("releases/tag/"+payload.TagName) {
 		return payload.TagName, true
 	}
 	return "", false
@@ -113,11 +115,11 @@ func headLatestTag(ctx context.Context, latestURL string) (string, error) {
 		return "", err
 	}
 	_ = resp.Body.Close()
-	_, tag, ok := strings.Cut(resp.Header.Get("Location"), "/tag/")
-	if !ok || strings.TrimSpace(tag) == "" {
+	match := copilotTag.FindStringSubmatch(resp.Header.Get("Location"))
+	if match == nil {
 		return "", fmt.Errorf("copilot: cannot determine latest release")
 	}
-	return strings.TrimSpace(tag), nil
+	return match[1], nil
 }
 
 func installCopilot(ctx context.Context, r Registry) error {

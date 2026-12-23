@@ -5,9 +5,14 @@
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
 steps() {
-	grep -hoE '^step (install|config|apply)_[a-z0-9_]+' \
-		"$ROOT/provision/install.sh" "$ROOT/provision/post-install.sh" |
-		awk '{print $2}' | sort -u
+	grep -hoE '(appInstall|appApply|repoRegister|taskApply)\(c, "[a-z0-9-]+"\)' \
+		"$ROOT/workstation/internal/phase/phase.go" |
+		sed -E \
+			-e 's/appInstall\(c, "([^"]+)"\)/install_\1/' \
+			-e 's/appApply\(c, "([^"]+)"\)/apply_\1/' \
+			-e 's/repoRegister\(c, "([^"]+)"\)/register_\1/' \
+			-e 's/taskApply\(c, "([^"]+)"\)/apply_\1/' |
+		tr '-' '_' | sort -u
 }
 
 go_task() {

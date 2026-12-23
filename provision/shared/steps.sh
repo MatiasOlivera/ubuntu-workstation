@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # [Architecture] Uses Decorator
-# Shared step runner for provision/install.sh and provision/post-install.sh.
+# Shared step runner retained as observability test instrumentation.
 # Times each step, remembers failed ones, and reports them at the end of the
 # run. FAIL_FAST=1 exits on the first failed step instead of collecting them.
 

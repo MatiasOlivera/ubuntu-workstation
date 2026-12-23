@@ -30,13 +30,13 @@ bash uw.sh
 `uw.sh` is a one-time bootstrap: it fetches the latest released CLI, checks it
 against the digest published with it, and installs `./uw`. It is safe to rerun.
 
-Some setup steps are manual — one-time MCP sign-in and apps the scripts cannot
+Some setup steps are manual — one-time MCP sign-in and apps the setup cannot
 install; see [manual steps](provision/manual-steps.md).
 
 ## Usage
 
 Re-run `./uw install` after pulling changes; it skips work already done.
-`./reports/versions.sh` reports the versions of everything the scripts manage.
+`./uw report` reports the defined state of everything the setup manages.
 
 ## Support
 

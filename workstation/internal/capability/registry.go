@@ -4,18 +4,18 @@ package capability
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"strings"
 )
 
-// ErrInvalidChecker signals a checker name that cannot be a shell function.
-var ErrInvalidChecker = errors.New("invalid checker")
+// ErrUnknownCapability signals a report capability with no Go implementation.
+var ErrUnknownCapability = errors.New("unknown capability")
 
 // Registry maps capability verbs to their current implementations.
 type Registry struct {
 	Root     string
-	check    func(context.Context, string, string) (string, error)
 	out      io.Writer
 	errOut   io.Writer
 	in       io.Reader
@@ -25,14 +25,11 @@ type Registry struct {
 	appDeps  AppDeps
 }
 
-// New returns a registry rooted at root that uses the temporary legacy bridge.
+// New returns a registry rooted at root whose capabilities use Go implementations.
 func New(root string) Registry {
 	run := repositoryRun
 	return Registry{
-		Root: root,
-		check: func(ctx context.Context, capability, checker string) (string, error) {
-			return legacyCheck(ctx, root, capability, checker)
-		},
+		Root:     root,
 		out:      os.Stdout,
 		errOut:   os.Stderr,
 		in:       os.Stdin,
@@ -50,12 +47,6 @@ func New(root string) Registry {
 			Install: packageInstall,
 		},
 	}
-}
-
-// WithRunner returns a registry that uses the supplied check runner.
-func (r Registry) WithRunner(run func(context.Context, string, string) (string, error)) Registry {
-	r.check = run
-	return r
 }
 
 // WithOutput returns a registry that writes capability status to w.
@@ -100,66 +91,51 @@ func (r Registry) WithAppDeps(deps AppDeps) Registry {
 	return r
 }
 
-// Version reports the installed version of a capability.
-func (r Registry) Version(ctx context.Context, capability, checker string) (string, error) {
-	if v, ok, err := r.appVersionLine(ctx, capability); ok {
-		return v, err
-	}
-	return r.check(ctx, capability, checker)
-}
-
-func (r Registry) appVersionLine(ctx context.Context, capability string) (string, bool, error) {
+// Version reports the installed version of an application capability.
+func (r Registry) Version(ctx context.Context, capability string, _ string) (string, error) {
 	name, ok := strings.CutPrefix(capability, "application/")
 	if !ok {
-		return "", false, nil
+		return "", fmt.Errorf("%w: %s", ErrUnknownCapability, capability)
 	}
 	spec, ok := applicationByName[name]
 	if !ok {
-		return "", false, nil
+		return "", fmt.Errorf("%w: %s", ErrUnknownCapability, capability)
 	}
 	v, err := spec.version(ctx, r)
 	if err != nil {
-		return "", true, err
+		return "", err
 	}
 	if v != "" && !strings.HasSuffix(v, "\n") {
 		v += "\n"
 	}
-	return v, true, nil
+	return v, nil
 }
 
-// Guard reports the current guard state of a capability. Migrated tasks and
-// applications use their Go implementation; unmigrated capabilities use the legacy bridge.
-func (r Registry) Guard(ctx context.Context, capability, checker string) (string, error) {
-	if state, ok, err := r.appGuardLine(ctx, capability); ok {
-		return state, err
+// Guard reports the guard state of a task or application capability.
+//
+//nolint:revive // both capability trees share one report-facing guard route
+func (r Registry) Guard(ctx context.Context, capability string, _ string) (string, error) {
+	if name, ok := strings.CutPrefix(capability, "application/"); ok {
+		spec, ok := applicationByName[name]
+		if !ok || spec.guard == nil {
+			return "", fmt.Errorf("%w: %s", ErrUnknownCapability, capability)
+		}
+		result, err := spec.guard(ctx, r)
+		if err != nil {
+			return "", err
+		}
+		return string(result) + "\n", nil
 	}
-	name, ok := strings.CutPrefix(capability, "task/")
-	if !ok {
-		return r.check(ctx, capability, checker)
+	if name, ok := strings.CutPrefix(capability, "task/"); ok {
+		spec, ok := taskByName[name]
+		if !ok {
+			return "", fmt.Errorf("%w: %s", ErrUnknownCapability, capability)
+		}
+		result, err := spec.guard(ctx, r)
+		if err != nil {
+			return "", err
+		}
+		return string(result) + "\n", nil
 	}
-	spec, ok := taskByName[name]
-	if !ok {
-		return r.check(ctx, capability, checker)
-	}
-	result, err := spec.guard(ctx, r)
-	if err != nil {
-		return "", err
-	}
-	return string(result) + "\n", nil
-}
-
-func (r Registry) appGuardLine(ctx context.Context, capability string) (string, bool, error) {
-	name, ok := strings.CutPrefix(capability, "application/")
-	if !ok {
-		return "", false, nil
-	}
-	spec, ok := applicationByName[name]
-	if !ok || spec.guard == nil {
-		return "", false, nil
-	}
-	result, err := spec.guard(ctx, r)
-	if err != nil {
-		return "", true, err
-	}
-	return string(result) + "\n", true, nil
+	return "", fmt.Errorf("%w: %s", ErrUnknownCapability, capability)
 }

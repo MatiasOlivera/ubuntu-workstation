@@ -110,49 +110,64 @@ func releaseIntegrity(r release, asset string, selected *releaseAsset, m *Metada
 	return fmt.Errorf("release has no integrity material for %s", asset)
 }
 
-// ParseFormula selects asset from Homebrew's description of a version, URL and
-// digest.
+// ParseFormula selects one asset's URL and digest pair from a Homebrew formula.
+// Real formulas carry several platform pairs, so only the digest following the
+// requested asset's URL belongs to that asset.
+//
+//nolint:revive // line pairing and uniqueness validation belong in one parse
 func ParseFormula(raw []byte, asset string) (Metadata, error) {
+	lines := strings.Split(string(raw), "\n")
 	m := Metadata{Origin: "homebrew", ArtifactName: asset, Algorithm: "sha256"}
-	seen := map[string]int{}
-	for _, line := range strings.Split(string(raw), "\n") {
-		applyFormulaLine(&m, seen, asset, line)
+	versions := 0
+	pairs := 0
+	for i, line := range lines {
+		matches := formulaValue.FindStringSubmatch(line)
+		if matches == nil {
+			continue
+		}
+		if matches[1] == "version" {
+			versions++
+			m.Version = matches[2]
+			continue
+		}
+		if matches[1] != "url" || path.Base(matches[2]) != asset {
+			continue
+		}
+		digest := formulaDigest(lines, i)
+		if digest == "" {
+			return Metadata{}, fmt.Errorf("formula has no digest for %s", asset)
+		}
+		pairs++
+		m.URL = matches[2]
+		m.Digest = digest
 	}
-	if err := validateFormula(m, seen, asset); err != nil {
-		return Metadata{}, err
+	if versions != 1 || pairs != 1 {
+		return Metadata{}, fmt.Errorf("formula has no unique version, URL and digest for %s", asset)
+	}
+	if !strings.Contains(m.URL, "/"+m.Version+"/"+asset) {
+		return Metadata{}, fmt.Errorf("formula URL does not match version and asset")
 	}
 	return m, nil
 }
 
-func applyFormulaLine(m *Metadata, seen map[string]int, asset, line string) {
-	matches := formulaValue.FindStringSubmatch(line)
-	if matches == nil {
-		return
-	}
-	seen[matches[1]]++
-	switch matches[1] {
-	case "version":
-		m.Version = matches[2]
-	case "url":
-		if path.Base(matches[2]) == asset {
-			m.URL = matches[2]
+// formulaDigest returns the sha256 immediately following the URL line, skipping
+// blank lines and platform conditionals.
+//
+//nolint:revive // the following-line scan needs these guards
+func formulaDigest(lines []string, urlIndex int) string {
+	for i := urlIndex + 1; i < len(lines); i++ {
+		matches := formulaValue.FindStringSubmatch(lines[i])
+		if matches == nil {
+			continue
 		}
-	case "sha256":
-		m.Digest = strings.ToLower(matches[2])
+		if matches[1] == "url" {
+			return ""
+		}
+		if matches[1] == "sha256" && digestPattern.MatchString(matches[2]) && len(matches[2]) == 64 {
+			return strings.ToLower(matches[2])
+		}
 	}
-}
-
-func validateFormula(m Metadata, seen map[string]int, asset string) error {
-	if seen["version"] != 1 || m.URL == "" || seen["sha256"] != 1 {
-		return fmt.Errorf("formula has no unique version, URL and digest for %s", asset)
-	}
-	if !digestPattern.MatchString(m.Digest) || len(m.Digest) != 64 {
-		return fmt.Errorf("invalid formula digest")
-	}
-	if !strings.Contains(m.URL, "/"+m.Version+"/"+asset) {
-		return fmt.Errorf("formula URL does not match version and asset")
-	}
-	return nil
+	return ""
 }
 
 // ParseManifest selects asset from the publisher's own manifest.

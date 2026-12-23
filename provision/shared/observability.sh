@@ -110,10 +110,16 @@ observability_emit_child() {
 observability_check_manifest() {
 	local file=$1 root label paths path rc=0
 	root="$(observability_repo_root)"
+	local steps_file="$root/workstation/internal/phase/phase.go"
 	while IFS=$'\t' read -r label paths; do
 		[[ -z $label || $label == \#* ]] && continue
-		if ! grep -qE "^(step|advisory_step) +['\"]?${label}([[:space:]]|\$)" \
-			"$root/provision/install.sh" "$root/provision/post-install.sh"; then
+		local name=$label prefix=
+		for prefix in install_ apply_ register_; do
+			[[ $label == "$prefix"* ]] && { name=${label#"$prefix"}; break; }
+		done
+		[[ $label == apt_* || $label == report ]] && name=$label
+		name=${name//_/-}
+		if ! grep -qF "\"$name\"" "$steps_file"; then
 			printf '%s: not a step label\n' "$label" >&2
 			rc=1
 		fi

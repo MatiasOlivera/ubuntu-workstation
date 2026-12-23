@@ -215,7 +215,9 @@ func validate(root string, kind Kind, name, owner string) error {
 		// Package names are validated by the typed install route, not a leaf file.
 		return nil
 	case ApplicationKind:
-		rel = filepath.Join("provision", "application", name, name+".sh")
+		// Capability implementations are Go now; the colocated manifest directory
+		// is the declaration that remains under provision/application/.
+		rel = filepath.Join("provision", "application", name)
 	case RepositoryKind:
 		rel = filepath.Join("provision", "repository", name)
 	}
