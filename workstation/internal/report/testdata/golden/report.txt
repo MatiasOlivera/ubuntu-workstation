@@ -6,14 +6,13 @@
 | Config | Status |
 |---|---|
 | alpha-setting | PRESENT |
-| sync-setting | NOT VERIFIABLE |
 
 | Informational | Status |
 |---|---|
-| credential-sync | advisory: interactive vault sign-in |
+| sync-setting | NOT VERIFIABLE |
 | manual-steps | see docs/manual-steps.md |
 | Area | Defined | Present | Missing | Not verifiable |
 |---|---|---|---|---|
 | Apps and tools | 3 | 1 | 2 | 0 |
-| Configuration | 2 | 1 | 1 | 1 |
+| Configuration | 1 | 1 | 0 | 0 |
 Defined state: INCOMPLETE: beta, gamma
