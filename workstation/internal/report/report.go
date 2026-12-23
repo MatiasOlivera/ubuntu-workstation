@@ -203,19 +203,26 @@ func manifestRows(fsys fs.FS) ([]manifestRow, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, row := range fromFile {
-			key := row.kind + "\t" + row.label
-			if owner, ok := seen[key]; ok {
-				return nil, fmt.Errorf("%w: file=%s label=%q duplicates %s", errInvalidManifest, file, row.label, owner)
-			}
-			seen[key] = file
+		rows, err = appendManifestRows(rows, seen, file, fromFile)
+		if err != nil {
+			return nil, err
 		}
-		rows = append(rows, fromFile...)
 	}
 	if len(rows) == 0 {
 		return nil, fmt.Errorf("%w: no report rows found", errInvalidManifest)
 	}
 	return rows, nil
+}
+
+func appendManifestRows(rows []manifestRow, seen map[string]string, file string, added []manifestRow) ([]manifestRow, error) {
+	for _, row := range added {
+		key := row.kind + "\t" + row.label
+		if owner, ok := seen[key]; ok {
+			return nil, fmt.Errorf("%w: file=%s label=%q duplicates %s", errInvalidManifest, file, row.label, owner)
+		}
+		seen[key] = file
+	}
+	return append(rows, added...), nil
 }
 
 func manifestPaths(fsys fs.FS) ([]string, error) {
@@ -248,27 +255,30 @@ func readManifest(fsys fs.FS, file string) ([]manifestRow, error) {
 		if text == "" {
 			continue
 		}
-		fields := strings.Split(text, "\t")
-		if len(fields) != 3 {
-			return nil, fmt.Errorf("%w: file=%s line=%d has %d columns, want 3", errInvalidManifest, file, line, len(fields))
+		row, err := parseManifestRow(file, line, capability, text)
+		if err != nil {
+			return nil, err
 		}
-		if fields[0] != "version" && fields[0] != "config" {
-			return nil, fmt.Errorf("%w: file=%s line=%d has unknown kind %q", errInvalidManifest, file, line, fields[0])
-		}
-		if strings.TrimSpace(fields[1]) == "" || strings.TrimSpace(fields[2]) == "" {
-			return nil, fmt.Errorf("%w: file=%s line=%d has an empty label or checker", errInvalidManifest, file, line)
-		}
-		if !checkerName.MatchString(fields[2]) {
-			return nil, fmt.Errorf("%w: file=%s line=%d has invalid checker %q", errInvalidManifest, file, line, fields[2])
-		}
-		rows = append(rows, manifestRow{
-			capability: capability,
-			kind:       fields[0],
-			label:      fields[1],
-			checker:    fields[2],
-		})
+		rows = append(rows, row)
 	}
 	return rows, scanner.Err()
+}
+
+func parseManifestRow(file string, line int, capability, text string) (manifestRow, error) {
+	fields := strings.Split(text, "\t")
+	if len(fields) != 3 {
+		return manifestRow{}, fmt.Errorf("%w: file=%s line=%d has %d columns, want 3", errInvalidManifest, file, line, len(fields))
+	}
+	if fields[0] != "version" && fields[0] != "config" {
+		return manifestRow{}, fmt.Errorf("%w: file=%s line=%d has unknown kind %q", errInvalidManifest, file, line, fields[0])
+	}
+	if strings.TrimSpace(fields[1]) == "" || strings.TrimSpace(fields[2]) == "" {
+		return manifestRow{}, fmt.Errorf("%w: file=%s line=%d has an empty label or checker", errInvalidManifest, file, line)
+	}
+	if !checkerName.MatchString(fields[2]) {
+		return manifestRow{}, fmt.Errorf("%w: file=%s line=%d has invalid checker %q", errInvalidManifest, file, line, fields[2])
+	}
+	return manifestRow{capability: capability, kind: fields[0], label: fields[1], checker: fields[2]}, nil
 }
 
 func firstLine(value string) string {
