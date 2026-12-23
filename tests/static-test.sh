@@ -8,9 +8,9 @@ run_static_checks() {
 		"$(command -v bats >/dev/null 2>&1 && bats --version 2>/dev/null | head -n 1 || echo missing)" \
 		"$(command -v shellcheck >/dev/null 2>&1 && shellcheck --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || echo missing)"
 
-	mapfile -t ALL_SCRIPTS < <(find "$PROVISION_DIR" -name '*.sh' -not -path "$ROOT/.git/*" | sort)
+	mapfile -t ALL_SCRIPTS < <(find "$ROOT/tests/observability" -name '*.sh' -not -path '*/apt-cache/*' | sort)
 
-	# 1. syntax: bash -n over every script
+	# 1. syntax: bash -n over every shell instrumentation script
 	for f in "${ALL_SCRIPTS[@]}"; do
 		if bash -n "$f"; then
 			pass "bash -n $f"
@@ -19,76 +19,35 @@ run_static_checks() {
 		fi
 	done
 
-	# 2. no capability or phase implementation remains in the provision tree.
-	mapfile -t LEAF_SCRIPTS < <(find "$PROVISION_DIR" -name '*.'"sh" -not -path "*/shared/*" | sort)
-	if [[ ${#LEAF_SCRIPTS[@]} -eq 0 ]]; then
-		pass "no legacy capability or phase scripts"
+	# 2. the legacy provision tree is retired.
+	if [[ ! -d $ROOT/provision ]]; then
+		pass "no legacy provision tree"
 	else
-		fail "legacy capability or phase scripts remain: ${LEAF_SCRIPTS[*]}"
+		fail "legacy provision tree remains"
 	fi
 
-	# 3b. capability sources point only down the allowed dependency direction.
-	if bash "$ROOT/tests/dependency-check.sh"; then
-		pass "dependency direction"
-	else
-		fail "dependency direction"
-	fi
-
-	# 3c. report manifests are well-formed and owned by their capability.
-	if bash "$ROOT/tests/reports/manifest-check.sh"; then
-		pass "report manifests"
-	else
-		fail "report manifests"
-	fi
-
-	# 3d. support packages are installed only by their package leaf.
-	if bash "$ROOT/tests/dependency-declaration-check.sh"; then
-		pass "dependency declarations"
-	else
-		fail "dependency declarations"
-	fi
-
-	# 4. every *config*.sh works standalone (BASH_SOURCE guard via tests/contract-check.sh)
-	while IFS= read -r f; do
-		if reason="$(bash "$ROOT/tests/contract-check.sh" guard "$f" 2>&1)"; then
-			pass "standalone guard $f"
-		else
-			fail "${reason:-standalone guard missing in $f}"
-		fi
-	done < <(find "$PROVISION_DIR" -name '*config*.sh' -not -path "$ROOT/.git/*" | sort)
-
-	# 5. shellcheck is declared: a missing tool must fail, never turn into a skip.
-	# SC1091 (can't follow $VAR sources) excluded: check 2 verifies targets exist.
+	# 3. shellcheck is declared: a missing tool must fail, never turn into a skip.
+	# SC1091 (can't follow $VAR sources) excluded: only fixed local sources remain.
 	if command -v shellcheck >/dev/null 2>&1 && shellcheck -e SC1091 "${ALL_SCRIPTS[@]}"; then
 		pass "shellcheck"
 	else
 		fail "shellcheck (shellcheck required)"
 	fi
 
-	# 6. Go unit tests: pinned toolchain, offline, no host mutation.
+	# 4. Go unit tests: pinned toolchain, offline, no host mutation.
 	if bash "$ROOT/tests/go-test.sh"; then
 		pass "go test ./..."
 	else
 		fail "go test ./..."
 	fi
 
-	# 7. No legacy parser or test remains; their fixtures live in Go tests.
-	mapfile -t LEGACY_PARSERS < <(
-		find "$ROOT/provision" -type f \( -name '*.py' -o -name 'test_*.py' \) -print | sort
-	)
-	if [[ ${#LEGACY_PARSERS[@]} -eq 0 ]]; then
-		pass "no legacy Python parsers"
-	else
-		fail "legacy Python parsers remain: ${LEGACY_PARSERS[*]}"
-	fi
-
-	# 8. functional tests: every *.bats under tests/ and setup capabilities must pass.
+	# 5. functional tests: every *.bats under tests/ must pass.
 	# Stubs included: tests must mock secrets/network (never touch the real thing).
 	if ! command -v bats >/dev/null 2>&1; then
 		fail "bats not installed (install bats or run: docker compose -f tests/compose.yml run --rm test)"
 	else
 		mapfile -t FUNCTIONAL_TESTS < <(
-			find "$ROOT/tests" "$ROOT/provision" -name '*.bats' -not -path "$ROOT/.git/*" | sort
+			find "$ROOT/tests" -name '*.bats' -not -path "$ROOT/.git/*" | sort
 		)
 		if [[ ${#FUNCTIONAL_TESTS[@]} -eq 0 ]]; then
 			fail "no functional tests found under $ROOT/tests"

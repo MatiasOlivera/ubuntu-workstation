@@ -44,6 +44,46 @@ func testAppRegistry(t *testing.T, deps AppDeps) (Registry, *bytes.Buffer) {
 	return r, &out
 }
 
+func TestGitCloneRetriesInFreshStagingDirectory(t *testing.T) {
+	dest := filepath.Join(t.TempDir(), "plugin")
+	var attempts []string
+	r, _ := testAppRegistry(t, AppDeps{
+		Run: func(_ context.Context, cmd Exec) (string, error) {
+			cloneDest := cmd.Args[len(cmd.Args)-1]
+			attempts = append(attempts, cloneDest)
+			if err := os.MkdirAll(cloneDest, 0o750); err != nil {
+				return "", err
+			}
+			if len(attempts) == 1 {
+				if err := os.WriteFile(filepath.Join(cloneDest, "partial"), []byte("incomplete"), 0o600); err != nil {
+					return "", err
+				}
+				return "", errors.New("transient clone failure")
+			}
+			return "", os.WriteFile(filepath.Join(cloneDest, "complete"), []byte("ready"), 0o600)
+		},
+	})
+
+	if err := r.gitClone(context.Background(), "https://example.com/plugin.git", dest, "--depth=1"); err != nil {
+		t.Fatalf("gitClone() error = %v", err)
+	}
+	if len(attempts) != 2 {
+		t.Fatalf("clone attempts = %d, want 2", len(attempts))
+	}
+	if attempts[0] == attempts[1] {
+		t.Errorf("retry reused staging directory %q", attempts[0])
+	}
+	if _, err := os.Stat(filepath.Join(attempts[0], "partial")); !os.IsNotExist(err) {
+		t.Errorf("partial checkout remains at %q: %v", attempts[0], err)
+	}
+	if got, err := os.ReadFile(filepath.Clean(filepath.Join(dest, "complete"))); err != nil || string(got) != "ready" {
+		t.Errorf("completed checkout = %q, %v; want ready", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(dest, "partial")); !os.IsNotExist(err) {
+		t.Errorf("partial checkout published at destination: %v", err)
+	}
+}
+
 func TestAPTApplicationsInstallAndVersion(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -193,6 +233,9 @@ func TestInstallerApplications(t *testing.T) {
 					return "", errors.New("not found")
 				},
 				Run: func(_ context.Context, e Exec) (string, error) {
+					if e.Args[0] == "git" {
+						return "", os.MkdirAll(e.Args[len(e.Args)-1], 0o750)
+					}
 					if e.Args[0] == "fc-list" {
 						if !installed {
 							return "", nil

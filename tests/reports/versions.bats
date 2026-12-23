@@ -13,7 +13,6 @@ diagnose() {
 
 setup_file() {
 	(cd "$ROOT/workstation" && GOPROXY=off GOSUMDB=off go build -buildvcs=false -o "$BATS_FILE_TMPDIR/uw" ./cmd/uw)
-	ln -s "$ROOT/provision" "$BATS_FILE_TMPDIR/provision"
 }
 
 setup() {

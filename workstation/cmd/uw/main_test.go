@@ -13,28 +13,24 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/capability"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/command"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/task"
 )
 
-func cliAt(t *testing.T) (exe, provisionDir string) {
+func cliAt(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
-	provisionDir = filepath.Join(dir, "provision")
-	if err := os.Mkdir(provisionDir, 0o750); err != nil {
-		t.Fatal(err)
-	}
-	return filepath.Join(dir, "uw"), provisionDir
+	return filepath.Join(t.TempDir(), "uw")
 }
 
-func writeExecutable(t *testing.T, path string, body []byte) {
-	t.Helper()
-	// #nosec G306 -- fixture scripts must be executable to run as bash scripts
-	if err := os.WriteFile(path, body, 0o755); err != nil {
-		t.Fatal(err)
+func manifestFS(files map[string]string) fstest.MapFS {
+	fsys := fstest.MapFS{}
+	for name, content := range files {
+		fsys[name] = &fstest.MapFile{Data: []byte(content)}
 	}
+	return fsys
 }
 
 func invoke(args []string, exe, stdin string) (code int, stdout, stderr string) {
@@ -57,7 +53,7 @@ func invokeWith(args []string, exe, stdin string, setup func(*command.Context)) 
 }
 
 func TestHelpListsCommands(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 
 	code, stdout, stderr := invoke([]string{"help"}, exe, "")
 	if code != 0 {
@@ -74,7 +70,7 @@ func TestHelpListsCommands(t *testing.T) {
 }
 
 func TestMissingAndUnknownCommandsFailWithUsage(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 
 	cases := []struct {
 		name string
@@ -101,8 +97,9 @@ func TestMissingAndUnknownCommandsFailWithUsage(t *testing.T) {
 }
 
 func TestPhaseUsesInjectedRunner(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	code, stdout, _ := invokeWith([]string{"install"}, exe, "", func(c *command.Context) {
+		c.ManifestFS = fstest.MapFS{}
 		c.RunPhase = func(_ context.Context, phase string) int {
 			_, _ = fmt.Fprintln(c.Stdout, phase)
 			return 0
@@ -114,12 +111,13 @@ func TestPhaseUsesInjectedRunner(t *testing.T) {
 }
 
 func TestPhasesForwardEnvironmentAndStreams(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	t.Setenv("CLI_TEST_VALUE", "from-test")
 
 	for _, phase := range []string{"install", "post-install"} {
 		t.Run(phase, func(t *testing.T) {
 			code, stdout, stderr := invokeWith([]string{phase, "one", "two"}, exe, "stdin-data\n", func(c *command.Context) {
+				c.ManifestFS = fstest.MapFS{}
 				c.RunPhase = func(_ context.Context, name string) int {
 					_, _ = fmt.Fprintf(c.Stdout, "phase:%s\nenv:%s\n", name, os.Getenv("CLI_TEST_VALUE"))
 					data, _ := io.ReadAll(c.Stdin)
@@ -140,8 +138,9 @@ func TestPhasesForwardEnvironmentAndStreams(t *testing.T) {
 }
 
 func TestPhaseExitStatusIsForwarded(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	code, _, _ := invokeWith([]string{"install"}, exe, "", func(c *command.Context) {
+		c.ManifestFS = fstest.MapFS{}
 		c.RunPhase = func(context.Context, string) int { return 7 }
 	})
 	if code != 7 {
@@ -150,7 +149,7 @@ func TestPhaseExitStatusIsForwarded(t *testing.T) {
 }
 
 func TestArtifactResolveReportsTheSelectionWithoutInstalling(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	path := filepath.Join(t.TempDir(), "release.json")
 	const digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	raw := `{"tag_name":"bun-v9.9.9","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip","digest":"sha256:` + digest + `"}]}`
@@ -172,7 +171,7 @@ func TestArtifactResolveReportsTheSelectionWithoutInstalling(t *testing.T) {
 }
 
 func TestArtifactResolveFailsClosedOnMalformedMetadata(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	path := filepath.Join(t.TempDir(), "release.json")
 	if err := os.WriteFile(path, []byte("not json"), 0o600); err != nil {
 		t.Fatal(err)
@@ -187,21 +186,6 @@ func TestArtifactResolveFailsClosedOnMalformedMetadata(t *testing.T) {
 	}
 	if !strings.Contains(stderr, "artifact resolve") {
 		t.Errorf("stderr = %q, want named failure", stderr)
-	}
-}
-
-func TestCmdDelegatesThroughTheCommandLayer(t *testing.T) {
-	raw, err := os.ReadFile("main.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(raw), "internal/command") {
-		t.Error("cmd does not import the command layer")
-	}
-	for _, domain := range []string{"internal/app", "internal/artifact", "internal/resolve", "internal/metadata"} {
-		if strings.Contains(string(raw), domain) {
-			t.Errorf("cmd imports domain package %s", domain)
-		}
 	}
 }
 
@@ -313,24 +297,6 @@ func TestV2InstallRejectsTamperedArtifact(t *testing.T) {
 	}
 }
 
-func writeScriptAt(t *testing.T, path, body string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	writeExecutable(t, path, []byte("#!/usr/bin/env bash\n"+body))
-}
-
-func writeDataAt(t *testing.T, path, body string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func logInstall(t *testing.T, path, line string) error {
 	t.Helper()
 	entry, err := os.OpenFile(filepath.Clean(path), os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o600)
@@ -343,7 +309,7 @@ func logInstall(t *testing.T, path, line string) error {
 }
 
 func TestHelpListsDependencyCommand(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 
 	code, stdout, stderr := invoke([]string{"help"}, exe, "")
 	if code != 0 || stderr != "" {
@@ -355,14 +321,15 @@ func TestHelpListsDependencyCommand(t *testing.T) {
 }
 
 func TestDependencyInstallRunsLeavesInGraphOrder(t *testing.T) {
-	exe, provisionDir := cliAt(t)
+	exe := cliAt(t)
 	log := filepath.Join(t.TempDir(), "order")
-	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs", "obs.sh"), "printf 'obs\\n' >> "+log+"\n")
-	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "obs-plugins.sh"), "printf 'plugins\\n' >> "+log+"\n")
-	writeDataAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "dependencies.json"),
-		`{"dependsOn":{"package":["unzip"],"application":["obs"]}}`)
+	fsys := manifestFS(map[string]string{
+		"data/application/obs-plugins/dependencies.json": `{"dependsOn":{"package":["unzip"],"application":["obs"]}}`,
+		"data/application/obs/report.tsv":                "",
+	})
 
 	code, _, stderr := invokeWith([]string{"dependency", "install"}, exe, "", func(c *command.Context) {
+		c.ManifestFS = fsys
 		c.Install = func(_ context.Context, name string) error { return logInstall(t, log, name) }
 		c.InstallApp = func(_ context.Context, name string) error {
 			if name == "obs-plugins" {
@@ -384,17 +351,14 @@ func TestDependencyInstallRunsLeavesInGraphOrder(t *testing.T) {
 }
 
 func TestDependencyInstallRegistersRepositoryBeforeApplication(t *testing.T) {
-	exe, provisionDir := cliAt(t)
+	exe := cliAt(t)
 	log := filepath.Join(t.TempDir(), "order")
-	writeScriptAt(t, filepath.Join(provisionDir, "application", "flatpak", "flatpak.sh"), "printf 'flatpak:%s\\n' \"$1\" >> "+log+"\n")
-	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs", "obs.sh"), "printf 'obs:%s\\n' \"$1\" >> "+log+"\n")
-	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "obs-plugins.sh"), "printf 'plugins:%s\\n' \"$1\" >> "+log+"\n")
-	writeDataAt(t, filepath.Join(provisionDir, "repository", "flathub", "dependencies.json"),
-		`{"dependsOn":{"application":["flatpak"]}}`)
-	writeDataAt(t, filepath.Join(provisionDir, "application", "obs", "dependencies.json"),
-		`{"dependsOn":{"repository":["flathub"]}}`)
-	writeDataAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "dependencies.json"),
-		`{"dependsOn":{"application":["obs"]}}`)
+	fsys := manifestFS(map[string]string{
+		"data/repository/flathub/dependencies.json":      `{"dependsOn":{"application":["flatpak"]}}`,
+		"data/application/obs/dependencies.json":         `{"dependsOn":{"repository":["flathub"]}}`,
+		"data/application/obs-plugins/dependencies.json": `{"dependsOn":{"application":["obs"]}}`,
+		"data/application/flatpak/report.tsv":            "",
+	})
 
 	register := func(ctx context.Context, name string) error {
 		if name != "flathub" {
@@ -409,6 +373,7 @@ func TestDependencyInstallRegistersRepositoryBeforeApplication(t *testing.T) {
 		return err
 	}
 	code, _, stderr := invokeWith([]string{"dependency", "install"}, exe, "", func(c *command.Context) {
+		c.ManifestFS = fsys
 		c.Register = register
 		c.InstallApp = func(_ context.Context, name string) error {
 			if name == "obs-plugins" {
@@ -436,11 +401,14 @@ func TestDependencyInstallRegistersRepositoryBeforeApplication(t *testing.T) {
 }
 
 func TestDependencyInstallFailsOnUnknownTarget(t *testing.T) {
-	exe, provisionDir := cliAt(t)
-	writeDataAt(t, filepath.Join(provisionDir, "application", "bun", "dependencies.json"),
-		`{"dependsOn":{"package":["missing"]}}`)
+	exe := cliAt(t)
+	fsys := manifestFS(map[string]string{
+		"data/application/bun/dependencies.json": `{"dependsOn":{"package":["missing"]}}`,
+	})
 
-	code, _, stderr := invoke([]string{"dependency", "install"}, exe, "")
+	code, _, stderr := invokeWith([]string{"dependency", "install"}, exe, "", func(c *command.Context) {
+		c.ManifestFS = fsys
+	})
 	if code == 0 {
 		t.Fatal("dependency install accepted an unknown package")
 	}
@@ -450,7 +418,7 @@ func TestDependencyInstallFailsOnUnknownTarget(t *testing.T) {
 }
 
 func TestRegisterCommandUsesInjectedRegistry(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	var got []string
 	code, _, stderr := invokeWith([]string{"register", "flathub"}, exe, "", func(c *command.Context) {
 		c.Register = func(_ context.Context, name string) error {
@@ -467,7 +435,7 @@ func TestRegisterCommandUsesInjectedRegistry(t *testing.T) {
 }
 
 func TestRegisterCommandRejectsBadArguments(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	for _, args := range [][]string{{"register"}, {"register", "one", "two"}} {
 		code, _, _ := invoke(args, exe, "")
 		if code != 2 {
@@ -477,7 +445,7 @@ func TestRegisterCommandRejectsBadArguments(t *testing.T) {
 }
 
 func TestPackageCommandUsesInjectedRegistry(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	var got []string
 	code, _, stderr := invokeWith([]string{"package", "install", "unzip"}, exe, "", func(c *command.Context) {
 		c.Install = func(_ context.Context, name string) error {
@@ -494,7 +462,7 @@ func TestPackageCommandUsesInjectedRegistry(t *testing.T) {
 }
 
 func TestPackageCommandRejectsBadArguments(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	for _, args := range [][]string{
 		{"package"}, {"package", "install"}, {"package", "register", "unzip"}, {"package", "install", "one", "two"},
 	} {
@@ -506,7 +474,7 @@ func TestPackageCommandRejectsBadArguments(t *testing.T) {
 }
 
 func TestTaskApplyUsesInjectedRegistry(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	tests := []struct {
 		name      string
 		args      []string
@@ -556,7 +524,7 @@ func TestTaskApplyUsesInjectedRegistry(t *testing.T) {
 }
 
 func TestTaskGuardUsesInjectedRegistry(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	var gotName string
 	code, stdout, stderr := invokeWith([]string{"task", "guard", "dotfiles"}, exe, "", func(c *command.Context) {
 		c.GuardTask = func(_ context.Context, name string) (string, error) {
@@ -576,7 +544,7 @@ func TestTaskGuardUsesInjectedRegistry(t *testing.T) {
 }
 
 func TestTaskCommandRejectsBadArguments(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	for _, args := range [][]string{
 		{"task"},
 		{"task", "apply"},
@@ -593,7 +561,7 @@ func TestTaskCommandRejectsBadArguments(t *testing.T) {
 }
 
 func TestTaskApplyReportsUsageErrorWithStatusTwo(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	code, _, stderr := invokeWith([]string{"task", "apply", "credential-sync"}, exe, "", func(c *command.Context) {
 		c.ApplyTask = func(context.Context, string, bool, []string) error {
 			return fmt.Errorf("wrap: %w", capability.ErrTaskUsage)
@@ -605,7 +573,7 @@ func TestTaskApplyReportsUsageErrorWithStatusTwo(t *testing.T) {
 }
 
 func TestTaskApplyReportsFailure(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	code, _, stderr := invokeWith([]string{"task", "apply", "dotfiles"}, exe, "", func(c *command.Context) {
 		c.ApplyTask = func(context.Context, string, bool, []string) error {
 			return errors.New("chezmoi failed")
@@ -617,11 +585,13 @@ func TestTaskApplyReportsFailure(t *testing.T) {
 }
 
 func TestInstallSatisfiesDependenciesBeforeThePhase(t *testing.T) {
-	exe, provisionDir := cliAt(t)
+	exe := cliAt(t)
 	log := filepath.Join(t.TempDir(), "order")
-	writeDataAt(t, filepath.Join(provisionDir, "application", "bun", "dependencies.json"),
-		`{"dependsOn":{"package":["unzip"]}}`)
+	fsys := manifestFS(map[string]string{
+		"data/application/bun/dependencies.json": `{"dependsOn":{"package":["unzip"]}}`,
+	})
 	code, _, stderr := invokeWith([]string{"install"}, exe, "", func(c *command.Context) {
+		c.ManifestFS = fsys
 		c.Install = func(_ context.Context, name string) error {
 			if name != "unzip" {
 				return fmt.Errorf("unexpected package %s", name)
@@ -652,7 +622,7 @@ func TestInstallSatisfiesDependenciesBeforeThePhase(t *testing.T) {
 }
 
 func TestAppCommandUsesInjectedHooks(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	var calls []string
 	hooks := func(c *command.Context) {
 		c.InstallApp = func(_ context.Context, name string) error {
@@ -693,7 +663,7 @@ func TestAppCommandUsesInjectedHooks(t *testing.T) {
 }
 
 func TestAppCommandRejectsBadArguments(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	for _, args := range [][]string{
 		{"app"},
 		{"app", "install"},

@@ -6,7 +6,7 @@ import (
 )
 
 func TestReportCommandRejectsExtraArguments(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	code, stdout, stderr := invoke([]string{"report", "extra"}, exe, "")
 	if code != 2 {
 		t.Errorf("exit = %d, want 2", code)
@@ -17,7 +17,7 @@ func TestReportCommandRejectsExtraArguments(t *testing.T) {
 }
 
 func TestHelpListsReport(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	_, stdout, _ := invoke([]string{"help"}, exe, "")
 	if !strings.Contains(stdout, "report") {
 		t.Errorf("help output missing report: %q", stdout)

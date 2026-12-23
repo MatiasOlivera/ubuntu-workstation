@@ -1,44 +1,37 @@
 package dependency
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
-
-func write(t *testing.T, root, rel, content string) {
-	t.Helper()
-	path := filepath.Join(root, filepath.FromSlash(rel))
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func declJSON(packages, applications string) string {
 	return "{\"dependsOn\":{\"package\":[" + packages + "],\"application\":[" + applications + "]}}"
 }
 
-func TestResolveReadsDeclarationsFromAllTrees(t *testing.T) {
-	root := t.TempDir()
-	write(t, root, "provision/application/bun/dependencies.json", declJSON(`"unzip"`, ""))
-	write(t, root, "provision/repository/docker/dependencies.json", declJSON(`"ca-certificates"`, ""))
-	write(t, root, "provision/task/credential-sync/dependencies.json", declJSON(`"curl"`, ""))
-	for _, rel := range []string{
-		"provision/application/bun/bun.sh",
-		"provision/repository/docker/docker.sh",
-		"provision/task/credential-sync/credential-sync.sh",
-		"provision/package/unzip/unzip.sh",
-		"provision/package/ca-certificates/ca-certificates.sh",
-		"provision/package/curl/curl.sh",
-	} {
-		write(t, root, rel, "")
+func manifestFS(files map[string]string) fstest.MapFS {
+	fsys := fstest.MapFS{}
+	for name, content := range files {
+		fsys[name] = &fstest.MapFile{Data: []byte(content)}
 	}
+	return fsys
+}
 
-	targets, err := Resolve(root)
+func TestResolveReadsDeclarationsFromAllTrees(t *testing.T) {
+	fsys := manifestFS(map[string]string{
+		"data/application/bun/dependencies.json":      declJSON(`"unzip"`, ""),
+		"data/repository/docker/dependencies.json":    declJSON(`"ca-certificates"`, ""),
+		"data/task/credential-sync/dependencies.json": declJSON(`"curl"`, ""),
+		"data/application/bun/report.tsv":             "",
+		"data/repository/docker/report.tsv":           "",
+		"data/task/credential-sync/report.tsv":        "",
+		"data/application/unzip/report.tsv":           "",
+		"data/application/ca-certificates/report.tsv": "",
+		"data/application/curl/report.tsv":            "",
+	})
+
+	targets, err := Resolve(fsys)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -57,18 +50,12 @@ func TestResolveReadsDeclarationsFromAllTrees(t *testing.T) {
 }
 
 func TestResolveDeduplicatesSharedPackage(t *testing.T) {
-	root := t.TempDir()
-	write(t, root, "provision/application/bun/dependencies.json", declJSON(`"unzip"`, ""))
-	write(t, root, "provision/application/fnm/dependencies.json", declJSON(`"unzip"`, ""))
-	for _, rel := range []string{
-		"provision/application/bun/bun.sh",
-		"provision/application/fnm/fnm.sh",
-		"provision/package/unzip/unzip.sh",
-	} {
-		write(t, root, rel, "")
-	}
+	fsys := manifestFS(map[string]string{
+		"data/application/bun/dependencies.json": declJSON(`"unzip"`, ""),
+		"data/application/fnm/dependencies.json": declJSON(`"unzip"`, ""),
+	})
 
-	targets, err := Resolve(root)
+	targets, err := Resolve(fsys)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -84,14 +71,13 @@ func TestResolveDeduplicatesSharedPackage(t *testing.T) {
 }
 
 func TestResolveOrdersApplicationDependenciesFirst(t *testing.T) {
-	root := t.TempDir()
-	write(t, root, "provision/application/obs-plugins/dependencies.json", declJSON("", `"obs"`))
-	write(t, root, "provision/application/obs/dependencies.json", declJSON("", `"flatpak"`))
-	write(t, root, "provision/application/obs-plugins/obs-plugins.sh", "")
-	write(t, root, "provision/application/obs/obs.sh", "")
-	write(t, root, "provision/application/flatpak/flatpak.sh", "")
+	fsys := manifestFS(map[string]string{
+		"data/application/obs-plugins/dependencies.json": declJSON("", `"obs"`),
+		"data/application/obs/dependencies.json":         declJSON("", `"flatpak"`),
+		"data/application/flatpak/report.tsv":            "",
+	})
 
-	targets, err := Resolve(root)
+	targets, err := Resolve(fsys)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -115,16 +101,14 @@ func TestResolveOrdersApplicationDependenciesFirst(t *testing.T) {
 }
 
 func TestResolveOrdersRepositoryDependencies(t *testing.T) {
-	root := t.TempDir()
-	write(t, root, "provision/repository/flathub/dependencies.json", declJSON("", `"flatpak"`))
-	write(t, root, "provision/application/obs/dependencies.json", `{"dependsOn":{"repository":["flathub"]}}`)
-	write(t, root, "provision/application/obs-plugins/dependencies.json", declJSON("", `"obs"`))
-	write(t, root, "provision/application/flatpak/flatpak.sh", "")
-	write(t, root, "provision/repository/flathub/flathub.sh", "")
-	write(t, root, "provision/application/obs/obs.sh", "")
-	write(t, root, "provision/application/obs-plugins/obs-plugins.sh", "")
+	fsys := manifestFS(map[string]string{
+		"data/repository/flathub/dependencies.json":      declJSON("", `"flatpak"`),
+		"data/application/obs/dependencies.json":         `{"dependsOn":{"repository":["flathub"]}}`,
+		"data/application/obs-plugins/dependencies.json": declJSON("", `"obs"`),
+		"data/application/flatpak/report.tsv":            "",
+	})
 
-	targets, err := Resolve(root)
+	targets, err := Resolve(fsys)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -147,11 +131,11 @@ func TestResolveOrdersRepositoryDependencies(t *testing.T) {
 }
 
 func TestResolveRejectsUnknownTarget(t *testing.T) {
-	root := t.TempDir()
-	write(t, root, "provision/application/bun/dependencies.json", declJSON("", `"missing"`))
-	write(t, root, "provision/application/bun/bun.sh", "")
+	fsys := manifestFS(map[string]string{
+		"data/application/bun/dependencies.json": declJSON("", `"missing"`),
+	})
 
-	_, err := Resolve(root)
+	_, err := Resolve(fsys)
 	if err == nil {
 		t.Fatal("Resolve accepted an unknown application")
 	}
@@ -161,13 +145,12 @@ func TestResolveRejectsUnknownTarget(t *testing.T) {
 }
 
 func TestResolveRejectsCycle(t *testing.T) {
-	root := t.TempDir()
-	write(t, root, "provision/application/a/dependencies.json", declJSON("", `"b"`))
-	write(t, root, "provision/application/b/dependencies.json", declJSON("", `"a"`))
-	write(t, root, "provision/application/a/a.sh", "")
-	write(t, root, "provision/application/b/b.sh", "")
+	fsys := manifestFS(map[string]string{
+		"data/application/a/dependencies.json": declJSON("", `"b"`),
+		"data/application/b/dependencies.json": declJSON("", `"a"`),
+	})
 
-	_, err := Resolve(root)
+	_, err := Resolve(fsys)
 	if err == nil {
 		t.Fatal("Resolve accepted a dependency cycle")
 	}
@@ -177,7 +160,7 @@ func TestResolveRejectsCycle(t *testing.T) {
 }
 
 func TestResolveAcceptsNoDeclarations(t *testing.T) {
-	targets, err := Resolve(t.TempDir())
+	targets, err := Resolve(fstest.MapFS{})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -187,10 +170,11 @@ func TestResolveAcceptsNoDeclarations(t *testing.T) {
 }
 
 func TestResolveRejectsMalformedDeclaration(t *testing.T) {
-	root := t.TempDir()
-	write(t, root, "provision/application/bun/dependencies.json", "{not json")
+	fsys := manifestFS(map[string]string{
+		"data/application/bun/dependencies.json": "{not json",
+	})
 
-	_, err := Resolve(root)
+	_, err := Resolve(fsys)
 	if err == nil {
 		t.Fatal("Resolve accepted malformed JSON")
 	}
@@ -200,10 +184,11 @@ func TestResolveRejectsMalformedDeclaration(t *testing.T) {
 }
 
 func TestResolveRejectsUnknownKind(t *testing.T) {
-	root := t.TempDir()
-	write(t, root, "provision/application/bun/dependencies.json", `{"dependsOn":{"binary":["unzip"]}}`)
+	fsys := manifestFS(map[string]string{
+		"data/application/bun/dependencies.json": `{"dependsOn":{"binary":["unzip"]}}`,
+	})
 
-	_, err := Resolve(root)
+	_, err := Resolve(fsys)
 	if err == nil || !strings.Contains(err.Error(), "binary") {
 		t.Fatalf("error should name the unknown kind: %v", err)
 	}

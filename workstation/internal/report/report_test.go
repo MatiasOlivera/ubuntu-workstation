@@ -64,7 +64,7 @@ func TestGoldenGenerators(t *testing.T) {
 			name: "versions",
 			file: "versions.txt",
 			run: func(out, results io.Writer) error {
-				_, err := Versions(ctx, fixtureRoot, fixtureChecks, out, results)
+				_, err := Versions(ctx, os.DirFS(fixtureRoot), fixtureChecks, out, results)
 				return err
 			},
 		},
@@ -72,7 +72,7 @@ func TestGoldenGenerators(t *testing.T) {
 			name: "config",
 			file: "config.txt",
 			run: func(out, results io.Writer) error {
-				_, err := Config(ctx, fixtureRoot, fixtureChecks, out, results)
+				_, err := Config(ctx, os.DirFS(fixtureRoot), fixtureChecks, out, results)
 				return err
 			},
 		},
@@ -90,10 +90,10 @@ func TestGoldenGenerators(t *testing.T) {
 
 func TestGoldenAggregateAndVerdict(t *testing.T) {
 	var results bytes.Buffer
-	if _, err := Versions(t.Context(), fixtureRoot, fixtureChecks, io.Discard, &results); err != nil {
+	if _, err := Versions(t.Context(), os.DirFS(fixtureRoot), fixtureChecks, io.Discard, &results); err != nil {
 		t.Fatalf("versions: %v", err)
 	}
-	if _, err := Config(t.Context(), fixtureRoot, fixtureChecks, io.Discard, &results); err != nil {
+	if _, err := Config(t.Context(), os.DirFS(fixtureRoot), fixtureChecks, io.Discard, &results); err != nil {
 		t.Fatalf("config: %v", err)
 	}
 	checkOutput(t, "results", results.String(), golden(t, "results.tsv"))
@@ -107,7 +107,7 @@ func TestGoldenAggregateAndVerdict(t *testing.T) {
 
 func TestReportMatchesCapturedOutput(t *testing.T) {
 	var out bytes.Buffer
-	if err := Report(t.Context(), fixtureRoot, fixtureChecks, &out); err != nil {
+	if err := From(t.Context(), os.DirFS(fixtureRoot), fixtureChecks, &out); err != nil {
 		t.Fatalf("report: %v", err)
 	}
 	checkOutput(t, "report", out.String(), golden(t, "report.txt"))
