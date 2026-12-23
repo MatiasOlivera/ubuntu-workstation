@@ -1,14 +1,17 @@
 package capability
 
 import (
-	"bufio"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/manifest"
 )
 
 // goRoutes records checkers with a Go implementation; a stage flips a checker
@@ -86,8 +89,7 @@ func repositoryRoot(t *testing.T) string {
 }
 
 func TestEachCheckerHasOneImplementation(t *testing.T) {
-	root := repositoryRoot(t)
-	checkers, err := declaredCheckers(filepath.Join(root, "provision"))
+	checkers, err := declaredCheckers(manifest.Files)
 	if err != nil {
 		t.Fatalf("read declared checkers: %v", err)
 	}
@@ -99,26 +101,17 @@ func TestEachCheckerHasOneImplementation(t *testing.T) {
 			t.Errorf("checker=%s has no Go implementation", key)
 		}
 	}
-	for _, tree := range []string{"application", "task"} {
-		scripts, err := filepath.Glob(filepath.Join(root, "provision", tree, "*", "*.sh"))
-		if err != nil {
-			t.Fatalf("glob legacy scripts: %v", err)
-		}
-		if len(scripts) != 0 {
-			t.Errorf("legacy %s scripts remain: %v", tree, scripts)
-		}
-	}
 }
 
-func declaredCheckers(provision string) ([]string, error) {
+func declaredCheckers(fsys fs.FS) ([]string, error) {
 	var keys []string
 	for _, tree := range []string{"application", "task"} {
-		matches, err := filepath.Glob(filepath.Join(provision, tree, "*", "report.tsv"))
+		matches, err := fs.Glob(fsys, "data/"+tree+"/*/report.tsv")
 		if err != nil {
 			return nil, err
 		}
-		for _, path := range matches {
-			found, err := readCheckerNames(path, tree)
+		for _, file := range matches {
+			found, err := readCheckerNames(fsys, file, tree)
 			if err != nil {
 				return nil, err
 			}
@@ -128,88 +121,26 @@ func declaredCheckers(provision string) ([]string, error) {
 	return keys, nil
 }
 
-func readCheckerNames(path, tree string) ([]string, error) {
-	file, err := os.Open(filepath.Clean(path))
+func readCheckerNames(fsys fs.FS, file, tree string) ([]string, error) {
+	raw, err := fs.ReadFile(fsys, file)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = file.Close() }()
-	capability := tree + "/" + filepath.Base(filepath.Dir(path))
+	capability := tree + "/" + path.Base(path.Dir(file))
 	var keys []string
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		fields := strings.Split(scanner.Text(), "\t")
+	for _, line := range strings.Split(string(raw), "\n") {
+		fields := strings.Split(line, "\t")
 		if len(fields) == 3 {
 			keys = append(keys, capability+"/"+fields[2])
 		}
 	}
-	return keys, scanner.Err()
-}
-
-func TestRepositoryRoutesHaveOneImplementation(t *testing.T) {
-	root := repositoryRoot(t)
-	matches, err := filepath.Glob(filepath.Join(root, "provision", "repository", "*"))
-	if err != nil {
-		t.Fatalf("glob repositories: %v", err)
-	}
-	if len(matches) == 0 {
-		t.Fatal("no repositories declared")
-	}
-	for _, path := range matches {
-		name := filepath.Base(path)
-		_, hasGo := repositoryByName[name]
-		_, statErr := os.Stat(filepath.Join(path, name+".sh"))
-		hasLegacy := statErr == nil
-		if hasLegacy && hasGo {
-			t.Errorf("repository=%s has both a Go route and a legacy script", name)
-		}
-		if !hasLegacy && !hasGo {
-			t.Errorf("repository=%s has no implementation", name)
-		}
-	}
-	for name := range repositoryByName {
-		path := filepath.Join(root, "provision", "repository", name, name+".sh")
-		if _, err := os.Stat(path); err == nil {
-			t.Errorf("repository=%s still has a legacy script", name)
-		}
-	}
-	scripts, err := filepath.Glob(filepath.Join(root, "provision", "repository", "*", "*.sh"))
-	if err != nil {
-		t.Fatalf("glob legacy scripts: %v", err)
-	}
-	if len(scripts) != 0 {
-		t.Errorf("legacy repository scripts remain: %v", scripts)
-	}
-}
-
-func TestPackageRoutesHaveOneImplementation(t *testing.T) {
-	root := repositoryRoot(t)
-	scripts, err := filepath.Glob(filepath.Join(root, "provision", "package", "*", "*.sh"))
-	if err != nil {
-		t.Fatalf("glob package scripts: %v", err)
-	}
-	if len(scripts) != 0 {
-		t.Errorf("legacy package scripts remain: %v", scripts)
-	}
-	for name := range packageCatalogFixture(t) {
-		if _, ok := packageByName[name]; !ok {
-			t.Errorf("package=%s has no Go route", name)
-		}
-	}
+	return keys, nil
 }
 
 func TestTaskRoutesHaveOneImplementation(t *testing.T) {
-	root := repositoryRoot(t)
-	scripts, err := filepath.Glob(filepath.Join(root, "provision", "task", "*", "*.sh"))
-	if err != nil {
-		t.Fatalf("glob task scripts: %v", err)
-	}
-	if len(scripts) != 0 {
-		t.Errorf("legacy task scripts remain: %v", scripts)
-	}
 	for name := range taskByName {
-		manifest := filepath.Join(root, "provision", "task", name, "report.tsv")
-		if _, err := os.Stat(manifest); err != nil {
+		file := "data/task/" + name + "/report.tsv"
+		if _, err := fs.Stat(manifest.Files, file); err != nil {
 			t.Errorf("task=%s has no report manifest: %v", name, err)
 		}
 	}

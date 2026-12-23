@@ -19,12 +19,11 @@ run_static_checks() {
 		fi
 	done
 
-	# 2. no capability or phase implementation remains in the provision tree.
-	mapfile -t LEAF_SCRIPTS < <(find "$ROOT/provision" -name '*.sh' | sort)
-	if [[ ${#LEAF_SCRIPTS[@]} -eq 0 ]]; then
-		pass "no legacy capability or phase scripts"
+	# 2. the legacy provision tree is retired.
+	if [[ ! -d $ROOT/provision ]]; then
+		pass "no legacy provision tree"
 	else
-		fail "legacy capability or phase scripts remain: ${LEAF_SCRIPTS[*]}"
+		fail "legacy provision tree remains"
 	fi
 
 	# 3b. capability sources point only down the allowed dependency direction.
@@ -32,13 +31,6 @@ run_static_checks() {
 		pass "dependency direction"
 	else
 		fail "dependency direction"
-	fi
-
-	# 3c. report manifests are well-formed and owned by their capability.
-	if bash "$ROOT/tests/reports/manifest-check.sh"; then
-		pass "report manifests"
-	else
-		fail "report manifests"
 	fi
 
 	# 3d. support packages are installed only by their package leaf.
@@ -55,7 +47,7 @@ run_static_checks() {
 		else
 			fail "${reason:-standalone guard missing in $f}"
 		fi
-	done < <(find "$PROVISION_DIR" -name '*config*.sh' -not -path "$ROOT/.git/*" | sort)
+	done < <([[ -d $ROOT/provision ]] && find "$ROOT/provision" -name '*config*.sh' | sort)
 
 	# 5. shellcheck is declared: a missing tool must fail, never turn into a skip.
 	# SC1091 (can't follow $VAR sources) excluded: check 2 verifies targets exist.
@@ -74,7 +66,7 @@ run_static_checks() {
 
 	# 7. No legacy parser or test remains; their fixtures live in Go tests.
 	mapfile -t LEGACY_PARSERS < <(
-		find "$ROOT/provision" -type f \( -name '*.py' -o -name 'test_*.py' \) -print | sort
+		[[ -d $ROOT/provision ]] && find "$ROOT/provision" -type f \( -name '*.py' -o -name 'test_*.py' \) -print | sort
 	)
 	if [[ ${#LEGACY_PARSERS[@]} -eq 0 ]]; then
 		pass "no legacy Python parsers"

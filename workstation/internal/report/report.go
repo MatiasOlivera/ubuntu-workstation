@@ -7,10 +7,12 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
+	"io/fs"
+	"path"
 	"strconv"
 	"strings"
+
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/manifest"
 )
 
 const (
@@ -45,11 +47,11 @@ func (r Result) Line() string {
 }
 
 // Versions writes the version table and appends its aggregate line.
-func Versions(ctx context.Context, root string, checks Checkers, out, results io.Writer) (Result, error) {
+func Versions(ctx context.Context, fsys fs.FS, checks Checkers, out, results io.Writer) (Result, error) {
 	if _, err := io.WriteString(out, versionsHeader); err != nil {
 		return Result{}, err
 	}
-	rows, err := manifestRows(root)
+	rows, err := manifestRows(fsys)
 	if err != nil {
 		return Result{}, err
 	}
@@ -62,11 +64,11 @@ func Versions(ctx context.Context, root string, checks Checkers, out, results io
 }
 
 // Config writes the configuration table and appends its aggregate line.
-func Config(ctx context.Context, root string, checks Checkers, out, results io.Writer) (Result, error) {
+func Config(ctx context.Context, fsys fs.FS, checks Checkers, out, results io.Writer) (Result, error) {
 	if _, err := io.WriteString(out, configHeader); err != nil {
 		return Result{}, err
 	}
-	rows, err := manifestRows(root)
+	rows, err := manifestRows(fsys)
 	if err != nil {
 		return Result{}, err
 	}
@@ -98,13 +100,18 @@ func Summary(out io.Writer, results io.Reader) error {
 	return err
 }
 
-// Report writes the complete conformance report to out.
-func Report(ctx context.Context, root string, checks Checkers, out io.Writer) error {
+// Report writes the complete conformance report to out from the embedded manifests.
+func Report(ctx context.Context, checks Checkers, out io.Writer) error {
+	return From(ctx, manifest.Files, checks, out)
+}
+
+// From writes the complete conformance report from fsys to out.
+func From(ctx context.Context, fsys fs.FS, checks Checkers, out io.Writer) error {
 	var results bytes.Buffer
-	if _, err := Versions(ctx, root, checks, out, &results); err != nil {
+	if _, err := Versions(ctx, fsys, checks, out, &results); err != nil {
 		return err
 	}
-	if _, err := Config(ctx, root, checks, out, &results); err != nil {
+	if _, err := Config(ctx, fsys, checks, out, &results); err != nil {
 		return err
 	}
 	return Summary(out, &results)
@@ -179,14 +186,14 @@ type manifestRow struct {
 	checker    string
 }
 
-func manifestRows(root string) ([]manifestRow, error) {
-	paths, err := manifestPaths(root)
+func manifestRows(fsys fs.FS) ([]manifestRow, error) {
+	paths, err := manifestPaths(fsys)
 	if err != nil {
 		return nil, err
 	}
 	var rows []manifestRow
-	for _, path := range paths {
-		fromFile, err := readManifest(path)
+	for _, file := range paths {
+		fromFile, err := readManifest(fsys, file)
 		if err != nil {
 			return nil, err
 		}
@@ -195,14 +202,13 @@ func manifestRows(root string) ([]manifestRow, error) {
 	return rows, nil
 }
 
-func manifestPaths(root string) ([]string, error) {
-	patterns := []string{
-		filepath.Join(root, "provision", "application", "*", "report.tsv"),
-		filepath.Join(root, "provision", "task", "*", "report.tsv"),
-	}
+func manifestPaths(fsys fs.FS) ([]string, error) {
 	var paths []string
-	for _, pattern := range patterns {
-		matched, err := filepath.Glob(pattern)
+	for _, pattern := range []string{
+		"data/application/*/report.tsv",
+		"data/task/*/report.tsv",
+	} {
+		matched, err := fs.Glob(fsys, pattern)
 		if err != nil {
 			return nil, err
 		}
@@ -211,15 +217,15 @@ func manifestPaths(root string) ([]string, error) {
 	return paths, nil
 }
 
-func readManifest(path string) ([]manifestRow, error) {
-	file, err := os.Open(filepath.Clean(path))
+func readManifest(fsys fs.FS, file string) ([]manifestRow, error) {
+	content, err := fs.ReadFile(fsys, file)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = file.Close() }()
-	tree := filepath.Base(filepath.Dir(filepath.Dir(path)))
-	capability := tree + "/" + filepath.Base(filepath.Dir(path))
-	scanner := bufio.NewScanner(file)
+	capDir := path.Dir(file)
+	tree := path.Base(path.Dir(capDir))
+	capability := tree + "/" + path.Base(capDir)
+	scanner := bufio.NewScanner(bytes.NewReader(content))
 	var rows []manifestRow
 	for scanner.Scan() {
 		fields := strings.Split(scanner.Text(), "\t")

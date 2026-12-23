@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
@@ -20,6 +21,7 @@ import (
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/checksums"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/dependency"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/integrity"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/manifest"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/phase"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/report"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/resolve"
@@ -64,6 +66,7 @@ type Context struct {
 	GuardApp   func(context.Context, string) (string, error)
 	RunPhase   func(context.Context, string) int
 	Tasks      []task.Task
+	ManifestFS fs.FS
 	Env        []string
 }
 
@@ -387,10 +390,13 @@ func reportCommand(ctx context.Context, c Context, args []string) int {
 	if len(args) != 1 {
 		return usageError(c.Stderr)
 	}
-	root := filepath.Dir(c.Exe)
-	registry := capability.New(root)
+	registry := capability.New(filepath.Dir(c.Exe))
 	checks := report.Checkers{Version: registry.Version, Guard: registry.Guard}
-	if err := report.Report(ctx, root, checks, c.Stdout); err != nil {
+	fsys := c.ManifestFS
+	if fsys == nil {
+		fsys = manifest.Files
+	}
+	if err := report.From(ctx, fsys, checks, c.Stdout); err != nil {
 		return fail(c.Stderr, "error: report: %v\n", err)
 	}
 	return 0
@@ -430,7 +436,7 @@ func runPhase(ctx context.Context, c Context, args []string) int {
 		},
 		Report: func(ctx context.Context) error {
 			checks := report.Checkers{Version: registry.Version, Guard: registry.Guard}
-			return report.Report(ctx, root, checks, c.Stdout)
+			return report.Report(ctx, checks, c.Stdout)
 		},
 	}
 	steps := cfg.PostInstallSteps()
@@ -451,20 +457,23 @@ func runPhaseCommand(ctx context.Context, c Context, args ...string) error {
 }
 
 func dependencyInstall(ctx context.Context, c Context) int {
-	root := filepath.Dir(c.Exe)
-	targets, err := dependency.Resolve(root)
+	fsys := c.ManifestFS
+	if fsys == nil {
+		fsys = manifest.Files
+	}
+	targets, err := dependency.Resolve(fsys)
 	if err != nil {
 		return fail(c.Stderr, "error: dependency install: %v\n", err)
 	}
 	for _, target := range targets {
-		if code := installTarget(ctx, c, root, target); code != 0 {
+		if code := installTarget(ctx, c, target); code != 0 {
 			return code
 		}
 	}
 	return 0
 }
 
-func installTarget(ctx context.Context, c Context, root string, target dependency.Target) int {
+func installTarget(ctx context.Context, c Context, target dependency.Target) int {
 	switch target.Kind {
 	case dependency.RepositoryKind:
 		if err := registerRepository(ctx, c, target.Name); err != nil {
@@ -477,54 +486,13 @@ func installTarget(ctx context.Context, c Context, root string, target dependenc
 		}
 		return 0
 	case dependency.ApplicationKind:
-		if code, handled := installAppTarget(ctx, c, target.Name); handled {
-			return code
+		if err := installApp(ctx, c, target.Name); err != nil {
+			return fail(c.Stderr, "error: app install: %v\n", err)
 		}
-	}
-	rel, verb := dependencyLeaf(target)
-	return runInstaller(ctx, c, filepath.Join(root, rel), verb)
-}
-
-func installAppTarget(ctx context.Context, c Context, name string) (int, bool) {
-	err := installApp(ctx, c, name)
-	if err == nil {
-		return 0, true
-	}
-	if errors.Is(err, capability.ErrUnknownApplication) {
-		return 0, false
-	}
-	return fail(c.Stderr, "error: app install: %v\n", err), true
-}
-
-func dependencyLeaf(target dependency.Target) (string, string) {
-	switch target.Kind {
-	case dependency.ApplicationKind:
-		return filepath.Join("provision", "application", target.Name, target.Name+".sh"), "install"
-	case dependency.PackageKind, dependency.RepositoryKind:
-		return "", ""
+		return 0
 	default:
-		return "", ""
+		return fail(c.Stderr, "error: unknown dependency kind: %s\n", target.Kind)
 	}
-}
-
-func runInstaller(ctx context.Context, c Context, leaf, verb string) int {
-	// #nosec G204 -- the installer path comes from a dependency declaration
-	cmd := exec.CommandContext(ctx, "/bin/bash", leaf, verb)
-	cmd.Stdin = c.Stdin
-	cmd.Stdout = c.Stdout
-	cmd.Stderr = c.Stderr
-	cmd.Env = append(os.Environ(), c.Env...)
-	if err := cmd.Run(); err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			if code := exitErr.ExitCode(); code >= 0 {
-				return code
-			}
-			return 1
-		}
-		return fail(c.Stderr, "error: cannot run dependency installer %s: %v\n", leaf, err)
-	}
-	return 0
 }
 
 func artifactResolve(c Context, path, asset string) int {

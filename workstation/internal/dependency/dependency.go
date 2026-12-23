@@ -5,8 +5,8 @@ package dependency
 import (
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
+	"io/fs"
+	"path"
 	"sort"
 )
 
@@ -38,15 +38,15 @@ type ownerDeclaration struct {
 	decl  declaration
 }
 
-// Resolve reads every capability declaration under root, validates its
+// Resolve reads every embedded capability declaration from fsys, validates its
 // targets, and returns each unique target once in install order.
-func Resolve(root string) ([]Target, error) {
-	decls, err := readDeclarations(root)
+func Resolve(fsys fs.FS) ([]Target, error) {
+	decls, err := readDeclarations(fsys)
 	if err != nil {
 		return nil, err
 	}
 	sets := newTargetSets()
-	if err := addDeclarations(sets, root, decls); err != nil {
+	if err := addDeclarations(sets, fsys, decls); err != nil {
 		return nil, err
 	}
 	ordered, err := orderNodes(sets.nodes, sets.edges)
@@ -56,10 +56,10 @@ func Resolve(root string) ([]Target, error) {
 	return sets.targets(ordered), nil
 }
 
-func addDeclarations(sets *targetSets, root string, decls []ownerDeclaration) error {
+func addDeclarations(sets *targetSets, fsys fs.FS, decls []ownerDeclaration) error {
 	for _, item := range decls {
 		for kind, names := range item.decl.DependsOn {
-			if err := sets.add(root, item, kind, names); err != nil {
+			if err := sets.add(fsys, item, kind, names); err != nil {
 				return err
 			}
 		}
@@ -85,20 +85,20 @@ func newTargetSets() *targetSets {
 	}
 }
 
-func (s *targetSets) add(root string, item ownerDeclaration, kind Kind, names []string) error {
+func (s *targetSets) add(fsys fs.FS, item ownerDeclaration, kind Kind, names []string) error {
 	switch kind {
 	case PackageKind:
-		return s.addPackages(root, item.owner, names)
+		return s.addPackages(fsys, item.owner, names)
 	case ApplicationKind, RepositoryKind:
-		return s.addNodes(root, item, kind, names)
+		return s.addNodes(fsys, item, kind, names)
 	default:
 		return fmt.Errorf("%s: unknown dependency kind: %s", item.owner, kind)
 	}
 }
 
-func (s *targetSets) addPackages(root, owner string, names []string) error {
+func (s *targetSets) addPackages(fsys fs.FS, owner string, names []string) error {
 	for _, name := range names {
-		if err := validate(root, PackageKind, name, owner); err != nil {
+		if err := validate(fsys, PackageKind, name, owner); err != nil {
 			return err
 		}
 		s.packages[name] = true
@@ -106,9 +106,9 @@ func (s *targetSets) addPackages(root, owner string, names []string) error {
 	return nil
 }
 
-func (s *targetSets) addNodes(root string, item ownerDeclaration, kind Kind, names []string) error {
+func (s *targetSets) addNodes(fsys fs.FS, item ownerDeclaration, kind Kind, names []string) error {
 	for _, name := range names {
-		if err := validate(root, kind, name, item.owner); err != nil {
+		if err := validate(fsys, kind, name, item.owner); err != nil {
 			return err
 		}
 		s.nodes[name] = true
@@ -160,10 +160,10 @@ func (s *targetSets) targets(ordered []string) []Target {
 	return targets
 }
 
-func readDeclarations(root string) ([]ownerDeclaration, error) {
+func readDeclarations(fsys fs.FS) ([]ownerDeclaration, error) {
 	var items []ownerDeclaration
 	for _, tree := range []string{"application", "repository", "task"} {
-		found, err := readTreeDeclarations(root, tree)
+		found, err := readTreeDeclarations(fsys, tree)
 		if err != nil {
 			return nil, err
 		}
@@ -172,15 +172,14 @@ func readDeclarations(root string) ([]ownerDeclaration, error) {
 	return items, nil
 }
 
-func readTreeDeclarations(root, tree string) ([]ownerDeclaration, error) {
-	pattern := filepath.Join(root, "provision", tree, "*", "dependencies.json")
-	paths, err := filepath.Glob(pattern)
+func readTreeDeclarations(fsys fs.FS, tree string) ([]ownerDeclaration, error) {
+	paths, err := fs.Glob(fsys, "data/"+tree+"/*/dependencies.json")
 	if err != nil {
 		return nil, err
 	}
 	var items []ownerDeclaration
-	for _, path := range paths {
-		item, err := readDeclaration(path, tree)
+	for _, file := range paths {
+		item, err := readDeclaration(fsys, file, tree)
 		if err != nil {
 			return nil, err
 		}
@@ -189,39 +188,37 @@ func readTreeDeclarations(root, tree string) ([]ownerDeclaration, error) {
 	return items, nil
 }
 
-func readDeclaration(path, tree string) (ownerDeclaration, error) {
-	data, err := os.ReadFile(filepath.Clean(path))
+func readDeclaration(fsys fs.FS, file, tree string) (ownerDeclaration, error) {
+	data, err := fs.ReadFile(fsys, file)
 	if err != nil {
 		return ownerDeclaration{}, err
 	}
 	var decl declaration
 	if err := json.Unmarshal(data, &decl); err != nil {
-		return ownerDeclaration{}, fmt.Errorf("%s: invalid dependency declaration: %w", path, err)
+		return ownerDeclaration{}, fmt.Errorf("%s: invalid dependency declaration: %w", file, err)
 	}
 	return ownerDeclaration{
-		owner: filepath.Base(filepath.Dir(path)),
+		owner: path.Base(path.Dir(file)),
 		tree:  tree,
 		decl:  decl,
 	}, nil
 }
 
-func validate(root string, kind Kind, name, owner string) error {
+func validate(fsys fs.FS, kind Kind, name, owner string) error {
 	if name == "" {
 		return fmt.Errorf("%s: empty %s dependency name", owner, kind)
 	}
-	var rel string
+	var tree string
 	switch kind {
 	case PackageKind:
-		// Package names are validated by the typed install route, not a leaf file.
+		// Package names are validated by the typed install route, not a manifest.
 		return nil
 	case ApplicationKind:
-		// Capability implementations are Go now; the colocated manifest directory
-		// is the declaration that remains under provision/application/.
-		rel = filepath.Join("provision", "application", name)
+		tree = "application"
 	case RepositoryKind:
-		rel = filepath.Join("provision", "repository", name)
+		tree = "repository"
 	}
-	if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
+	if _, err := fs.Stat(fsys, "data/"+tree+"/"+name); err != nil {
 		return fmt.Errorf("%s: unknown %s dependency: %s", owner, kind, name)
 	}
 	return nil
