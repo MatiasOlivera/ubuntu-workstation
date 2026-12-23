@@ -8,6 +8,7 @@ appear. The code owns what a term does, these files own what we call it.
 - [Package](package.md) — an installable unit that satisfies a dependency
 - [Repository](repository.md) — a configured package source shared by applications
 - [Task](task.md) — imperative work outside installing an application
+- [Observation](observation.md) — a guard result and its conformance role
 - [Artifact](artifact.md) — a concrete downloadable file
 - [Checksums file](checksums-file.md) — a file holding expected digests
 - [Integrity](integrity.md) — evidence that an artifact's bytes are authentic

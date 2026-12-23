@@ -1,9 +1,8 @@
 | Config | Status |
 |---|---|
 | alpha-setting | PRESENT |
-| sync-setting | NOT VERIFIABLE |
 
 | Informational | Status |
 |---|---|
-| credential-sync | advisory: interactive vault sign-in |
+| sync-setting | NOT VERIFIABLE |
 | manual-steps | see docs/manual-steps.md |

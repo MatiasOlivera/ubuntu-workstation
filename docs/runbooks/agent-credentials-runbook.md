@@ -12,6 +12,11 @@ second source of truth churning on every addition. To see what's covered,
 run the script — its `present:`/`pending:` output is the live list.
 Per-consumer config wiring stays in chezmoi-managed files, never here.
 
+The conformance report's informational credential-sync status says whether the
+configured entries are present in GNOME Keyring. It does not check whether
+their values are current, accepted by their providers, or usable by consumers.
+Use each consumer's verification steps below to confirm authentication.
+
 ## Bridge a new secret (manual path)
 
 1. Create the credential on the provider; save it in a new Bitwarden item

@@ -15,18 +15,18 @@ import (
 	"strings"
 
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/manifest"
+	domaintask "github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/task"
 )
 
 var errInvalidManifest = errors.New("invalid report manifest")
 var checkerName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 const (
-	versionsHeader     = "| Package | Version |\n|---|---|\n"
-	configHeader       = "| Config | Status |\n|---|---|\n"
-	informationalHead  = "\n| Informational | Status |\n|---|---|\n"
-	informationalRows  = "| credential-sync | advisory: interactive vault sign-in |\n| manual-steps | see docs/manual-steps.md |\n"
-	summaryHeader      = "| Area | Defined | Present | Missing | Not verifiable |\n|---|---|---|---|---|\n"
-	informationalCount = 2
+	versionsHeader    = "| Package | Version |\n|---|---|\n"
+	configHeader      = "| Config | Status |\n|---|---|\n"
+	informationalHead = "\n| Informational | Status |\n|---|---|\n"
+	summaryHeader     = "| Area | Defined | Present | Missing | Not verifiable |\n|---|---|---|---|---|\n"
+	manualStepsRow    = "| manual-steps | see docs/manual-steps.md |\n"
 )
 
 // Checkers supplies the version and guard observations for one report run.
@@ -47,8 +47,12 @@ type Result struct {
 
 // Line renders the result in the format the summary report reads.
 func (r Result) Line() string {
+	missing := strings.Join(r.Missing, ",")
+	if missing == "" {
+		missing = "-"
+	}
 	return fmt.Sprintf("%s\t%d\t%d\t%d\t%d\t%s\n",
-		r.Area, r.Present, r.Total, r.NotVerifiable, r.Informational, strings.Join(r.Missing, ","))
+		r.Area, r.Present, r.Total, r.NotVerifiable, r.Informational, missing)
 }
 
 // Versions writes the version table and appends its aggregate line.
@@ -77,11 +81,18 @@ func Config(ctx context.Context, fsys fs.FS, checks Checkers, out, results io.Wr
 	if err != nil {
 		return Result{}, err
 	}
-	area := Result{Area: "config", Informational: informationalCount}
+	area := Result{Area: "config"}
 	if err := writeConfigRows(ctx, rows, checks, out, &area); err != nil {
 		return Result{}, err
 	}
-	if _, err := io.WriteString(out, informationalHead+informationalRows); err != nil {
+	if _, err := io.WriteString(out, informationalHead); err != nil {
+		return Result{}, err
+	}
+	if err := writeInformationalRows(ctx, rows, checks, out, &area); err != nil {
+		return Result{}, err
+	}
+	area.Informational++ // manual steps are informational without a guard observation.
+	if _, err := io.WriteString(out, manualStepsRow); err != nil {
 		return Result{}, err
 	}
 	_, err = io.WriteString(results, area.Line())
@@ -146,8 +157,19 @@ func writeConfigRows(ctx context.Context, rows []manifestRow, checks Checkers, o
 		if row.kind != "config" {
 			continue
 		}
-		area.Total++
-		if err := writeConfigRow(ctx, out, row, checks, area); err != nil {
+		if err := writeObservationRow(ctx, out, row, checks, area, domaintask.RoleConformance); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeInformationalRows(ctx context.Context, rows []manifestRow, checks Checkers, out io.Writer, area *Result) error {
+	for _, row := range rows {
+		if row.kind != "informational" {
+			continue
+		}
+		if err := writeObservationRow(ctx, out, row, checks, area, domaintask.RoleInformational); err != nil {
 			return err
 		}
 	}
@@ -165,23 +187,45 @@ func writeVersionRow(ctx context.Context, out io.Writer, row manifestRow, checks
 	return true, err
 }
 
-func writeConfigRow(ctx context.Context, out io.Writer, row manifestRow, checks Checkers, area *Result) error {
-	value, err := checks.Guard(ctx, row.capability, row.checker)
-	state := firstLine(value)
-	if err != nil && state == "" {
-		state = "MISSING"
+func writeObservationRow(ctx context.Context, out io.Writer, row manifestRow, checks Checkers, area *Result, role domaintask.ConformanceRole) error {
+	value, guardErr := checks.Guard(ctx, row.capability, row.checker)
+	result := reportedGuardResult(value, guardErr)
+	observation, err := domaintask.NewObservation(result, role)
+	if err != nil {
+		return err
 	}
-	switch state {
-	case "PRESENT":
-		area.Present++
-	case "NOT VERIFIABLE":
-		area.NotVerifiable++
-	default:
-		state = "MISSING"
-		area.Missing = append(area.Missing, row.label)
+	if observation.AffectsConformance() {
+		countConformanceResult(observation.Result(), row.label, area)
+	} else {
+		area.Informational++
 	}
-	_, err = fmt.Fprintf(out, "| %s | %s |\n", row.label, state)
+	_, err = fmt.Fprintf(out, "| %s | %s |\n", row.label, observation.Result())
 	return err
+}
+
+func reportedGuardResult(value string, guardErr error) domaintask.GuardResult {
+	result := domaintask.GuardResult(firstLine(value))
+	if guardErr != nil && result == "" {
+		return domaintask.GuardMissing
+	}
+	switch result {
+	case domaintask.GuardPresent, domaintask.GuardMissing, domaintask.GuardNotVerifiable:
+		return result
+	default:
+		return domaintask.GuardMissing
+	}
+}
+
+func countConformanceResult(result domaintask.GuardResult, label string, area *Result) {
+	area.Total++
+	switch result {
+	case domaintask.GuardPresent:
+		area.Present++
+	case domaintask.GuardMissing:
+		area.Missing = append(area.Missing, label)
+	case domaintask.GuardNotVerifiable:
+		area.NotVerifiable++
+	}
 }
 
 type manifestRow struct {
@@ -269,7 +313,7 @@ func parseManifestRow(file string, line int, capability, text string) (manifestR
 	if len(fields) != 3 {
 		return manifestRow{}, fmt.Errorf("%w: file=%s line=%d has %d columns, want 3", errInvalidManifest, file, line, len(fields))
 	}
-	if fields[0] != "version" && fields[0] != "config" {
+	if fields[0] != "version" && fields[0] != "config" && fields[0] != "informational" {
 		return manifestRow{}, fmt.Errorf("%w: file=%s line=%d has unknown kind %q", errInvalidManifest, file, line, fields[0])
 	}
 	if strings.TrimSpace(fields[1]) == "" || strings.TrimSpace(fields[2]) == "" {
@@ -332,10 +376,14 @@ func parseResultLine(fields []string) (summaryArea, string, bool) {
 	if missing < 0 {
 		missing = 0
 	}
+	labels := fields[5]
+	if labels == "-" {
+		labels = ""
+	}
 	return summaryArea{
 		label: label, total: numbers[1], present: numbers[0],
 		notVerifiable: numbers[2], informational: numbers[3], missing: missing,
-	}, fields[5], true
+	}, labels, true
 }
 
 func resultNumbers(fields []string) ([4]int, bool) {
