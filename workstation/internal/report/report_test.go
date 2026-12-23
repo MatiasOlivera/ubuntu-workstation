@@ -54,6 +54,11 @@ func checkOutput(t *testing.T, input, got, want string) {
 	}
 }
 
+func TestResultLineMarksEmptyMissingSet(t *testing.T) {
+	result := Result{Area: "config", Present: 1, Total: 1, Informational: 2}
+	checkOutput(t, "empty missing set", result.Line(), "config\t1\t1\t0\t2\t-\n")
+}
+
 func TestGoldenGenerators(t *testing.T) {
 	ctx := t.Context()
 	tests := []struct {
@@ -142,6 +147,36 @@ func TestReportRejectsInvalidManifestRows(t *testing.T) {
 			err := From(t.Context(), fsys, checks, &out)
 			if !errors.Is(err, errInvalidManifest) {
 				t.Errorf("manifest=%v got error %v want invalid report manifest", fsys, err)
+			}
+		})
+	}
+}
+
+func TestInformationalObservationsShowEveryOutcomeWithoutChangingVerdict(t *testing.T) {
+	for _, result := range []string{"PRESENT", "MISSING", "NOT VERIFIABLE"} {
+		t.Run(result, func(t *testing.T) {
+			fsys := fstest.MapFS{
+				"data/task/credential-sync/report.tsv": &fstest.MapFile{Data: []byte("informational\tcredential-sync\tsync_guard\n")},
+				"data/task/required/report.tsv":        &fstest.MapFile{Data: []byte("config\trequired-setting\trequired_guard\n")},
+			}
+			checks := Checkers{
+				Version: func(context.Context, string, string) (string, error) { return "", nil },
+				Guard: func(_ context.Context, _, checker string) (string, error) {
+					if checker == "required_guard" {
+						return "PRESENT\n", nil
+					}
+					return result + "\n", nil
+				},
+			}
+			var out bytes.Buffer
+			if err := From(t.Context(), fsys, checks, &out); err != nil {
+				t.Fatalf("report result=%q: %v", result, err)
+			}
+			if !strings.Contains(out.String(), "| credential-sync | "+result+" |") {
+				t.Errorf("result=%q report does not show informational observation: %s", result, out.String())
+			}
+			if !strings.Contains(out.String(), "Defined state: PRESENT (1/1 automated checks; 0 not verifiable; 2 informational)") {
+				t.Errorf("result=%q changed conformance verdict: %s", result, out.String())
 			}
 		})
 	}
