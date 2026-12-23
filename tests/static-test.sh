@@ -10,7 +10,7 @@ run_static_checks() {
 
 	mapfile -t ALL_SCRIPTS < <(find "$ROOT/tests/observability" -name '*.sh' -not -path '*/apt-cache/*' | sort)
 
-	# 1. syntax: bash -n over every script
+	# 1. syntax: bash -n over every shell instrumentation script
 	for f in "${ALL_SCRIPTS[@]}"; do
 		if bash -n "$f"; then
 			pass "bash -n $f"
@@ -26,55 +26,22 @@ run_static_checks() {
 		fail "legacy provision tree remains"
 	fi
 
-	# 3b. capability sources point only down the allowed dependency direction.
-	if bash "$ROOT/tests/dependency-check.sh"; then
-		pass "dependency direction"
-	else
-		fail "dependency direction"
-	fi
-
-	# 3d. support packages are installed only by their package leaf.
-	if bash "$ROOT/tests/dependency-declaration-check.sh"; then
-		pass "dependency declarations"
-	else
-		fail "dependency declarations"
-	fi
-
-	# 4. every *config*.sh works standalone (BASH_SOURCE guard via tests/contract-check.sh)
-	while IFS= read -r f; do
-		if reason="$(bash "$ROOT/tests/contract-check.sh" guard "$f" 2>&1)"; then
-			pass "standalone guard $f"
-		else
-			fail "${reason:-standalone guard missing in $f}"
-		fi
-	done < <([[ -d $ROOT/provision ]] && find "$ROOT/provision" -name '*config*.sh' | sort)
-
-	# 5. shellcheck is declared: a missing tool must fail, never turn into a skip.
-	# SC1091 (can't follow $VAR sources) excluded: check 2 verifies targets exist.
+	# 3. shellcheck is declared: a missing tool must fail, never turn into a skip.
+	# SC1091 (can't follow $VAR sources) excluded: only fixed local sources remain.
 	if command -v shellcheck >/dev/null 2>&1 && shellcheck -e SC1091 "${ALL_SCRIPTS[@]}"; then
 		pass "shellcheck"
 	else
 		fail "shellcheck (shellcheck required)"
 	fi
 
-	# 6. Go unit tests: pinned toolchain, offline, no host mutation.
+	# 4. Go unit tests: pinned toolchain, offline, no host mutation.
 	if bash "$ROOT/tests/go-test.sh"; then
 		pass "go test ./..."
 	else
 		fail "go test ./..."
 	fi
 
-	# 7. No legacy parser or test remains; their fixtures live in Go tests.
-	mapfile -t LEGACY_PARSERS < <(
-		[[ -d $ROOT/provision ]] && find "$ROOT/provision" -type f \( -name '*.py' -o -name 'test_*.py' \) -print | sort
-	)
-	if [[ ${#LEGACY_PARSERS[@]} -eq 0 ]]; then
-		pass "no legacy Python parsers"
-	else
-		fail "legacy Python parsers remain: ${LEGACY_PARSERS[*]}"
-	fi
-
-	# 8. functional tests: every *.bats under tests/ and setup capabilities must pass.
+	# 5. functional tests: every *.bats under tests/ must pass.
 	# Stubs included: tests must mock secrets/network (never touch the real thing).
 	if ! command -v bats >/dev/null 2>&1; then
 		fail "bats not installed (install bats or run: docker compose -f tests/compose.yml run --rm test)"

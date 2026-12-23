@@ -38,7 +38,6 @@ if [[ $KEEP -eq 1 || $REUSE -eq 1 ]] && [[ $RUN_VM -eq 0 ]]; then
 fi
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PROVISION_DIR="$ROOT/provision"
 FAILURES=0
 
 # shellcheck source=tests/vm-lock.sh
