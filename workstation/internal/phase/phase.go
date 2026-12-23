@@ -350,7 +350,7 @@ func (r *recorder) writeRun() {
 }
 
 func (r *recorder) installShims(root string) {
-	src := filepath.Join(root, "provision", "shared", "observability-shims")
+	src := filepath.Join(root, "tests", "observability", "observability-shims")
 	dest := filepath.Join(r.dir, "shims")
 	// #nosec G301 -- shims live under the harness-owned record dir
 	if err := os.MkdirAll(dest, 0o755); err != nil {
@@ -370,7 +370,7 @@ func (r *recorder) installShims(root string) {
 		{"OBSERVABILITY_E2E_RUN_ID", r.runID},
 		{"OBSERVABILITY_E2E_PHASE", r.phase},
 		{"OBSERVABILITY_E2E_RECORD_DIR", r.dir},
-		{"OBSERVABILITY_E2E_HELPER", filepath.Join(root, "provision", "shared", "observability.sh")},
+		{"OBSERVABILITY_E2E_HELPER", filepath.Join(root, "tests", "observability", "observability.sh")},
 	} {
 		_ = os.Setenv(kv[0], kv[1])
 	}

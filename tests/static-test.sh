@@ -8,7 +8,7 @@ run_static_checks() {
 		"$(command -v bats >/dev/null 2>&1 && bats --version 2>/dev/null | head -n 1 || echo missing)" \
 		"$(command -v shellcheck >/dev/null 2>&1 && shellcheck --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || echo missing)"
 
-	mapfile -t ALL_SCRIPTS < <(find "$PROVISION_DIR" -name '*.sh' -not -path "$ROOT/.git/*" | sort)
+	mapfile -t ALL_SCRIPTS < <(find "$ROOT/tests/observability" -name '*.sh' -not -path '*/apt-cache/*' | sort)
 
 	# 1. syntax: bash -n over every script
 	for f in "${ALL_SCRIPTS[@]}"; do
@@ -20,7 +20,7 @@ run_static_checks() {
 	done
 
 	# 2. no capability or phase implementation remains in the provision tree.
-	mapfile -t LEAF_SCRIPTS < <(find "$PROVISION_DIR" -name '*.'"sh" -not -path "*/shared/*" | sort)
+	mapfile -t LEAF_SCRIPTS < <(find "$ROOT/provision" -name '*.sh' | sort)
 	if [[ ${#LEAF_SCRIPTS[@]} -eq 0 ]]; then
 		pass "no legacy capability or phase scripts"
 	else
@@ -88,7 +88,7 @@ run_static_checks() {
 		fail "bats not installed (install bats or run: docker compose -f tests/compose.yml run --rm test)"
 	else
 		mapfile -t FUNCTIONAL_TESTS < <(
-			find "$ROOT/tests" "$ROOT/provision" -name '*.bats' -not -path "$ROOT/.git/*" | sort
+			find "$ROOT/tests" -name '*.bats' -not -path "$ROOT/.git/*" | sort
 		)
 		if [[ ${#FUNCTIONAL_TESTS[@]} -eq 0 ]]; then
 			fail "no functional tests found under $ROOT/tests"
