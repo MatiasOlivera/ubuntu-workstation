@@ -119,6 +119,38 @@ func TestReportMatchesCapturedOutput(t *testing.T) {
 	checkOutput(t, "report", out.String(), golden(t, "report.txt"))
 }
 
+func TestSummaryExcludesNotVerifiableFromMissing(t *testing.T) {
+	tests := []struct {
+		name    string
+		results string
+		want    string
+	}{
+		{
+			name:    "not verifiable is not missing",
+			results: "config\t1\t1\t1\t2\t\n",
+			want: summaryHeader +
+				"| Configuration | 1 | 1 | 0 | 1 |\n" +
+				"Defined state: PRESENT (1/1 automated checks; 1 not verifiable; 2 informational)\n",
+		},
+		{
+			name:    "wrong value is missing",
+			results: "config\t0\t2\t1\t2\tghostty-default\n",
+			want: summaryHeader +
+				"| Configuration | 2 | 0 | 1 | 1 |\n" +
+				"Defined state: INCOMPLETE: ghostty-default\n",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var out bytes.Buffer
+			if err := Summary(&out, strings.NewReader(test.results)); err != nil {
+				t.Fatalf("results=%s summary: %v", test.results, err)
+			}
+			checkOutput(t, test.results, out.String(), test.want)
+		})
+	}
+}
+
 func TestReportRejectsInvalidManifestRows(t *testing.T) {
 	tests := []struct {
 		name  string
