@@ -372,7 +372,7 @@ func parseResultLine(fields []string) (summaryArea, string, bool) {
 	if fields[0] == "config" {
 		label = "Configuration"
 	}
-	missing := numbers[1] - numbers[0]
+	missing := numbers[1] - numbers[0] - numbers[2]
 	if missing < 0 {
 		missing = 0
 	}
