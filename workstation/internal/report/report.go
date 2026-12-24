@@ -26,7 +26,6 @@ const (
 	configHeader      = "| Config | Status |\n|---|---|\n"
 	informationalHead = "\n| Informational | Status |\n|---|---|\n"
 	summaryHeader     = "| Area | Defined | Present | Missing | Not verifiable |\n|---|---|---|---|---|\n"
-	manualStepsRow    = "| manual-steps | see docs/manual-steps.md |\n"
 )
 
 // Checkers supplies the version and guard observations for one report run.
@@ -89,10 +88,6 @@ func Config(ctx context.Context, fsys fs.FS, checks Checkers, out, results io.Wr
 		return Result{}, err
 	}
 	if err := writeInformationalRows(ctx, rows, checks, out, &area); err != nil {
-		return Result{}, err
-	}
-	area.Informational++ // manual steps are informational without a guard observation.
-	if _, err := io.WriteString(out, manualStepsRow); err != nil {
 		return Result{}, err
 	}
 	_, err = io.WriteString(results, area.Line())

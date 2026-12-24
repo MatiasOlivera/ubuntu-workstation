@@ -207,7 +207,10 @@ func TestInformationalObservationsShowEveryOutcomeWithoutChangingVerdict(t *test
 			if !strings.Contains(out.String(), "| credential-sync | "+result+" |") {
 				t.Errorf("result=%q report does not show informational observation: %s", result, out.String())
 			}
-			if !strings.Contains(out.String(), "Defined state: PRESENT (1/1 automated checks; 0 not verifiable; 2 informational)") {
+			if strings.Contains(out.String(), "manual-steps") {
+				t.Errorf("result=%q report includes manual guidance that lives in its document", result)
+			}
+			if !strings.Contains(out.String(), "Defined state: PRESENT (1/1 automated checks; 0 not verifiable; 1 informational)") {
 				t.Errorf("result=%q changed conformance verdict: %s", result, out.String())
 			}
 		})

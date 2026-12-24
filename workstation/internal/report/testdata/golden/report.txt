@@ -10,7 +10,6 @@
 | Informational | Status |
 |---|---|
 | sync-setting | NOT VERIFIABLE |
-| manual-steps | see docs/manual-steps.md |
 | Area | Defined | Present | Missing | Not verifiable |
 |---|---|---|---|---|
 | Apps and tools | 3 | 1 | 2 | 0 |

@@ -105,11 +105,11 @@ row() {
 	! grep -q 'apply' "$CHEZMOI_CALLS"
 }
 
-@test 'manual and advisory items are listed but not scored' {
+@test 'credential-sync is listed as informational and manual guidance stays in its document' {
 	run_config
 	[[ $status -eq 0 ]] || exit 1
 	grep -q 'credential-sync' "$T/out"
-	grep -q 'manual-steps' "$T/out"
+	! grep -q 'manual-steps' "$T/out"
 	grep -Eq '^\| Configuration \| [0-9]+ \| [0-9]+ \| [0-9]+ \| [0-9]+ \|$' "$T/full"
 }
 
