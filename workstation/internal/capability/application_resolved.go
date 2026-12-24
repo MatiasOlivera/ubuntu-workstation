@@ -396,11 +396,16 @@ func anythingLLMDir(r Registry) string {
 	return filepath.Join(r.homeDir(), "Applications")
 }
 
+const (
+	anythingLLMAppAMD64 = "AnythingLLMDesktop.AppImage"
+	anythingLLMAppARM64 = "AnythingLLMDesktop-Arm64.AppImage"
+)
+
 func anythingLLMApp(r Registry) string {
 	if r.appDeps.Arch() == "arm64" || r.appDeps.Arch() == "aarch64" {
-		return "AnythingLLMDesktop-Arm64.AppImage"
+		return anythingLLMAppARM64
 	}
-	return "AnythingLLMDesktop.AppImage"
+	return anythingLLMAppAMD64
 }
 
 func anythingLLMStateFile(r Registry) string {

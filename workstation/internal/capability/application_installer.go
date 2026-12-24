@@ -174,8 +174,10 @@ func installCursorCLI(ctx context.Context, r Registry) error {
 	return r.runRemoteScript(ctx, "https://cursor.com/install", "bash", nil)
 }
 
+const gitkrakenSnap = "gitkraken"
+
 func gitkrakenVersion(ctx context.Context, r Registry) (string, error) {
-	out, err := r.runApp(ctx, "snap", "list", "gitkraken")
+	out, err := r.runApp(ctx, "snap", "list", gitkrakenSnap)
 	if err != nil {
 		return "", err
 	}
@@ -194,7 +196,7 @@ func installGitkraken(ctx context.Context, r Registry) error {
 	if ver, err := gitkrakenVersion(ctx, r); err == nil {
 		return r.writeAppSkip("gitkraken", ver)
 	}
-	return r.runAppStream(ctx, "sudo", "snap", "install", "gitkraken", "--classic")
+	return r.runAppStream(ctx, "sudo", "snap", "install", gitkrakenSnap, "--classic")
 }
 
 func homebrewPathEnv(r Registry) []string {

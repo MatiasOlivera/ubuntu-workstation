@@ -28,6 +28,11 @@ const (
 
 	orcaVersion = "1.4.206"
 	orcaSHA256  = "66e6ea0ca2aaeb706297d27bf7d6ecb8c352737954e4d527c6a66e0b1518b956"
+
+	orcaAptPkg    = "orca-ide"
+	ghosttyAptPkg = "ghostty"
+	handyAptPkg   = "handy"
+	zshAptPkg     = "zsh"
 )
 
 var dejaVuVersionRe = regexp.MustCompile(`"version"\s*:\s*([0-9]+)`)
@@ -205,7 +210,7 @@ func installCopilotBinary(ctx context.Context, r Registry, src string) error {
 }
 
 func orcaVersionFunc(ctx context.Context, r Registry) (string, error) {
-	return dpkgVersion(ctx, r, "orca-ide")
+	return dpkgVersion(ctx, r, orcaAptPkg)
 }
 
 func installOrca(ctx context.Context, r Registry) error {
@@ -330,7 +335,7 @@ func installGhostty(ctx context.Context, r Registry) error {
 	if ver, err := ghosttyVersion(ctx, r); err == nil {
 		return r.writeAppSkip("ghostty", ver)
 	}
-	return r.runAppStream(ctx, "sudo", "apt", "install", "-y", "ghostty")
+	return r.runAppStream(ctx, "sudo", "apt", "install", "-y", ghosttyAptPkg)
 }
 
 func applyGhostty(ctx context.Context, r Registry) error {
@@ -349,7 +354,7 @@ func guardGhostty(ctx context.Context, r Registry) (domaintask.GuardResult, erro
 }
 
 func handyVersionFunc(ctx context.Context, r Registry) (string, error) {
-	return dpkgVersion(ctx, r, "handy")
+	return dpkgVersion(ctx, r, handyAptPkg)
 }
 
 func handyArch(r Registry) (string, error) {
@@ -479,7 +484,7 @@ func installZsh(ctx context.Context, r Registry) error {
 	if ver, err := zshVersion(ctx, r); err == nil {
 		return r.writeAppSkip("zsh", ver)
 	}
-	return r.runAppStream(ctx, "sudo", "apt", "install", "-y", "zsh")
+	return r.runAppStream(ctx, "sudo", "apt", "install", "-y", zshAptPkg)
 }
 
 func applyZsh(ctx context.Context, r Registry) error {
