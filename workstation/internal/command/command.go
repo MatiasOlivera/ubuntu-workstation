@@ -20,6 +20,7 @@ import (
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/capability"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/checksums"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/dependency"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/gaps"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/integrity"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/manifest"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/phase"
@@ -45,6 +46,7 @@ Commands:
   app apply <name>   Apply an application configuration
   app guard <name>   Report an application guard state
   report           Show the conformance report
+  gaps             List host-installed apps not declared by capabilities
   help             Show this help
 `
 
@@ -123,6 +125,8 @@ func dispatchLeaf(ctx context.Context, c Context, args []string) (int, bool) {
 		return taskCommand(ctx, c, args), true
 	case "app":
 		return appCommand(ctx, c, args), true
+	case "gaps":
+		return gapsCommand(ctx, c, args), true
 	default:
 		return 0, false
 	}
@@ -398,6 +402,16 @@ func reportCommand(ctx context.Context, c Context, args []string) int {
 	}
 	if err := report.From(ctx, fsys, checks, c.Stdout); err != nil {
 		return fail(c.Stderr, "error: report: %v\n", err)
+	}
+	return 0
+}
+
+func gapsCommand(ctx context.Context, c Context, args []string) int {
+	if len(args) != 1 {
+		return usageError(c.Stderr)
+	}
+	if err := gaps.Report(ctx, c.Stdout); err != nil {
+		return fail(c.Stderr, "error: gaps: %v\n", err)
 	}
 	return 0
 }
