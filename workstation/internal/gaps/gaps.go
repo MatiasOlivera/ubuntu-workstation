@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/capability"
 )
@@ -133,8 +134,8 @@ func union(lists ...[]string) []string {
 	return uniqueSorted(all)
 }
 
-// uniqueSorted mirrors the case-insensitive primary order of sort -u under
-// the desktop locale while keeping case as a tiebreaker.
+// uniqueSorted mirrors the punctuation- and case-insensitive primary order of
+// sort -u under the desktop locale, keeping exact bytes as a tiebreaker.
 func uniqueSorted(values []string) []string {
 	if len(values) == 0 {
 		return nil
@@ -145,11 +146,20 @@ func uniqueSorted(values []string) []string {
 }
 
 func compareNames(a, b string) int {
-	lowerA, lowerB := strings.ToLower(a), strings.ToLower(b)
-	if lowerA != lowerB {
-		return strings.Compare(lowerA, lowerB)
+	keyA, keyB := collationKey(a), collationKey(b)
+	if keyA != keyB {
+		return strings.Compare(keyA, keyB)
 	}
 	return strings.Compare(a, b)
+}
+
+func collationKey(value string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return unicode.ToLower(r)
+		}
+		return -1
+	}, value)
 }
 
 func uniqueLines(out string) []string {
