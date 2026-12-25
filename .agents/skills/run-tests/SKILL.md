@@ -44,7 +44,7 @@ local review, and again before the pull request only when review feedback
 changed code.
 
 - Changed `provision/<area>/<name>.sh` → `docker compose -f tests/compose.yml run --rm --entrypoint bats test tests/setup/<area>/<name>.bats`.
-- Changed `reports/gaps.sh` → `docker compose -f tests/compose.yml run --rm --entrypoint bats test tests/reports/gaps.bats`.
+- Changed `workstation/internal/gaps/` → `bash tests/go-test.sh` with `TESTS_IN_CONTAINER=1`, or the full container gate.
 - Changed `tests/python/test_<name>.py` → `docker compose -f tests/compose.yml run --rm --entrypoint bash test -lc "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/python -p 'test_<name>.py' -v"`.
 - Any changed `.sh` → `docker compose -f tests/compose.yml run --rm --entrypoint bash test -lc 'bash -n <path> && shellcheck -e SC1091 <path>'` (`-e SC1091` matches `tests/test.sh`).
 - Changed `dotfiles/.chezmoiignore` → `docker compose -f tests/compose.yml run --rm test`; the full container gate includes the chezmoi check.
