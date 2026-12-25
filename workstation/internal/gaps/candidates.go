@@ -42,7 +42,7 @@ func flatpakCandidates(ctx context.Context, deps Deps) []string {
 	return uniqueLines(out)
 }
 
-func appimageCandidates(ctx context.Context, deps Deps) []string {
+func appimageCandidates(_ context.Context, deps Deps) []string {
 	home := deps.Getenv("HOME")
 	var candidates []string
 	if home != "" {
@@ -97,10 +97,16 @@ func appimageExecs(deps Deps, dir string) []string {
 		if err != nil {
 			continue
 		}
-		for _, line := range strings.Split(string(data), "\n") {
-			if appImageExec.MatchString(line) {
-				found = append(found, appimageExecPath(line))
-			}
+		found = append(found, appimageExecLines(data)...)
+	}
+	return found
+}
+
+func appimageExecLines(data []byte) []string {
+	var found []string
+	for _, line := range strings.Split(string(data), "\n") {
+		if appImageExec.MatchString(line) {
+			found = append(found, appimageExecPath(line))
 		}
 	}
 	return found
@@ -125,11 +131,11 @@ func appimageExecPath(line string) string {
 }
 
 func unquoteExec(value string) string {
-	var out strings.Builder
+	out := make([]rune, 0, len(value))
 	escaped := false
 	for _, char := range value {
 		if escaped {
-			out.WriteString(escapedExecChar(char))
+			out = append(out, escapedExecChar(char)...)
 			escaped = false
 			continue
 		}
@@ -140,16 +146,16 @@ func unquoteExec(value string) string {
 		if char == '"' {
 			break
 		}
-		out.WriteRune(char)
+		out = append(out, char)
 	}
-	return out.String()
+	return string(out)
 }
 
-func escapedExecChar(char rune) string {
+func escapedExecChar(char rune) []rune {
 	if char == '\\' || char == '"' || char == '$' || char == '`' {
-		return string(char)
+		return []rune{char}
 	}
-	return `\` + string(char)
+	return []rune{'\\', char}
 }
 
 func uniqueBasenames(paths []string) []string {

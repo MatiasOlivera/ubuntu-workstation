@@ -31,6 +31,7 @@ func testDeps(t *testing.T, home string, commands map[string]string) Deps {
 			if !strings.HasPrefix(path, home) {
 				return nil, os.ErrNotExist
 			}
+			// #nosec G304 -- fixture paths are confined to the temporary HOME
 			return os.ReadFile(path)
 		},
 		Stat: os.Stat,
