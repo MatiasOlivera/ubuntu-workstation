@@ -31,7 +31,7 @@ when a step or its manifest row goes missing.
 Version rows call a capability's Go `version` function — the single source of
 truth also used by install guards. Add a `version<TAB><label><TAB><stem>_version`
 row to the capability's `report.tsv`; a missing row shows as MISSING. Excludes
-manually installed apps (see `provision/manual-steps.md`).
+manually installed apps (see `docs/manual-steps.md`).
 
 ## gaps inventory
 

@@ -1,6 +1,6 @@
 ---
 name: install-package
-description: Use when installing a new package/tool in this repo (adding a provision/<...>.sh script) or extending an existing setup script — an apt repository source, a version guard, or a config_* script. Triggers on "add <app>", "install <tool>", "wire an apt repo for X", "version guard", "new setup script".
+description: Use when installing a new package/tool in this repo (adding a Go capability under workstation/internal/capability/) or extending an existing capability — an apt repository source, a version guard, or a task step. Triggers on "add <app>", "install <tool>", "wire an apt repo for X", "version guard", "new setup script".
 ---
 
 # Install a package
@@ -13,13 +13,12 @@ End-to-end workflow for adding a package/tool to this repo so `tests/test.sh` st
 
 | Capability | Contents | File location |
 |---|---|---|
-| application | install/config/version, parser and tests for one product | `provision/application/<product>/` |
-| repository | apt source/key definition shared by applications | `provision/repository/<repo>/` |
-| task | standalone advisory or imperative step | `provision/task/<step>/` |
-| shared helper | source-only infrastructure used by capabilities | `provision/shared/` |
+| application | install/version logic and tests for one product | `workstation/internal/capability/` and `workstation/internal/manifest/data/application/<product>/` |
+| repository | apt source/key definition shared by applications | `workstation/internal/capability/repository.go` |
+| task | standalone advisory or imperative step | `workstation/internal/capability/task.go` |
 
-Colocate the script, parser, functional test and `report.tsv` in the same
-application or task capability.
+Keep each capability's implementation, tests and `report.tsv` manifest aligned
+under `workstation/`.
 
 ## 2. Pick the install method
 
@@ -51,7 +50,7 @@ source; updates through a path this repo actually runs; least privilege.
 State the chosen rung in the PR Verification section when adding an
 application.
 
-## 3. Follow the script contract
+## 3. Follow the capability contract
 
 - **Artifact integrity**: before adding or updating a setup artifact, inspect
   the maintainer's official distribution channels for checksums or signatures
@@ -95,11 +94,11 @@ application.
 1. **`workstation/internal/phase/phase.go`**: add the step to `InstallSteps` or
    `PostInstallSteps` in the correct order. Repository steps go before the
    single `apt_update` step.
-2. **`provision/application/<pkg>/report.tsv`**: add `version<TAB><label><TAB><pkg>_version`; add `config<TAB><label><TAB><pkg>_config_guard` for configuration. Report discovery reads these manifests automatically.
+2. **`workstation/internal/manifest/data/application/<pkg>/report.tsv`**: add `version<TAB><label><TAB><pkg>_version`; add `config<TAB><label><TAB><pkg>_config_guard` for configuration. Report discovery reads these embedded manifests automatically.
 
 ## 5. Verify
 
-- `./tests/test.sh` — static, zero-dep (bash -n, sourced-by-basename, source-only fn, standalone guard, shellcheck if installed).
+- `./tests/test.sh` — static, Go and functional checks in the declared container (see `run-tests`).
 - For install-path changes, iterate with the VM loop: seed once `./tests/test.sh --vm --keep`, then `./tests/test.sh --vm --reuse` (idempotency guards skip installed packages).
 
 ## 6. Commit

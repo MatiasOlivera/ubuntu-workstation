@@ -11,7 +11,7 @@ decision records; development-time choices are documented in
 
 ## Architecture
 
-> [Architecture] Uses Plugin (partial)
+> [Architecture] Uses Template Method
 
 ## Shared conventions
 
@@ -39,13 +39,15 @@ wins on conflict.
 
 ## Safety and execution
 
-- Declarative configuration belongs in chezmoi (`dotfiles/`); imperative actions
-  stay in bash. See [Infrastructure as code](docs/infrastructure-as-code.md).
+- Declarative configuration belongs in chezmoi (`dotfiles/`); imperative install
+  steps and capabilities live in Go under `workstation/`, with Bash only as shared
+  test instrumentation. See [Infrastructure as code](docs/infrastructure-as-code.md).
 - Never commit secrets. Keep the root `.gitignore` (commit deny-list) and
   `dotfiles/.chezmoiignore` (deploy deny-list) in sync when adding dotfiles.
-- Install/config scripts stay source-only; setup is rerun-safe. Run checks only
+- Setup phases and capabilities are rerun-safe. Run checks only
   on trusted checkouts; use Docker for untrusted changes.
-- Never run system-mutating `provision/` scripts on the host: use Docker or Multipass.
+- Never run system-mutating `uw` commands on the host while developing: use
+  Docker or Multipass.
 
 ## Verification
 

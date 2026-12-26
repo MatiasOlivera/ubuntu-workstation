@@ -13,7 +13,7 @@ import (
 type InstallMethod uint8
 
 const (
-	// MethodScript installs an application by running its provision script.
+	// MethodScript installs an application by running a script.
 	MethodScript InstallMethod = iota
 	// MethodVerifiedArtifact installs an application from an integrity-checked download.
 	MethodVerifiedArtifact

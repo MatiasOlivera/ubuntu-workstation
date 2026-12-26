@@ -5,11 +5,11 @@
 
 ## Which secrets this covers
 
-Every secret in `SECRETS_MAP` at the top of
-`provision/task/credential-sync/credential-sync.sh` — that table is the registry. This
-runbook names no per-service list on purpose: a prose list would be a
-second source of truth churning on every addition. To see what's covered,
-run the script — its `present:`/`pending:` output is the live list.
+Every secret in `secretsMap` in `workstation/internal/capability/task.go` —
+that table is the registry. This runbook names no per-service list on purpose: a
+prose list would be a second source of truth churning on every addition. To see
+what's covered, run `./uw task apply credential-sync` — its `present:`/`pending:`
+output is the live list.
 Per-consumer config wiring stays in chezmoi-managed files, never here.
 
 The conformance report's informational credential-sync status says whether the
@@ -23,11 +23,11 @@ Use each consumer's verification steps below to confirm authentication.
    (type Login is fine, secret in the password field). This is the durable
    copy: sync, backup, and the source for rotation and future machines.
    Provider-side creation can never be automated — copy the value once.
-2. Bridge it into GNOME Keyring — easiest via the sync script (re-runnable,
+2. Bridge it into GNOME Keyring — easiest via the Go task (re-runnable,
    skips what's already stored):
 
    ```sh
-   bash provision/task/credential-sync/credential-sync.sh
+   ./uw task apply credential-sync
    ```
 
    Same thing by hand (secret travels via stdin — never as an argument,

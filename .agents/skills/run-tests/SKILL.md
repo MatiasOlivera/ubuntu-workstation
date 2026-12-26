@@ -43,10 +43,8 @@ Docker image rather than on the host. The full gate below runs before the first
 local review, and again before the pull request only when review feedback
 changed code.
 
-- Changed `provision/<area>/<name>.sh` → `docker compose -f tests/compose.yml run --rm --entrypoint bats test tests/setup/<area>/<name>.bats`.
-- Changed `workstation/internal/gaps/` → `bash tests/go-test.sh` with `TESTS_IN_CONTAINER=1`, or the full container gate.
-- Changed `tests/python/test_<name>.py` → `docker compose -f tests/compose.yml run --rm --entrypoint bash test -lc "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/python -p 'test_<name>.py' -v"`.
-- Any changed `.sh` → `docker compose -f tests/compose.yml run --rm --entrypoint bash test -lc 'bash -n <path> && shellcheck -e SC1091 <path>'` (`-e SC1091` matches `tests/test.sh`).
+- Changed `workstation/internal/<pkg>/` → `bash tests/go-test.sh` with `TESTS_IN_CONTAINER=1`, or the full container gate.
+- Changed `tests/observability/*.sh` → `docker compose -f tests/compose.yml run --rm --entrypoint bash test -lc 'bash -n <path> && shellcheck -e SC1091 <path>'` (`-e SC1091` matches `tests/static-test.sh`).
 - Changed `dotfiles/.chezmoiignore` → `docker compose -f tests/compose.yml run --rm test`; the full container gate includes the chezmoi check.
 
 ## Declared container check (trusted checkout)
@@ -57,13 +55,12 @@ bash scripts/dev.sh check
 ```
 
 The named commands install with `npm install -g @devcontainers/cli` and need
-Docker; CI calls `check` too. The facade covers `bash -n`, sourced/source-only
-contracts, standalone guards, mandatory shellcheck, the Go pin and unit tests,
-Python parser tests, and every `*.bats` file. Fail-closed: any failure exits 1,
-including a missing tool; no tier is skipped. The source-only check parses
-declarations rather than sourcing scripts; the functional tier does run test
-scripts, so use a trusted checkout — or the Compose fallback below for untrusted
-changes.
+Docker; CI calls `check` too. The facade covers `bash -n` and mandatory
+shellcheck on shared shell instrumentation, the Go pin, `gofmt`,
+`golangci-lint`, `go vet` and Go unit
+tests, and every `*.bats` file. Fail-closed: any failure exits 1, including a
+missing tool; no tier is skipped. The functional tier runs test scripts, so use
+a trusted checkout — or the Compose fallback below for untrusted changes.
 
 ## Isolated static (Compose fallback)
 
@@ -109,7 +106,6 @@ Deleting an Orca worktree with hooks enabled (`orca worktree rm --worktree <sele
 
 - Seed once with the full install: `./tests/test.sh --vm --keep` (VM kept alive).
 - Then iterate: `./tests/test.sh --vm --reuse` — idempotency guards skip already-installed packages (~seconds). This is the check to run before a pull request.
-- For a single-app edit, use `bash tests/dev-iter.sh seed` once after seeding the VM, then `bash tests/dev-iter.sh` to run `apt update` and only the changed setup scripts. It is a development shortcut, not verification; the stored baseline advances after each successful run.
 - `--reuse` without a `--keep` seeding run: the VM is deleted on exit and the next run rebuilds fresh.
 - Reset a dirty VM to its clean base with `multipass restore <vm-name>.base` (`<vm-name>` is the worktree-scoped name printed by each `--vm` run).
 

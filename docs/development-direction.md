@@ -13,7 +13,7 @@ Each choice names the source it was checked against.
 | Install-time authoring | **Go for phases and capabilities** | The CLI owns ordered steps, capability verbs and reports behind typed contracts; the installed workstation gains no toolchain. Cost: the toolchain is a development concern built and verified through the release path. | Bash phase orchestration — left a second implementation and stringly typed dispatch. | `workstation/internal/phase`, `workstation/internal/capability`, `tests/test.sh` |
 | Release-metadata parsers | **Go, standard library only** | The resolver validates GitHub release, Homebrew formula and publisher manifest metadata at the trust boundary with injected fetches. | Python parsers — retired once their fixtures were ported to Go table-driven tests. | `workstation/internal/metadata`, `workstation/internal/resolve` |
 | Declarative configuration | **chezmoi source state** | Desired config is stated once and rendered from templates. Its apply step is install-time; its source state is developed here. | — | `AGENTS.md`, `docs/dotfiles.md` |
-| Verification | **Layered**: syntax and contract checks, shellcheck, `bats` functional tests, hermetic Go tests, Docker isolation, Multipass e2e, file-first observability | Fail-closed and hermetic by default; no host mutation on the static path. Cost: several tiers to keep coherent and one declared runner toolchain. | A new test framework, formal schema linter or task runner without a demonstrated problem — the functional-test exception is recorded in ADR 0022. | `tests/test.sh`, `tests/AGENTS.md`, ADR 0001, ADR 0006, ADR 0009, ADR 0018, ADR 0022 |
+| Verification | **Layered**: shell syntax checks, shellcheck, `bats` functional tests, hermetic Go tests, Docker isolation, Multipass e2e, file-first observability | Fail-closed and hermetic by default; no host mutation on the static path. Cost: several tiers to keep coherent and one declared runner toolchain. | A new test framework, formal schema linter or task runner without a demonstrated problem — the functional-test exception is recorded in ADR 0022. | `tests/test.sh`, `tests/AGENTS.md`, ADR 0001, ADR 0006, ADR 0009, ADR 0018, ADR 0022 |
 | Data store | **Flat files**: plain text, TSV and JSONL | Git-diffable, append-friendly, already the record contract for the observability stack; no service process. Cost: no cross-run SQL or multi-file transactions. | **SQLite, DuckDB, LMDB and bbolt** — binary diffs, new dependencies and unused concurrency. An embedded query layer stays an option if analysis outgrows grep. | `workstation/internal/manifest/data/`, `tests/observability/`, [SQLite](https://www.sqlite.org/serverless.html), [DuckDB](https://duckdb.org/docs/) |
 | Delivery | **Unchanged**: GitHub Actions on `ubuntu-26.04`, Docker isolation on `ubuntu:26.04`, local Multipass e2e, pinned release tooling | Already recorded, verified and green. Cost: e2e remains a local check. | Changing CI provider or dropping the VM tier — no brief justification and conflicts with ADR 0006. | `.github/workflows/`, ADR 0001, ADR 0006, ADR 0010, ADR 0016, ADR 0017 |
 
@@ -27,15 +27,14 @@ implement changes.
 | --- | --- |
 | `specs/` | The Constitution and per-issue artifacts; governs scope and decisions. |
 | `docs/` | Live policies, decision archive, runbooks and this direction. |
-| `provision/` | Imperative install steps, source-only by contract; the current partial Plugin boundary. |
 | `dotfiles/` | Declarative desired configuration as chezmoi source state. |
 | `tests/` and CI | Verification facade: static checks, isolated checks, e2e and run observability. |
-| `workstation/` | Go-owned phases, capabilities, conformance reports and the gaps inventory. |
+| `workstation/` | Go-owned phases, capabilities, conformance reports, gaps inventory and embedded manifests. |
 | `scripts/` | Release orchestration entry points. |
 
 The boundary that matters most: a development toolchain — Go, CI runners,
 Docker and Multipass — never becomes a dependency of the installed workstation.
-Install-time definitions stay in `provision/`, `dotfiles/` and their own policies.
+Install-time definitions stay in `workstation/`, `dotfiles/` and their own policies.
 Why the development toolchain is pinned is recorded in
 [ADR 0020](decisions/0020-go-development-toolchain-pin.md). Local work and CI
 use one declared container environment rather than host-installed tools; the
