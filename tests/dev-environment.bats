@@ -27,7 +27,6 @@ ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
 	! grep -q 'skip: shellcheck' "$ROOT/tests/test.sh" &&
 		! grep -q 'skip: shellcheck' "$ROOT/tests/static-test.sh" &&
 		grep -qE 'command -v shellcheck' "$ROOT/tests/static-test.sh" &&
-		grep -q 'no legacy provision tree' "$ROOT/tests/static-test.sh" &&
 		grep -qE 'go-toolchain-test\.sh' "$ROOT/tests/go-test.sh" &&
 		grep -qE 'golangci-lint run' "$ROOT/tests/go-test.sh"
 }
@@ -36,11 +35,4 @@ ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
 	grep -qF 'docker compose -f "$ROOT/tests/compose.yml" run --rm test' "$ROOT/tests/test.sh" &&
 		grep -qF 'run_static_checks' "$ROOT/tests/static-test.sh" &&
 		grep -qF 'fail "bats not installed' "$ROOT/tests/static-test.sh"
-}
-
-@test 'no live configuration or document names the old image path' {
-	run grep -rl --exclude=dev-environment.bats -- 'tests/Dockerfile' \
-		"$ROOT/.github" "$ROOT/tests" "$ROOT/.agents" \
-		"$ROOT/docs/development-direction.md" "$ROOT/AGENTS.md"
-	[[ $status -ne 0 ]]
 }

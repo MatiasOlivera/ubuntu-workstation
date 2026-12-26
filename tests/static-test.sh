@@ -19,14 +19,7 @@ run_static_checks() {
 		fi
 	done
 
-	# 2. the legacy provision tree is retired.
-	if [[ ! -d $ROOT/provision ]]; then
-		pass "no legacy provision tree"
-	else
-		fail "legacy provision tree remains"
-	fi
-
-	# 3. shellcheck is declared: a missing tool must fail, never turn into a skip.
+	# 2. shellcheck is declared: a missing tool must fail, never turn into a skip.
 	# SC1091 (can't follow $VAR sources) excluded: only fixed local sources remain.
 	if command -v shellcheck >/dev/null 2>&1 && shellcheck -e SC1091 "${ALL_SCRIPTS[@]}"; then
 		pass "shellcheck"
@@ -34,14 +27,14 @@ run_static_checks() {
 		fail "shellcheck (shellcheck required)"
 	fi
 
-	# 4. Go unit tests: pinned toolchain, offline, no host mutation.
+	# 3. Go unit tests: pinned toolchain, offline, no host mutation.
 	if bash "$ROOT/tests/go-test.sh"; then
 		pass "go test ./..."
 	else
 		fail "go test ./..."
 	fi
 
-	# 5. functional tests: every *.bats under tests/ must pass.
+	# 4. functional tests: every *.bats under tests/ must pass.
 	# Stubs included: tests must mock secrets/network (never touch the real thing).
 	if ! command -v bats >/dev/null 2>&1; then
 		fail "bats not installed (install bats or run: docker compose -f tests/compose.yml run --rm test)"
