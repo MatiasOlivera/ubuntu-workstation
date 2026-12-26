@@ -12,28 +12,28 @@ type flatpakAppConfig struct {
 	prefix string
 }
 
-func init() {
-	configs := []flatpakAppConfig{
-		{name: "discord", refs: []string{"com.discordapp.Discord"}},
-		{name: "obs", refs: []string{"com.obsproject.Studio"}},
-		{
-			name: "obs-plugins",
-			refs: []string{
-				"com.obsproject.Studio.Plugin.SceneSwitcher",
-				"com.obsproject.Studio.Plugin.AdvancedMasks",
-				"com.obsproject.Studio.Plugin.MoveTransition",
-				"com.obsproject.Studio.Plugin.PipeWireAudioCapture",
-				"com.obsproject.Studio.Plugin.SourceClone",
-				"com.obsproject.Studio.Plugin.StrokeGlowShadow",
-				"com.obsproject.Studio.Plugin.SourceCopy",
-			},
-			prefix: "com.obsproject.studio.plugin",
+var flatpakApps = []flatpakAppConfig{
+	{name: "discord", refs: []string{"com.discordapp.Discord"}},
+	{name: "obs", refs: []string{"com.obsproject.Studio"}},
+	{
+		name: "obs-plugins",
+		refs: []string{
+			"com.obsproject.Studio.Plugin.SceneSwitcher",
+			"com.obsproject.Studio.Plugin.AdvancedMasks",
+			"com.obsproject.Studio.Plugin.MoveTransition",
+			"com.obsproject.Studio.Plugin.PipeWireAudioCapture",
+			"com.obsproject.Studio.Plugin.SourceClone",
+			"com.obsproject.Studio.Plugin.StrokeGlowShadow",
+			"com.obsproject.Studio.Plugin.SourceCopy",
 		},
-		{name: "obsidian", refs: []string{"md.obsidian.Obsidian"}},
-		{name: "postman", refs: []string{"com.getpostman.Postman"}},
-	}
+		prefix: "com.obsproject.studio.plugin",
+	},
+	{name: "obsidian", refs: []string{"md.obsidian.Obsidian"}},
+	{name: "postman", refs: []string{"com.getpostman.Postman"}},
+}
 
-	for _, cfg := range configs {
+func init() {
+	for _, cfg := range flatpakApps {
 		registerApplications(cfg.spec())
 	}
 }

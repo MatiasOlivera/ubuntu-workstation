@@ -62,10 +62,29 @@ func TestHelpListsCommands(t *testing.T) {
 	if stderr != "" {
 		t.Errorf("help stderr = %q, want empty", stderr)
 	}
-	for _, command := range []string{"install", "post-install", "register", "package install", "task apply", "task guard", "help"} {
+	for _, command := range []string{"install", "post-install", "register", "package install", "task apply", "task guard", "report", "gaps", "help"} {
 		if !strings.Contains(stdout, command) {
 			t.Errorf("help output missing %q: %q", command, stdout)
 		}
+	}
+}
+
+func TestGapsCommand(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("PATH", t.TempDir())
+	exe := cliAt(t)
+
+	code, stdout, stderr := invoke([]string{"gaps"}, exe, "")
+	if code != 0 || stderr != "" {
+		t.Fatalf("gaps exit = %d, stderr = %q, want 0 and empty", code, stderr)
+	}
+	for _, section := range []string{"\napt\n", "\nsnap\n", "\nflatpak\n", "\nAppImage\n"} {
+		if !strings.Contains(stdout, section) {
+			t.Errorf("gaps output missing %q: %q", section, stdout)
+		}
+	}
+	if count := strings.Count(stdout, "none\n"); count != 4 {
+		t.Errorf("gaps none sections = %d, want 4: %q", count, stdout)
 	}
 }
 

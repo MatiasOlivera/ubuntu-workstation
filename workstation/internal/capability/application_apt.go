@@ -17,54 +17,54 @@ type aptAppConfig struct {
 	post       func(context.Context, Registry) error
 }
 
-func init() {
-	configs := []aptAppConfig{
-		{name: "beekeeper-studio", aptPkgs: []string{"beekeeper-studio"}, dpkgPkg: "beekeeper-studio"},
-		{name: "chrome", aptPkgs: []string{"google-chrome-stable"}, bin: "google-chrome", verArgs: []string{"--version"}, altBin: "google-chrome-stable"},
-		{name: "curl", aptPkgs: []string{"curl"}, bin: "curl", verArgs: []string{"--version"}},
-		{name: "cursor-ide", aptPkgs: []string{"cursor"}, dpkgPkg: "cursor"},
-		{
-			name:    "docker",
-			aptPkgs: []string{"docker-ce", "docker-ce-cli", "containerd.io", "docker-buildx-plugin"},
-			bin:     "docker",
-			verArgs: []string{"--version"},
-			post:    addUserToGroup("docker"),
+var aptApps = []aptAppConfig{
+	{name: "beekeeper-studio", aptPkgs: []string{"beekeeper-studio"}, dpkgPkg: "beekeeper-studio"},
+	{name: "chrome", aptPkgs: []string{"google-chrome-stable"}, bin: "google-chrome", verArgs: []string{"--version"}, altBin: "google-chrome-stable"},
+	{name: "curl", aptPkgs: []string{"curl"}, bin: "curl", verArgs: []string{"--version"}},
+	{name: "cursor-ide", aptPkgs: []string{"cursor"}, dpkgPkg: "cursor"},
+	{
+		name:    "docker",
+		aptPkgs: []string{"docker-ce", "docker-ce-cli", "containerd.io", "docker-buildx-plugin"},
+		bin:     "docker",
+		verArgs: []string{"--version"},
+		post:    addUserToGroup("docker"),
+	},
+	{name: "docker-compose", aptPkgs: []string{"docker-compose-plugin"}, bin: "docker", verArgs: []string{"compose", "version"}},
+	{name: "flatpak", aptPkgs: []string{"flatpak"}, bin: "flatpak", verArgs: []string{"--version"}},
+	{name: "fsearch", aptPkgs: []string{"fsearch"}, dpkgPkg: "fsearch"},
+	{name: "fuse", aptPkgs: []string{"libfuse2t64"}, dpkgPkg: "libfuse2t64"},
+	{name: "git", aptPkgs: []string{"git"}, bin: "git", verArgs: []string{"--version"}},
+	{name: "github-cli", aptPkgs: []string{"gh"}, bin: "gh", verArgs: []string{"--version"}},
+	{name: "gnome-browser-connector", aptPkgs: []string{"gnome-browser-connector"}, dpkgPkg: "gnome-browser-connector"},
+	{name: "keyring", aptPkgs: []string{"libsecret-tools"}, dpkgPkg: "libsecret-tools", rawDpkgVer: true},
+	{name: "make", aptPkgs: []string{"make"}, bin: "make", verArgs: []string{"--version"}},
+	{name: "pip", aptPkgs: []string{"python3-pip"}, bin: "pip3", verArgs: []string{"--version"}},
+	{
+		name:    "pipx",
+		aptPkgs: []string{"pipx"},
+		bin:     "pipx",
+		verArgs: []string{"--version"},
+		post: func(ctx context.Context, r Registry) error {
+			return r.runAppStream(ctx, "pipx", "ensurepath")
 		},
-		{name: "docker-compose", aptPkgs: []string{"docker-compose-plugin"}, bin: "docker", verArgs: []string{"compose", "version"}},
-		{name: "flatpak", aptPkgs: []string{"flatpak"}, bin: "flatpak", verArgs: []string{"--version"}},
-		{name: "fsearch", aptPkgs: []string{"fsearch"}, dpkgPkg: "fsearch"},
-		{name: "fuse", aptPkgs: []string{"libfuse2t64"}, dpkgPkg: "libfuse2t64"},
-		{name: "git", aptPkgs: []string{"git"}, bin: "git", verArgs: []string{"--version"}},
-		{name: "github-cli", aptPkgs: []string{"gh"}, bin: "gh", verArgs: []string{"--version"}},
-		{name: "gnome-browser-connector", aptPkgs: []string{"gnome-browser-connector"}, dpkgPkg: "gnome-browser-connector"},
-		{name: "keyring", aptPkgs: []string{"libsecret-tools"}, dpkgPkg: "libsecret-tools", rawDpkgVer: true},
-		{name: "make", aptPkgs: []string{"make"}, bin: "make", verArgs: []string{"--version"}},
-		{name: "pip", aptPkgs: []string{"python3-pip"}, bin: "pip3", verArgs: []string{"--version"}},
-		{
-			name:    "pipx",
-			aptPkgs: []string{"pipx"},
-			bin:     "pipx",
-			verArgs: []string{"--version"},
-			post: func(ctx context.Context, r Registry) error {
-				return r.runAppStream(ctx, "pipx", "ensurepath")
-			},
-		},
-		{name: "pulseaudio-utils", aptPkgs: []string{"pulseaudio-utils"}, bin: "pactl", verArgs: []string{"--version"}},
-		{
-			name:    "sbx",
-			aptPkgs: []string{"docker-sbx"},
-			bin:     "sbx",
-			verArgs: []string{"--version"},
-			post:    installSBXPost,
-		},
-		{name: "spotify", aptPkgs: []string{"spotify-client"}, dpkgPkg: "spotify-client"},
-		{name: "synaptic", aptPkgs: []string{"synaptic"}, dpkgPkg: "synaptic"},
-		{name: "timeshift", aptPkgs: []string{"timeshift"}, bin: "timeshift", verArgs: []string{"--version"}},
-		{name: "vscode", aptPkgs: []string{"code"}, bin: "code", verArgs: []string{"--version"}},
-		{name: "zoxide", aptPkgs: []string{"zoxide"}, bin: "zoxide", verArgs: []string{"--version"}},
-	}
+	},
+	{name: "pulseaudio-utils", aptPkgs: []string{"pulseaudio-utils"}, bin: "pactl", verArgs: []string{"--version"}},
+	{
+		name:    "sbx",
+		aptPkgs: []string{"docker-sbx"},
+		bin:     "sbx",
+		verArgs: []string{"--version"},
+		post:    installSBXPost,
+	},
+	{name: "spotify", aptPkgs: []string{"spotify-client"}, dpkgPkg: "spotify-client"},
+	{name: "synaptic", aptPkgs: []string{"synaptic"}, dpkgPkg: "synaptic"},
+	{name: "timeshift", aptPkgs: []string{"timeshift"}, bin: "timeshift", verArgs: []string{"--version"}},
+	{name: "vscode", aptPkgs: []string{"code"}, bin: "code", verArgs: []string{"--version"}},
+	{name: "zoxide", aptPkgs: []string{"zoxide"}, bin: "zoxide", verArgs: []string{"--version"}},
+}
 
-	for _, cfg := range configs {
+func init() {
+	for _, cfg := range aptApps {
 		registerApplications(cfg.spec())
 	}
 }

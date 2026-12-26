@@ -22,6 +22,5 @@ sources library scripts under `tests/observability`.
 `tests/test.sh` runs its full static and functional gate in
 Compose; `--vm` runs that gate before entering the Multipass VM. The e2e path
 needs host tooling declared in `tests/README.md`; tests themselves run in
-Docker or the VM, not on the host. `bash -n`, shellcheck, the grep-based
-contract checks and `reports/gaps.sh` do not execute repo code and are
-host-safe on any checkout.
+Docker or the VM, not on the host. `bash -n`, shellcheck and the grep-based
+contract checks do not execute repo code and are host-safe on any checkout.
