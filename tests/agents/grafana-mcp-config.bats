@@ -111,14 +111,9 @@ PY
 		diagnose "grafana MCP config contracts (status=$status): $output"
 }
 
-@test 'install.sh has no Grafana MCP wiring' {
+@test 'Go install phases have no Grafana MCP wiring' {
 	! grep -qE 'mcp-grafana|GRAFANA_SERVICE_ACCOUNT_TOKEN|GRAFANA_URL' "$ROOT/workstation/internal/phase/phase.go" ||
-		diagnose 'provision/install.sh must not wire the development MCP'
-}
-
-@test 'post-install.sh has no Grafana MCP wiring' {
-	! grep -qE 'mcp-grafana|GRAFANA_SERVICE_ACCOUNT_TOKEN|GRAFANA_URL' "$ROOT/workstation/internal/phase/phase.go" ||
-		diagnose 'provision/post-install.sh must not wire the development MCP'
+		diagnose 'workstation/internal/phase/phase.go must not wire the development MCP'
 }
 
 @test 'zshrc has no Grafana MCP wiring' {
