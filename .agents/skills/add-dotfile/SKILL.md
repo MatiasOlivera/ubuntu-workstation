@@ -21,7 +21,7 @@ description: Use when adding or changing a dotfile managed by chezmoi in this re
 
 ## 2. Template only what varies
 
-Append `.tmpl` only when values are machine/user-dependent, rendered from `~/.config/chezmoi/chezmoi.toml` `[data]` (identity set by `install.sh`):
+Append `.tmpl` only when values are machine/user-dependent, rendered from `~/.config/chezmoi/chezmoi.toml` `[data]` (identity set by the `git-identity` Go task):
 
 ```
 [user]
@@ -33,7 +33,7 @@ Static files stay plain (no `.tmpl`): `dot_zshrc`, `dot_p10k.zsh`.
 
 ## 3. Declarative vs imperative
 
-Declarative file content → `dotfiles/`. Actions (`chsh`, `gsettings`, clones, `git config` writes) → bash in `provision/`. Reference the template data from a `config_*` script only if it must create the file, not for content chezmoi owns.
+Declarative file content → `dotfiles/`. Actions (`chsh`, `gsettings`, clones, `git config` writes) → Go capabilities or tasks under `workstation/`. Reference the template data from a Go task only if it must create the file, not for content chezmoi owns.
 
 ## 4. Secrets — deny-list sync
 
