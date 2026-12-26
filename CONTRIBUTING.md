@@ -23,13 +23,12 @@ Installing the workstation itself is unrelated — see [README.md](README.md).
 | `bash scripts/dev.sh e2e [--reuse \| --keep]` | Run the Docker gate followed by Multipass e2e; flags require e2e. |
 | `bash scripts/format-go.sh` | Format Go sources under `workstation/`. |
 
-The gate includes syntax, contract and source-only checks, mandatory shellcheck,
-the pinned Go check, golangci-lint, unit tests, Python unit tests, and every
-functional test.
+The gate includes syntax and mandatory shellcheck on shared shell instrumentation,
+the pinned Go check, golangci-lint, Go unit tests, and every functional test.
 
 ## Where declarations live
 
 - Check tiers and scoped commands: [tests/README.md](tests/README.md).
 - Go toolchain pin: `go.mod`; environment choice: ADR 0020 and ADR 0024.
-- Install-time behavior: `provision/`, `dotfiles/` and their own policies; it is not
-  changed by development tooling work.
+- Install-time behavior: `workstation/`, `dotfiles/` and their own policies; it is
+  not changed by development tooling work.

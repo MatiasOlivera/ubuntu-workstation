@@ -10,17 +10,17 @@ table carries none.
 
 ```mermaid
 flowchart LR
-    Owner([Repository owner]) -->|clone and run| Install["install.sh (Template Method)"]
+    Owner([Repository owner]) -->|clone and run| Install["./uw install (Go phase runner)"]
     Install -->|install steps| Apps["apt, flatpak and snap apps"]
     Install -->|chezmoi apply| Dotfiles["dotfiles/"]
-    Install -->|then| Post["post-install.sh (Template Method)"]
+    Install -->|then| Post["./uw post-install (Go phase runner)"]
     Apps --> Machine["Ubuntu workstation"]
     Dotfiles --> Machine
     Post --> Machine
 ```
 
-The owner clones the repo and runs `install.sh`; `post-install.sh` finishes the
-interactive shell setup afterward.
+The owner clones the repo and runs `./uw install`; `./uw post-install` finishes
+the interactive shell setup afterward.
 
 ## Installation process
 
@@ -83,8 +83,8 @@ sequenceDiagram
 
 ## Levels not diagrammed
 
-- **Setup**: `provision/` is one file per app and the phase order is already stated
-  in `provision/install.sh`. A diagram would repeat the source.
+- **Setup**: capability declarations and the phase order are already stated in
+  `workstation/`. A diagram would repeat the source.
 - **Skills**: `.agents/skills/` is a flat set of manifests discovered by their
   frontmatter `description`; there is no selection flow to draw.
 - **Reports and dotfiles**: small, flat scopes with no structure worth showing.

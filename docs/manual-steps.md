@@ -1,6 +1,6 @@
 # Manual steps
 
-Some setup cannot be handled by the scripts in this repository.
+Some setup cannot be handled by the workstation definition in this repository.
 
 ## Apps
 

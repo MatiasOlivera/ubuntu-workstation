@@ -24,20 +24,20 @@
   Yarn (legacy momentum), Bun as the default (an all-in-one runtime decision
   with lower measured usage). Bun is installed separately only to make the
   existing shell configuration live.
-- **Node versions — fnm.** Already verified, wired into `post-install.sh`, and
-  reported in `versions.sh`. Rejected for now: pnpm's runtime management,
-  because its Node install path does not provide npm/npx/corepack that agents
-  commonly use.
-- **Other languages.** No policy until a script needs one; keep the install
+- **Node versions — fnm.** Already verified, wired into `PostInstallSteps` in
+  `workstation/internal/phase/phase.go`, and reported in `uw report`. Rejected for
+  now: pnpm's runtime management, because its Node install path does not provide
+  npm/npx/corepack that agents commonly use.
+- **Other languages.** No policy until a capability needs one; keep the install
   path lazy and user-space first.
 
-## Rules for new setup scripts
+## Rules for new setup capabilities
 
 1. Use the default in the table. Any deviation must be justified in the PR and
    recorded here if it becomes a pattern.
 2. Keep installs idempotent, non-interactive, verifiable, and user-space first.
-   Follow the install-package contract (`<stem>_version()` guard, dispatcher,
-   wiring in `install.sh`/`post-install.sh`, `src`/`chk` rows in `versions.sh`).
+   Follow the `install-package` skill: implement the Go capability, wire its step
+   into `workstation/internal/phase/phase.go`, and declare its `report.tsv` row.
 3. Never execute an unverified remote install script. Verify release bytes
    against publisher integrity material first, then GitHub's release-asset
    SHA-256 digest where the publisher provides none, as required by
