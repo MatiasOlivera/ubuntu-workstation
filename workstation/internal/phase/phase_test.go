@@ -352,7 +352,7 @@ func TestPhaseProgressResume(t *testing.T) {
 				}
 				defer func() { _ = db.Close() }()
 				var runs int
-				if err := db.QueryRow(`SELECT COUNT(DISTINCT run_id) FROM phase_run`).Scan(&runs); err != nil {
+				if err := db.QueryRowContext(t.Context(), `SELECT COUNT(DISTINCT run_id) FROM phase_run`).Scan(&runs); err != nil {
 					t.Fatalf("count runs: %v", err)
 				}
 				if runs != 2 {
@@ -442,19 +442,19 @@ func TestPhaseProgressResume(t *testing.T) {
 				defer func() { _ = db.Close() }()
 
 				var phases, stepRows, runs, okResults, skippedResults int
-				if err := db.QueryRow(`SELECT COUNT(*) FROM phase`).Scan(&phases); err != nil {
+				if err := db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM phase`).Scan(&phases); err != nil {
 					t.Fatalf("query phase: %v", err)
 				}
-				if err := db.QueryRow(`SELECT COUNT(*) FROM step`).Scan(&stepRows); err != nil {
+				if err := db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM step`).Scan(&stepRows); err != nil {
 					t.Fatalf("query step: %v", err)
 				}
-				if err := db.QueryRow(`SELECT COUNT(DISTINCT run_id) FROM phase_run`).Scan(&runs); err != nil {
+				if err := db.QueryRowContext(t.Context(), `SELECT COUNT(DISTINCT run_id) FROM phase_run`).Scan(&runs); err != nil {
 					t.Fatalf("query phase_run: %v", err)
 				}
-				if err := db.QueryRow(`SELECT COUNT(*) FROM step_result WHERE status = 'ok'`).Scan(&okResults); err != nil {
+				if err := db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM step_result WHERE status = 'ok'`).Scan(&okResults); err != nil {
 					t.Fatalf("query ok step_result: %v", err)
 				}
-				if err := db.QueryRow(`SELECT COUNT(*) FROM step_result WHERE status = 'skipped'`).Scan(&skippedResults); err != nil {
+				if err := db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM step_result WHERE status = 'skipped'`).Scan(&skippedResults); err != nil {
 					t.Fatalf("query skipped step_result: %v", err)
 				}
 				if phases != 1 || stepRows != 1 || runs != 2 || okResults != 1 || skippedResults != 1 {
