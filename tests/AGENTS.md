@@ -1,6 +1,6 @@
 # Test suite
 
-Tests cover this repository's Go setup, release scripts and shared shell instrumentation. `tests/test.sh` automatically runs every `*.bats` file under `tests/` with bats.
+Tests cover this repository's Go setup, release scripts and e2e assets. `tests/test.sh` automatically runs every `*.bats` file under `tests/` and `observability/` with bats.
 
 ## Architecture
 
@@ -18,7 +18,7 @@ Tests cover this repository's Go setup, release scripts and shared shell instrum
 
 The declared environment is the root `Dockerfile`; run checks through the dev
 container or Compose. Run checks only on trusted checkouts: `tests/test.sh`
-sources library scripts under `tests/observability`.
+sources library scripts under `observability`.
 `tests/test.sh` runs its full static and functional gate in
 Compose; `--vm` runs that gate before entering the Multipass VM. The e2e path
 needs host tooling declared in `tests/README.md`; tests themselves run in

@@ -4,8 +4,8 @@
 # No network, sudo, apt or Multipass: the helper is sourced in a subshell and
 # only its record files are inspected.
 
-ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-OBSERVABILITY_SRC="$ROOT/tests/observability/observability.sh"
+ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+OBSERVABILITY_SRC="$ROOT/observability/observability.sh"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2
@@ -39,7 +39,7 @@ run_phase() {
 	OBSERVABILITY_E2E_REAL_SUDO=/bin/true \
 	bash -c '
 		source "$OBSERVABILITY_SRC"
-		source "$ROOT/tests/observability/steps.sh"
+		source "$ROOT/observability/steps.sh"
 		export OBSERVABILITY_PHASE=$PHASE
 		observability_init phase-test ""
 		observability_phase_begin "$PHASE_LABEL"
@@ -87,6 +87,6 @@ run_phase() {
 }
 
 @test 'the per-step summary filters on step spans' {
-	grep -qF '"kind":"step"' "$ROOT/tests/e2e-observability.sh" ||
+	grep -qF '"kind":"step"' "$ROOT/observability/e2e-observability.sh" ||
 		diagnose 'summary: step filter missing'
 }

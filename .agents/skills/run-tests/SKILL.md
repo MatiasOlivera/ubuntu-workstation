@@ -17,7 +17,7 @@ The harness prints `records:` and `log:` paths; watch a live transcript with
 local stack once:
 
 ```sh
-docker compose -f tests/observability/compose.yml up -d
+docker compose -f observability/compose.yml up -d
 # Grafana: http://localhost:3000 (admin/admin)
 ```
 
@@ -44,7 +44,7 @@ local review, and again before the pull request only when review feedback
 changed code.
 
 - Changed `workstation/internal/<pkg>/` → `bash tests/go-test.sh` with `TESTS_IN_CONTAINER=1`, or the full container gate.
-- Changed `tests/observability/*.sh` → `docker compose -f tests/compose.yml run --rm --entrypoint bash test -lc 'bash -n <path> && shellcheck -e SC1091 <path>'` (`-e SC1091` matches `tests/static-test.sh`).
+- Changed `observability/*.sh` → `docker compose -f tests/compose.yml run --rm --entrypoint bash test -lc 'bash -n <path> && shellcheck -e SC1091 <path>'` (`-e SC1091` matches `tests/static-test.sh`).
 - Changed `dotfiles/.chezmoiignore` → `docker compose -f tests/compose.yml run --rm test`; the full container gate includes the chezmoi check.
 
 ## Declared container check (trusted checkout)

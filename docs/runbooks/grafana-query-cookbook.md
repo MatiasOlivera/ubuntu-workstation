@@ -1,6 +1,6 @@
 # Grafana query cookbook
 
-Start the local stack first (`docker compose -f tests/observability/compose.yml up -d`). These links open Explore with a query and a 24-hour range already filled in; log in with `admin`/`admin` if prompted. The `{exporter="OTLP"}` selector matches records replayed by the collector, and `| json` exposes their fields as `attributes_*` labels.
+Start the local stack first (`docker compose -f observability/compose.yml up -d`). These links open Explore with a query and a 24-hour range already filled in; log in with `admin`/`admin` if prompted. The `{exporter="OTLP"}` selector matches records replayed by the collector, and `| json` exposes their fields as `attributes_*` labels.
 
 ## Ready-made queries
 

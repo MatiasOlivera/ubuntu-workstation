@@ -8,7 +8,7 @@ run_static_checks() {
 		"$(command -v bats >/dev/null 2>&1 && bats --version 2>/dev/null | head -n 1 || echo missing)" \
 		"$(command -v shellcheck >/dev/null 2>&1 && shellcheck --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || echo missing)"
 
-	mapfile -t ALL_SCRIPTS < <(find "$ROOT/tests/observability" -name '*.sh' -not -path '*/apt-cache/*' | sort)
+	mapfile -t ALL_SCRIPTS < <(find "$ROOT/observability" -name '*.sh' | sort)
 
 	# 1. syntax: bash -n over every shell instrumentation script
 	for f in "${ALL_SCRIPTS[@]}"; do
@@ -40,10 +40,10 @@ run_static_checks() {
 		fail "bats not installed (install bats or run: docker compose -f tests/compose.yml run --rm test)"
 	else
 		mapfile -t FUNCTIONAL_TESTS < <(
-			find "$ROOT/tests" -name '*.bats' -not -path "$ROOT/.git/*" | sort
+			find "$ROOT/tests" "$ROOT/observability" -name '*.bats' -not -path "$ROOT/.git/*" | sort
 		)
 		if [[ ${#FUNCTIONAL_TESTS[@]} -eq 0 ]]; then
-			fail "no functional tests found under $ROOT/tests"
+			fail "no functional tests found under $ROOT/tests or $ROOT/observability"
 		else
 			for f in "${FUNCTIONAL_TESTS[@]}"; do
 				if bats "$f"; then

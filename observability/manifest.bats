@@ -5,8 +5,8 @@
 
 bats_require_minimum_version 1.5.0
 
-ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-OBSERVABILITY_SRC="$ROOT/tests/observability/observability.sh"
+ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+OBSERVABILITY_SRC="$ROOT/observability/observability.sh"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2
@@ -54,9 +54,9 @@ check_manifest_fixture() {
 	[[ -f $OBSERVABILITY_SRC ]] &&
 		grep -q '^observability_check_manifest()' "$OBSERVABILITY_SRC" ||
 		diagnose 'disk accounting helpers missing (red state)'
-	[[ -f $ROOT/tests/observability/app-paths.tsv ]] ||
+	[[ -f $ROOT/observability/app-paths.tsv ]] ||
 		diagnose 'app-paths.tsv missing (red state)'
-	run observability_check_manifest "$ROOT/tests/observability/app-paths.tsv"
+	run observability_check_manifest "$ROOT/observability/app-paths.tsv"
 	[[ $status -eq 0 ]] ||
 		diagnose "shipped manifest: expected status 0, got $status"
 }

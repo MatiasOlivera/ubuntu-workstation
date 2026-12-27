@@ -7,9 +7,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-COMPOSE_FILE="$REPO_ROOT/tests/observability/apt-cache/compose.apt-cache.yml"
-CACHE_DIR="$REPO_ROOT/tests/observability/apt-cache/apt-cache-data"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+COMPOSE_FILE="$REPO_ROOT/tests/apt-cache/compose.apt-cache.yml"
+CACHE_DIR="$REPO_ROOT/tests/apt-cache/apt-cache-data"
 PORT=3142
 
 mkdir -p "$CACHE_DIR"

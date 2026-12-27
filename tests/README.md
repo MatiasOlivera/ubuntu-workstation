@@ -3,7 +3,7 @@
 The tiers are cumulative: each adds isolation and runs only after the one below
 it is green. `tests/test.sh` (Facade) runs the full static and functional gate
 in Docker; `--vm` runs that gate first, then the Multipass e2e checks. Every
-`*.bats` file under `tests/` runs in the container, not on the host.
+`*.bats` file under `tests/` or `observability/` runs in the container, not on the host.
 
 Development tools are supplied by the root `Dockerfile`, not by the host. Install
 the Dev Containers CLI with `npm install -g @devcontainers/cli`, then use the named

@@ -24,7 +24,7 @@ run_e2e_phase() {
 	fi
 
 	apt_cache_started=0
-	trap '[[ $KEEP -eq 0 ]] && multipass delete -p "$VM_NAME" >/dev/null 2>&1 || true; [[ $KEEP -eq 0 && ${apt_cache_started:-0} -eq 1 ]] && bash "$ROOT/tests/observability/apt-cache/e2e-apt-cache.sh" stop >/dev/null 2>&1 || true' EXIT
+	trap '[[ $KEEP -eq 0 ]] && multipass delete -p "$VM_NAME" >/dev/null 2>&1 || true; [[ $KEEP -eq 0 && ${apt_cache_started:-0} -eq 1 ]] && bash "$ROOT/tests/apt-cache/e2e-apt-cache.sh" stop >/dev/null 2>&1 || true' EXIT
 	vm_start=$SECONDS
 
 	# Observability records are written inside the VM, then copied to the
@@ -42,7 +42,7 @@ run_e2e_phase() {
 	# upstream if the cache container cannot start.
 	apt_cache_host_ip=""
 	if [[ ${E2E_APT_CACHE:-1} -eq 1 ]]; then
-		if apt_cache_host_ip="$(bash "$ROOT/tests/observability/apt-cache/e2e-apt-cache.sh" start 2>/dev/null)"; then
+		if apt_cache_host_ip="$(bash "$ROOT/tests/apt-cache/e2e-apt-cache.sh" start 2>/dev/null)"; then
 			apt_cache_started=1
 		fi
 	fi
@@ -63,7 +63,7 @@ run_e2e_phase() {
 		cloud_init=""
 		launch_args=(--name "$VM_NAME" --cpus 2 --memory 4G --disk 50G)
 		if [[ ${apt_cache_started:-0} -eq 1 ]]; then
-			cloud_init="$(bash "$ROOT/tests/observability/apt-cache/e2e-apt-cache.sh" cloud-init "$apt_cache_host_ip" 2>/dev/null)"
+			cloud_init="$(bash "$ROOT/tests/apt-cache/e2e-apt-cache.sh" cloud-init "$apt_cache_host_ip" 2>/dev/null)"
 		fi
 		if [[ -n $cloud_init ]]; then
 			launch_args+=(--cloud-init "$cloud_init")
@@ -154,11 +154,11 @@ run_e2e_phase() {
 	phase_end "no Go toolchain in VM"
 
 	phase_begin
-	if bash "$ROOT/tests/e2e-observability.sh" install \
+	if bash "$ROOT/observability/e2e-observability.sh" install \
 		multipass exec "$VM_NAME" -- env \
 		CHEZMOI_NAME="Test" CHEZMOI_EMAIL="test@example.com" \
 		OBSERVABILITY_RECORD_DIR="$OBSERVABILITY_VM_RECORD_DIR/install" \
-		OBSERVABILITY_E2E_APP_PATHS=/home/ubuntu/ubuntu-workstation/tests/observability/app-paths.tsv \
+		OBSERVABILITY_E2E_APP_PATHS=/home/ubuntu/ubuntu-workstation/observability/app-paths.tsv \
 		OBSERVABILITY_RUN_ID="$OBSERVABILITY_RUN_ID" OBSERVABILITY_PHASE=install \
 		OBSERVABILITY_COLLECTOR="$OBSERVABILITY_COLLECTOR" OBSERVABILITY_GIT_SHA="$OBSERVABILITY_GIT_SHA" \
 		OBSERVABILITY_GIT_BRANCH="$OBSERVABILITY_GIT_BRANCH" OBSERVABILITY_VM_NAME="$VM_NAME" OBSERVABILITY_IMAGE="$OBSERVABILITY_IMAGE" \
@@ -171,11 +171,11 @@ run_e2e_phase() {
 	phase_end "install phase via CLI in VM"
 
 	phase_begin
-	if bash "$ROOT/tests/e2e-observability.sh" post-install \
+	if bash "$ROOT/observability/e2e-observability.sh" post-install \
 		multipass exec "$VM_NAME" -- env \
 		SKIP_UPGRADE=1 \
 		OBSERVABILITY_RECORD_DIR="$OBSERVABILITY_VM_RECORD_DIR/post-install" \
-		OBSERVABILITY_E2E_APP_PATHS=/home/ubuntu/ubuntu-workstation/tests/observability/app-paths.tsv \
+		OBSERVABILITY_E2E_APP_PATHS=/home/ubuntu/ubuntu-workstation/observability/app-paths.tsv \
 		OBSERVABILITY_RUN_ID="$OBSERVABILITY_RUN_ID" OBSERVABILITY_PHASE=post-install \
 		OBSERVABILITY_COLLECTOR="$OBSERVABILITY_COLLECTOR" OBSERVABILITY_GIT_SHA="$OBSERVABILITY_GIT_SHA" \
 		OBSERVABILITY_GIT_BRANCH="$OBSERVABILITY_GIT_BRANCH" OBSERVABILITY_VM_NAME="$VM_NAME" OBSERVABILITY_IMAGE="$OBSERVABILITY_IMAGE" \
