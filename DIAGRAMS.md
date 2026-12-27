@@ -79,7 +79,7 @@ sequenceDiagram
 | `docs/domain/`         | Component | Flowchart | `docs/domain/README.md#relationships`     |
 | `.`                    | Component | Sequence  | `this file#installation-process`          |
 | `tests/`               | Component | Flowchart | `tests/README.md#test-strategy`           |
-| `tests/observability/` | Container | Flowchart | `tests/observability/README.md#data-flow` |
+| `observability/` | Container | Flowchart | `observability/README.md#data-flow` |
 
 ## Levels not diagrammed
 
