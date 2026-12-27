@@ -27,6 +27,8 @@ type Step struct {
 // Config supplies the typed verbs a phase's steps call and the streams they use.
 type Config struct {
 	Root           string
+	StateDir       string
+	MachineID      string
 	Out            io.Writer
 	ErrOut         io.Writer
 	Env            []string

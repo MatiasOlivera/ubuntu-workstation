@@ -3,21 +3,26 @@ package phase
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	_ "modernc.org/sqlite"
 )
 
 func testConfig(t *testing.T, calls *[]string) (Config, *bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
 	var out, errOut bytes.Buffer
 	c := Config{
-		Root:   t.TempDir(),
-		Out:    &out,
-		ErrOut: &errOut,
+		Root:      t.TempDir(),
+		StateDir:  t.TempDir(),
+		MachineID: "test-machine",
+		Out:       &out,
+		ErrOut:    &errOut,
 		Register: func(_ context.Context, name string) error {
 			*calls = append(*calls, "register:"+name)
 			return nil
@@ -182,5 +187,285 @@ func TestStepRunnerRecordsSpans(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "run.json")); err != nil {
 		t.Errorf("run.json missing: %v", err)
+	}
+}
+
+func TestPhaseProgressResume(t *testing.T) {
+	tests := []struct {
+		name string
+		run  func(t *testing.T)
+	}{
+		{
+			name: "fresh install runs all steps and report",
+			run: func(t *testing.T) {
+				var ran []string
+				c, _, _ := testConfig(t, &ran)
+				steps := []Step{
+					{Label: "step_a", Run: func(context.Context) error { ran = append(ran, "step_a"); return nil }},
+					{Label: "report", Run: func(context.Context) error { ran = append(ran, "report"); return nil }},
+				}
+				if code := Run(t.Context(), "install", c, steps); code != 0 {
+					t.Fatalf("exit = %d, want 0", code)
+				}
+				want := []string{"step_a", "report"}
+				if !reflect.DeepEqual(ran, want) {
+					t.Errorf("ran = %v, want %v", ran, want)
+				}
+			},
+		},
+		{
+			name: "resume after failure skips succeeded steps and retries failed",
+			run: func(t *testing.T) {
+				stateDir := t.TempDir()
+				failB := true
+				var ran1 []string
+				c1, _, _ := testConfig(t, &ran1)
+				c1.StateDir = stateDir
+				mkSteps := func(ran *[]string) []Step {
+					return []Step{
+						{Label: "step_a", Run: func(context.Context) error { *ran = append(*ran, "step_a"); return nil }},
+						{Label: "step_b", Run: func(context.Context) error {
+							*ran = append(*ran, "step_b")
+							if failB {
+								return errors.New("boom")
+							}
+							return nil
+						}},
+						{Label: "step_c", Run: func(context.Context) error { *ran = append(*ran, "step_c"); return nil }},
+						{Label: "report", Run: func(context.Context) error { *ran = append(*ran, "report"); return nil }},
+					}
+				}
+				if code := Run(t.Context(), "install", c1, mkSteps(&ran1)); code != 1 {
+					t.Fatalf("run 1 exit = %d, want 1", code)
+				}
+
+				failB = false
+				var ran2 []string
+				c2, _, _ := testConfig(t, &ran2)
+				c2.StateDir = stateDir
+				if code := Run(t.Context(), "install", c2, mkSteps(&ran2)); code != 0 {
+					t.Fatalf("run 2 exit = %d, want 0", code)
+				}
+				want := []string{"step_b", "report"}
+				if !reflect.DeepEqual(ran2, want) {
+					t.Errorf("run 2 ran = %v, want %v", ran2, want)
+				}
+			},
+		},
+		{
+			name: "converged rerun skips completed work but runs report and register_flathub",
+			run: func(t *testing.T) {
+				t.Setenv("FLATHUB_AVAILABLE", "")
+				stateDir := t.TempDir()
+				mkSteps := func(ran *[]string, c Config) []Step {
+					return []Step{
+						c.flathubStep(),
+						{Label: "step_a", Run: func(context.Context) error { *ran = append(*ran, "step_a"); return nil }},
+						{Label: "report", Run: func(context.Context) error { *ran = append(*ran, "report"); return nil }},
+					}
+				}
+				var ran1 []string
+				c1, _, _ := testConfig(t, &ran1)
+				c1.StateDir = stateDir
+				if code := Run(t.Context(), "install", c1, mkSteps(&ran1, c1)); code != 0 {
+					t.Fatalf("run 1 exit = %d", code)
+				}
+
+				t.Setenv("FLATHUB_AVAILABLE", "")
+				var ran2 []string
+				c2, out2, _ := testConfig(t, &ran2)
+				c2.StateDir = stateDir
+				if code := Run(t.Context(), "install", c2, mkSteps(&ran2, c2)); code != 0 {
+					t.Fatalf("run 2 exit = %d", code)
+				}
+				want := []string{"register:flathub", "report"}
+				if !reflect.DeepEqual(ran2, want) {
+					t.Errorf("run 2 ran = %v, want %v", ran2, want)
+				}
+				if got := os.Getenv("FLATHUB_AVAILABLE"); got != "1" {
+					t.Errorf("FLATHUB_AVAILABLE = %q, want 1", got)
+				}
+				if !strings.Contains(out2.String(), "step_a") {
+					t.Errorf("timing output missing skipped step_a: %q", out2.String())
+				}
+			},
+		},
+		{
+			name: "machine ID change invalidates prior progress",
+			run: func(t *testing.T) {
+				t.Setenv("XDG_STATE_HOME", t.TempDir())
+				var ran1 []string
+				c1, _, _ := testConfig(t, &ran1)
+				c1.StateDir = ""
+				c1.MachineID = "machine-one"
+				steps1 := []Step{
+					{Label: "step_a", Run: func(context.Context) error { ran1 = append(ran1, "step_a"); return nil }},
+				}
+				if code := Run(t.Context(), "install", c1, steps1); code != 0 {
+					t.Fatalf("run 1 exit = %d", code)
+				}
+
+				var ran2 []string
+				c2, _, _ := testConfig(t, &ran2)
+				c2.StateDir = ""
+				c2.MachineID = "machine-two"
+				steps2 := []Step{
+					{Label: "step_a", Run: func(context.Context) error { ran2 = append(ran2, "step_a"); return nil }},
+				}
+				if code := Run(t.Context(), "install", c2, steps2); code != 0 {
+					t.Fatalf("run 2 exit = %d", code)
+				}
+				if !reflect.DeepEqual(ran2, []string{"step_a"}) {
+					t.Errorf("run 2 ran = %v, want [step_a]", ran2)
+				}
+			},
+		},
+		{
+			name: "UW_RESET_STEPS=1 forces full rerun without erasing history",
+			run: func(t *testing.T) {
+				stateDir := t.TempDir()
+				var ran1 []string
+				c1, _, _ := testConfig(t, &ran1)
+				c1.StateDir = stateDir
+				if code := Run(t.Context(), "install", c1, []Step{
+					{Label: "step_a", Run: func(context.Context) error { ran1 = append(ran1, "step_a"); return nil }},
+				}); code != 0 {
+					t.Fatalf("run 1 exit = %d", code)
+				}
+
+				t.Setenv("UW_RESET_STEPS", "1")
+				var ran2 []string
+				c2, _, _ := testConfig(t, &ran2)
+				c2.StateDir = stateDir
+				if code := Run(t.Context(), "install", c2, []Step{
+					{Label: "step_a", Run: func(context.Context) error { ran2 = append(ran2, "step_a"); return nil }},
+				}); code != 0 {
+					t.Fatalf("run 2 exit = %d", code)
+				}
+				if !reflect.DeepEqual(ran2, []string{"step_a"}) {
+					t.Errorf("run 2 ran = %v, want [step_a]", ran2)
+				}
+
+				db, err := sql.Open("sqlite", filepath.Join(stateDir, "state.db"))
+				if err != nil {
+					t.Fatalf("open db: %v", err)
+				}
+				defer func() { _ = db.Close() }()
+				var runs int
+				if err := db.QueryRow(`SELECT COUNT(DISTINCT run_id) FROM phase_run`).Scan(&runs); err != nil {
+					t.Fatalf("count runs: %v", err)
+				}
+				if runs != 2 {
+					t.Errorf("distinct runs = %d, want 2", runs)
+				}
+			},
+		},
+		{
+			name: "advisory failure is not recorded as complete",
+			run: func(t *testing.T) {
+				stateDir := t.TempDir()
+				failAdv := true
+				var ran1 []string
+				c1, _, _ := testConfig(t, &ran1)
+				c1.StateDir = stateDir
+				mkSteps := func(ran *[]string) []Step {
+					return []Step{
+						{Label: "adv", Advisory: true, Run: func(context.Context) error {
+							*ran = append(*ran, "adv")
+							if failAdv {
+								return errors.New("adv err")
+							}
+							return nil
+						}},
+					}
+				}
+				if code := Run(t.Context(), "install", c1, mkSteps(&ran1)); code != 0 {
+					t.Fatalf("run 1 exit = %d, want 0", code)
+				}
+
+				failAdv = false
+				var ran2 []string
+				c2, _, _ := testConfig(t, &ran2)
+				c2.StateDir = stateDir
+				if code := Run(t.Context(), "install", c2, mkSteps(&ran2)); code != 0 {
+					t.Fatalf("run 2 exit = %d, want 0", code)
+				}
+				if !reflect.DeepEqual(ran2, []string{"adv"}) {
+					t.Errorf("run 2 ran = %v, want [adv]", ran2)
+				}
+			},
+		},
+		{
+			name: "storage unavailable warns and continues without failing step",
+			run: func(t *testing.T) {
+				blocker := filepath.Join(t.TempDir(), "not-a-dir")
+				if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				var ran []string
+				c, _, errOut := testConfig(t, &ran)
+				c.StateDir = blocker
+				if code := Run(t.Context(), "install", c, []Step{
+					{Label: "step_a", Run: func(context.Context) error { ran = append(ran, "step_a"); return nil }},
+				}); code != 0 {
+					t.Fatalf("exit = %d, want 0", code)
+				}
+				if !reflect.DeepEqual(ran, []string{"step_a"}) {
+					t.Errorf("ran = %v, want [step_a]", ran)
+				}
+				if errOut.Len() == 0 {
+					t.Errorf("expected diagnostic warning on ErrOut, got empty")
+				}
+			},
+		},
+		{
+			name: "distinct run_id and per-step outcomes persisted in 4-table schema",
+			run: func(t *testing.T) {
+				stateDir := t.TempDir()
+				var ran1 []string
+				c1, _, _ := testConfig(t, &ran1)
+				c1.StateDir = stateDir
+				steps := []Step{
+					{Label: "step_a", Run: func(context.Context) error { return nil }},
+				}
+				if code := Run(t.Context(), "install", c1, steps); code != 0 {
+					t.Fatalf("run 1 exit = %d", code)
+				}
+				if code := Run(t.Context(), "install", c1, steps); code != 0 {
+					t.Fatalf("run 2 exit = %d", code)
+				}
+
+				db, err := sql.Open("sqlite", filepath.Join(stateDir, "state.db"))
+				if err != nil {
+					t.Fatalf("open db: %v", err)
+				}
+				defer func() { _ = db.Close() }()
+
+				var phases, stepRows, runs, okResults, skippedResults int
+				if err := db.QueryRow(`SELECT COUNT(*) FROM phase`).Scan(&phases); err != nil {
+					t.Fatalf("query phase: %v", err)
+				}
+				if err := db.QueryRow(`SELECT COUNT(*) FROM step`).Scan(&stepRows); err != nil {
+					t.Fatalf("query step: %v", err)
+				}
+				if err := db.QueryRow(`SELECT COUNT(DISTINCT run_id) FROM phase_run`).Scan(&runs); err != nil {
+					t.Fatalf("query phase_run: %v", err)
+				}
+				if err := db.QueryRow(`SELECT COUNT(*) FROM step_result WHERE status = 'ok'`).Scan(&okResults); err != nil {
+					t.Fatalf("query ok step_result: %v", err)
+				}
+				if err := db.QueryRow(`SELECT COUNT(*) FROM step_result WHERE status = 'skipped'`).Scan(&skippedResults); err != nil {
+					t.Fatalf("query skipped step_result: %v", err)
+				}
+				if phases != 1 || stepRows != 1 || runs != 2 || okResults != 1 || skippedResults != 1 {
+					t.Errorf("counts = (phases=%d, steps=%d, runs=%d, ok=%d, skipped=%d), want (1, 1, 2, 1, 1)",
+						phases, stepRows, runs, okResults, skippedResults)
+				}
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, tc.run)
 	}
 }
