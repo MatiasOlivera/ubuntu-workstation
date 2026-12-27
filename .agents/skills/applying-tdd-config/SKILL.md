@@ -10,13 +10,13 @@ repo's checks: no methodology is copied and no runner command is hard-coded.
 
 ## When to use
 
-- Implementing a behavior change in `provision/` or `dotfiles/`.
+- Implementing a behavior change in `workstation/` or `dotfiles/`.
 - Adding or extending a contract check, or reviewing whether a change followed the tests-first loop.
 
 ## Instructions
 
-1. Red: write or extend the failing contract check — `tests/test.sh`, or the scoped `tests/setup/<area>/<name>-test.sh` for a single script — before or with the script change. Confirm it fails because the contract is absent, not because of syntax, a missing import, or a broken harness. A check that cannot run is not red.
-2. Green: make the smallest script or config change that passes the check. Never weaken, delete, or skip the check to get there.
+1. Red: write or extend the failing check — `tests/test.sh`, or a scoped Go or shell check for the changed component — before or with the change. Confirm it fails because the behavior is absent, not because of syntax, a missing import, or a broken harness. A check that cannot run is not red.
+2. Green: make the smallest Go, script or config change that passes the check. Never weaken, delete, or skip the check to get there.
 3. Refactor only while green; rerun the same check after each change and keep it passing.
 4. Treat the contract suite as the behavior (outer) loop and one scoped check as the inner loop; prefer the lowest-level check that proves the behavior.
 5. Resolve every "run the tests" step through the `run-tests` skill, including the full gate before the first local review.

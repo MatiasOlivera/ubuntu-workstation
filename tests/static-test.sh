@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# static-test.sh — static/functional check phase (extracted from test.sh).
+# Defines run_static_checks(); called by test.sh after sourcing.
+
+run_static_checks() {
+	printf 'versions: bash=%s bats=%s shellcheck=%s\n' \
+		"$BASH_VERSION" \
+		"$(command -v bats >/dev/null 2>&1 && bats --version 2>/dev/null | head -n 1 || echo missing)" \
+		"$(command -v shellcheck >/dev/null 2>&1 && shellcheck --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || echo missing)"
+
+	mapfile -t ALL_SCRIPTS < <(find "$ROOT/observability" -name '*.sh' | sort)
+
+	# 1. syntax: bash -n over every shell instrumentation script
+	for f in "${ALL_SCRIPTS[@]}"; do
+		if bash -n "$f"; then
+			pass "bash -n $f"
+		else
+			fail "bash -n $f"
+		fi
+	done
+
+	# 2. shellcheck is declared: a missing tool must fail, never turn into a skip.
+	# SC1091 (can't follow $VAR sources) excluded: only fixed local sources remain.
+	if command -v shellcheck >/dev/null 2>&1 && shellcheck -e SC1091 "${ALL_SCRIPTS[@]}"; then
+		pass "shellcheck"
+	else
+		fail "shellcheck (shellcheck required)"
+	fi
+
+	# 3. Go unit tests: pinned toolchain, offline, no host mutation.
+	if bash "$ROOT/tests/go-test.sh"; then
+		pass "go test ./..."
+	else
+		fail "go test ./..."
+	fi
+
+	# 4. functional tests: every *.bats under tests/ must pass.
+	# Stubs included: tests must mock secrets/network (never touch the real thing).
+	if ! command -v bats >/dev/null 2>&1; then
+		fail "bats not installed (install bats or run: docker compose -f tests/compose.yml run --rm test)"
+	else
+		mapfile -t FUNCTIONAL_TESTS < <(
+			find "$ROOT/tests" "$ROOT/observability" -name '*.bats' -not -path "$ROOT/.git/*" | sort
+		)
+		if [[ ${#FUNCTIONAL_TESTS[@]} -eq 0 ]]; then
+			fail "no functional tests found under $ROOT/tests or $ROOT/observability"
+		else
+			for f in "${FUNCTIONAL_TESTS[@]}"; do
+				if bats "$f"; then
+					pass "functional $f"
+				else
+					fail "functional $f"
+				fi
+			done
+		fi
+	fi
+}

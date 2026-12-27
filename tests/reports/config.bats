@@ -1,12 +1,14 @@
 #!/usr/bin/env bats
-# config.bats — hermetic tests for the read-only configuration report.
-# External commands are stubbed; setup libraries are sourced only to define the
-# status functions, never to apply configuration.
+# config.bats — hermetic tests for the read-only configuration report via `uw report`.
+# External commands are stubbed; never applies configuration.
 
 bats_require_minimum_version 1.5.0
 
 ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-SRC="$ROOT/reports/config.sh"
+
+setup_file() {
+	(cd "$ROOT/workstation" && GOPROXY=off GOSUMDB=off go build -buildvcs=false -o "$BATS_FILE_TMPDIR/uw" ./cmd/uw)
+}
 
 setup() {
 	T="$(mktemp -d)"
@@ -43,8 +45,9 @@ run_config() {
 		GSETTINGS_VALUE="${GSETTINGS_VALUE:-}" \
 		SYSTEMCTL_VALUE="${SYSTEMCTL_VALUE:-}" \
 		run --separate-stderr env PATH="$T/bin:$T/sysbin" HOME="$T/home" \
-		XDG_RUNTIME_DIR="$T/runtime" UW_REPORT_RESULTS="$T/results" bash "$SRC"
-	printf '%s\n' "$output" > "$T/out"
+		XDG_RUNTIME_DIR="$T/runtime" "$BATS_FILE_TMPDIR/uw" report
+	printf '%s\n' "$output" > "$T/full"
+	awk '/^\| Config \|/{p=1} /^\| Area \|/{p=0} p' "$T/full" > "$T/out"
 }
 
 row() {
@@ -102,16 +105,16 @@ row() {
 	! grep -q 'apply' "$CHEZMOI_CALLS"
 }
 
-@test 'manual and advisory items are listed but not scored' {
+@test 'credential-sync is listed as informational and manual guidance stays in its document' {
 	run_config
 	[[ $status -eq 0 ]] || exit 1
 	grep -q 'credential-sync' "$T/out"
-	grep -q 'manual-steps' "$T/out"
-	grep -Eq $'^config\t[0-9]+\t[0-9]+\t[0-9]+\t2\t.*$' "$T/results"
+	! grep -q 'manual-steps' "$T/out"
+	grep -Eq '^\| Configuration \| [0-9]+ \| [0-9]+ \| [0-9]+ \| [0-9]+ \|$' "$T/full"
 }
 
 @test 'the report works with no results file and still exits zero' {
-	run --separate-stderr env PATH="$T/bin:$T/sysbin" bash "$SRC"
+	run --separate-stderr env PATH="$T/bin:$T/sysbin" "$BATS_FILE_TMPDIR/uw" report
 	[[ $status -eq 0 ]]
 	grep -q '^| dotfiles |' <<< "$output"
 }

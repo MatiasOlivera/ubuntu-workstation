@@ -1,6 +1,6 @@
 # Test suite
 
-Tests cover this repository's Bash setup and release scripts. `tests/test.sh` automatically runs every `*.bats` file under `tests/` with bats.
+Tests cover this repository's Go setup, release scripts and e2e assets. `tests/test.sh` automatically runs every `*.bats` file under `tests/` and `observability/` with bats.
 
 ## Architecture
 
@@ -9,7 +9,7 @@ Tests cover this repository's Bash setup and release scripts. `tests/test.sh` au
 ## Conventions
 
 - Keep `*.bats` checks self-contained and deterministic. Stub external commands and network clients; do not depend on live package, release, or download servers. Unexpected external requests should fail.
-- Put writable state such as `HOME`, `TMPDIR`, and install prefixes in per-test temporary directories. Tests must not run system-mutating setup scripts on the host.
+- Put writable state such as `HOME`, `TMPDIR`, and install prefixes in per-test temporary directories. Tests must not run system-mutating `uw` commands on the host.
 - Name each case as a short behavior description in its `@test` title; do not add a comment above the case. Put fixture setup in `setup()` and cleanup in `teardown()` — never an `EXIT` trap, which would override bats' own.
 - Assert observable behavior, including status, output, files, and external-command calls. Avoid coupling assertions to private helper names.
 - `tests/docker/chezmoi-ignore-check.sh` is container-only: it is not auto-discovered by `test.sh`, needs the pinned `chezmoi` from the root `Dockerfile`, and fails loud with a Docker hint when invoked without it.
@@ -17,11 +17,10 @@ Tests cover this repository's Bash setup and release scripts. `tests/test.sh` au
 ## Commands
 
 The declared environment is the root `Dockerfile`; run checks through the dev
-container or Compose. Run checks only on trusted checkouts: `tests/test.sh`,
-`reports/report.sh`, `reports/versions.sh` and `reports/config.sh` source
-library scripts. `tests/test.sh` runs its full static and functional gate in
+container or Compose. Run checks only on trusted checkouts: `tests/test.sh`
+sources library scripts under `observability`.
+`tests/test.sh` runs its full static and functional gate in
 Compose; `--vm` runs that gate before entering the Multipass VM. The e2e path
 needs host tooling declared in `tests/README.md`; tests themselves run in
-Docker or the VM, not on the host. `bash -n`, shellcheck, the grep-based
-contract checks and `reports/gaps.sh` do not execute repo code and are
-host-safe on any checkout.
+Docker or the VM, not on the host. `bash -n`, shellcheck and the grep-based
+contract checks do not execute repo code and are host-safe on any checkout.

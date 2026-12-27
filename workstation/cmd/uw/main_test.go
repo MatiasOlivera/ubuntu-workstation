@@ -5,42 +5,55 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/capability"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/command"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/task"
 )
 
-func cliAt(t *testing.T) (exe, provisionDir string) {
+func cliAt(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
-	provisionDir = filepath.Join(dir, "provision")
-	if err := os.Mkdir(provisionDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	return filepath.Join(dir, "uw"), provisionDir
+	return filepath.Join(t.TempDir(), "uw")
 }
 
-func writePhase(t *testing.T, provisionDir, name, body string) {
-	t.Helper()
-	path := filepath.Join(provisionDir, name+".sh")
-	if err := os.WriteFile(path, []byte("#!/usr/bin/env bash\n"+body), 0o755); err != nil {
-		t.Fatal(err)
+func manifestFS(files map[string]string) fstest.MapFS {
+	fsys := fstest.MapFS{}
+	for name, content := range files {
+		fsys[name] = &fstest.MapFile{Data: []byte(content)}
 	}
+	return fsys
 }
 
 func invoke(args []string, exe, stdin string) (code int, stdout, stderr string) {
+	return invokeWith(args, exe, stdin, nil)
+}
+
+func invokeWith(args []string, exe, stdin string, setup func(*command.Context)) (code int, stdout, stderr string) {
 	var out, errOut bytes.Buffer
-	code = run(args, exe, strings.NewReader(stdin), &out, &errOut)
+	c := command.Context{
+		Exe:    exe,
+		Stdin:  strings.NewReader(stdin),
+		Stdout: &out,
+		Stderr: &errOut,
+	}
+	if setup != nil {
+		setup(&c)
+	}
+	code = command.Dispatch(context.Background(), c, args)
 	return code, out.String(), errOut.String()
 }
 
 func TestHelpListsCommands(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 
 	code, stdout, stderr := invoke([]string{"help"}, exe, "")
 	if code != 0 {
@@ -49,15 +62,34 @@ func TestHelpListsCommands(t *testing.T) {
 	if stderr != "" {
 		t.Errorf("help stderr = %q, want empty", stderr)
 	}
-	for _, command := range []string{"install", "post-install", "help"} {
+	for _, command := range []string{"install", "post-install", "register", "package install", "task apply", "task guard", "report", "gaps", "help"} {
 		if !strings.Contains(stdout, command) {
 			t.Errorf("help output missing %q: %q", command, stdout)
 		}
 	}
 }
 
+func TestGapsCommand(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("PATH", t.TempDir())
+	exe := cliAt(t)
+
+	code, stdout, stderr := invoke([]string{"gaps"}, exe, "")
+	if code != 0 || stderr != "" {
+		t.Fatalf("gaps exit = %d, stderr = %q, want 0 and empty", code, stderr)
+	}
+	for _, section := range []string{"\napt\n", "\nsnap\n", "\nflatpak\n", "\nAppImage\n"} {
+		if !strings.Contains(stdout, section) {
+			t.Errorf("gaps output missing %q: %q", section, stdout)
+		}
+	}
+	if count := strings.Count(stdout, "none\n"); count != 4 {
+		t.Errorf("gaps none sections = %d, want 4: %q", count, stdout)
+	}
+}
+
 func TestMissingAndUnknownCommandsFailWithUsage(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 
 	cases := []struct {
 		name string
@@ -83,57 +115,39 @@ func TestMissingAndUnknownCommandsFailWithUsage(t *testing.T) {
 	}
 }
 
-func TestPhaseDoesNotUseBashFromPATH(t *testing.T) {
-	exe, provisionDir := cliAt(t)
-	writePhase(t, provisionDir, "install", "printf 'real-shell'\n")
-
-	binDir := t.TempDir()
-	marker := filepath.Join(t.TempDir(), "hijacked")
-	fakeBash := []byte("#!/bin/bash\nprintf hijacked > \"$HIJACK_MARKER\"\n")
-	if err := os.WriteFile(filepath.Join(binDir, "bash"), fakeBash, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", binDir)
-	t.Setenv("HIJACK_MARKER", marker)
-
-	code, stdout, _ := invoke([]string{"install"}, exe, "")
-	if code != 0 {
-		t.Fatalf("exit = %d, want 0", code)
-	}
-	if stdout != "real-shell" {
-		t.Errorf("stdout = %q, want real-shell", stdout)
-	}
-	if _, err := os.Stat(marker); err == nil {
-		t.Error("fake bash from PATH was used")
+func TestPhaseUsesInjectedRunner(t *testing.T) {
+	exe := cliAt(t)
+	code, stdout, _ := invokeWith([]string{"install"}, exe, "", func(c *command.Context) {
+		c.ManifestFS = fstest.MapFS{}
+		c.RunPhase = func(_ context.Context, phase string) int {
+			_, _ = fmt.Fprintln(c.Stdout, phase)
+			return 0
+		}
+	})
+	if code != 0 || stdout != "install\n" {
+		t.Fatalf("exit=%d stdout=%q", code, stdout)
 	}
 }
 
-func TestPhasesForwardArgsEnvironmentAndStreams(t *testing.T) {
-	exe, provisionDir := cliAt(t)
+func TestPhasesForwardEnvironmentAndStreams(t *testing.T) {
+	exe := cliAt(t)
 	t.Setenv("CLI_TEST_VALUE", "from-test")
 
-	body := `printf 'phase:__PHASE__\n'
-printf 'args:%s\n' "$*"
-printf 'env:%s\n' "${CLI_TEST_VALUE:-}"
-cat
-`
 	for _, phase := range []string{"install", "post-install"} {
 		t.Run(phase, func(t *testing.T) {
-			writePhase(t, provisionDir, phase, strings.ReplaceAll(body, "__PHASE__", phase))
-
-			code, stdout, stderr := invoke([]string{phase, "one", "two"}, exe, "stdin-data\n")
-			if code != 0 {
-				t.Fatalf("exit = %d, want 0", code)
+			code, stdout, stderr := invokeWith([]string{phase, "one", "two"}, exe, "stdin-data\n", func(c *command.Context) {
+				c.ManifestFS = fstest.MapFS{}
+				c.RunPhase = func(_ context.Context, name string) int {
+					_, _ = fmt.Fprintf(c.Stdout, "phase:%s\nenv:%s\n", name, os.Getenv("CLI_TEST_VALUE"))
+					data, _ := io.ReadAll(c.Stdin)
+					_, _ = fmt.Fprintf(c.Stdout, "stdin:%s", data)
+					return 0
+				}
+			})
+			if code != 0 || stderr != "" {
+				t.Fatalf("exit=%d stderr=%q", code, stderr)
 			}
-			if stderr != "" {
-				t.Errorf("stderr = %q, want empty", stderr)
-			}
-			for _, want := range []string{
-				"phase:" + phase,
-				"args:one two",
-				"env:from-test",
-				"stdin-data",
-			} {
+			for _, want := range []string{"phase:" + phase, "env:from-test", "stdin:stdin-data"} {
 				if !strings.Contains(stdout, want) {
 					t.Errorf("stdout = %q, missing %q", stdout, want)
 				}
@@ -142,68 +156,25 @@ cat
 	}
 }
 
-func TestPhaseRunsWithoutExecutableBit(t *testing.T) {
-	exe, provisionDir := cliAt(t)
-	path := filepath.Join(provisionDir, "install.sh")
-	if err := os.WriteFile(path, []byte("printf 'no-exec-bit'\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	code, stdout, stderr := invoke([]string{"install"}, exe, "")
-	if code != 0 {
-		t.Fatalf("exit = %d, want 0; stderr = %q", code, stderr)
-	}
-	if stdout != "no-exec-bit" {
-		t.Errorf("stdout = %q, want no-exec-bit", stdout)
-	}
-}
-
-func TestPhaseKilledBySignalReturnsFailureStatus(t *testing.T) {
-	exe, provisionDir := cliAt(t)
-	writePhase(t, provisionDir, "install", "kill -TERM $$\n")
-
-	code, _, stderr := invoke([]string{"install"}, exe, "")
-	if code != 1 {
-		t.Fatalf("exit = %d, want 1; stderr = %q", code, stderr)
-	}
-}
-
 func TestPhaseExitStatusIsForwarded(t *testing.T) {
-	exe, provisionDir := cliAt(t)
-	writePhase(t, provisionDir, "install", "exit 7\n")
-
-	code, _, _ := invoke([]string{"install"}, exe, "")
+	exe := cliAt(t)
+	code, _, _ := invokeWith([]string{"install"}, exe, "", func(c *command.Context) {
+		c.ManifestFS = fstest.MapFS{}
+		c.RunPhase = func(context.Context, string) int { return 7 }
+	})
 	if code != 7 {
 		t.Fatalf("exit = %d, want 7", code)
 	}
 }
 
-func TestMissingPhaseReportsItsPath(t *testing.T) {
-	exe, provisionDir := cliAt(t)
-	expected := filepath.Join(provisionDir, "install.sh")
-
-	code, stdout, stderr := invoke([]string{"install"}, exe, "")
-	if code != 1 {
-		t.Fatalf("exit = %d, want 1", code)
-	}
-	if stdout != "" {
-		t.Errorf("stdout = %q, want empty", stdout)
-	}
-	if !strings.Contains(stderr, expected) {
-		t.Errorf("stderr = %q, want path %q", stderr, expected)
-	}
-}
-
 func TestArtifactResolveReportsTheSelectionWithoutInstalling(t *testing.T) {
-	exe, provisionDir := cliAt(t)
+	exe := cliAt(t)
 	path := filepath.Join(t.TempDir(), "release.json")
 	const digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	raw := `{"tag_name":"bun-v9.9.9","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip","digest":"sha256:` + digest + `"}]}`
-	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	writePhase(t, provisionDir, "install", "printf installed\n")
-
 	code, stdout, stderr := invoke([]string{"artifact", "resolve", path, "bun-linux-x64.zip"}, exe, "")
 	if code != 0 {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
@@ -219,9 +190,9 @@ func TestArtifactResolveReportsTheSelectionWithoutInstalling(t *testing.T) {
 }
 
 func TestArtifactResolveFailsClosedOnMalformedMetadata(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 	path := filepath.Join(t.TempDir(), "release.json")
-	if err := os.WriteFile(path, []byte("not json"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -237,27 +208,12 @@ func TestArtifactResolveFailsClosedOnMalformedMetadata(t *testing.T) {
 	}
 }
 
-func TestCmdDelegatesThroughTheCommandLayer(t *testing.T) {
-	raw, err := os.ReadFile("main.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(raw), "internal/command") {
-		t.Error("cmd does not import the command layer")
-	}
-	for _, domain := range []string{"internal/app", "internal/artifact", "internal/resolve", "internal/metadata"} {
-		if strings.Contains(string(raw), domain) {
-			t.Errorf("cmd imports domain package %s", domain)
-		}
-	}
-}
-
 const testDigest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 func writeMetadata(t *testing.T, releaseJSON string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "release.json")
-	if err := os.WriteFile(path, []byte(releaseJSON), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(releaseJSON), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return path
@@ -291,7 +247,7 @@ func TestV2InstallFetchesInParallelThenInstallsAndRunsTask(t *testing.T) {
 	artifactBytes := []byte("verified artifact bytes")
 	sum := sha256.Sum256(artifactBytes)
 	digest := hex.EncodeToString(sum[:])
-	meta := writeMetadata(t, fmt.Sprintf(`{"tag_name":"bun-v9.9.9","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip"},{"name":"SHASUMS256.txt","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/SHASUMS256.txt"}]}`))
+	meta := writeMetadata(t, `{"tag_name":"bun-v9.9.9","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip"},{"name":"SHASUMS256.txt","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/SHASUMS256.txt"}]}`)
 	started := make(chan string, 2)
 	release := make(chan struct{})
 	c := command.Context{Exe: "uw", Fetch: func(_ context.Context, url string) ([]byte, error) {
@@ -330,7 +286,7 @@ func TestV2InstallFetchesInParallelThenInstallsAndRunsTask(t *testing.T) {
 	if got.code != 0 {
 		t.Fatalf("exit = %d, stderr = %q", got.code, got.stderr)
 	}
-	installed, err := os.ReadFile(location)
+	installed, err := os.ReadFile(filepath.Clean(location))
 	if err != nil {
 		t.Fatalf("artifact not installed: %v", err)
 	}
@@ -360,28 +316,19 @@ func TestV2InstallRejectsTamperedArtifact(t *testing.T) {
 	}
 }
 
-func writeScriptAt(t *testing.T, path, body string) {
+func logInstall(t *testing.T, path, line string) error {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
+	entry, err := os.OpenFile(filepath.Clean(path), os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o600)
+	if err != nil {
+		return err
 	}
-	if err := os.WriteFile(path, []byte("#!/usr/bin/env bash\n"+body), 0o755); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func writeDataAt(t *testing.T, path, body string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	defer func() { _ = entry.Close() }()
+	_, err = fmt.Fprintln(entry, line)
+	return err
 }
 
 func TestHelpListsDependencyCommand(t *testing.T) {
-	exe, _ := cliAt(t)
+	exe := cliAt(t)
 
 	code, stdout, stderr := invoke([]string{"help"}, exe, "")
 	if code != 0 || stderr != "" {
@@ -393,19 +340,27 @@ func TestHelpListsDependencyCommand(t *testing.T) {
 }
 
 func TestDependencyInstallRunsLeavesInGraphOrder(t *testing.T) {
-	exe, provisionDir := cliAt(t)
+	exe := cliAt(t)
 	log := filepath.Join(t.TempDir(), "order")
-	writeScriptAt(t, filepath.Join(provisionDir, "package", "unzip", "unzip.sh"), "printf 'unzip\\n' >> "+log+"\n")
-	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs", "obs.sh"), "printf 'obs\\n' >> "+log+"\n")
-	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "obs-plugins.sh"), "printf 'plugins\\n' >> "+log+"\n")
-	writeDataAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "dependencies.json"),
-		`{"dependsOn":{"package":["unzip"],"application":["obs"]}}`)
+	fsys := manifestFS(map[string]string{
+		"data/application/obs-plugins/dependencies.json": `{"dependsOn":{"package":["unzip"],"application":["obs"]}}`,
+		"data/application/obs/report.tsv":                "",
+	})
 
-	code, _, stderr := invoke([]string{"dependency", "install"}, exe, "")
+	code, _, stderr := invokeWith([]string{"dependency", "install"}, exe, "", func(c *command.Context) {
+		c.ManifestFS = fsys
+		c.Install = func(_ context.Context, name string) error { return logInstall(t, log, name) }
+		c.InstallApp = func(_ context.Context, name string) error {
+			if name == "obs-plugins" {
+				return logInstall(t, log, "plugins")
+			}
+			return logInstall(t, log, name)
+		}
+	})
 	if code != 0 {
 		t.Fatalf("dependency install exit = %d, stderr = %q", code, stderr)
 	}
-	got, err := os.ReadFile(log)
+	got, err := os.ReadFile(filepath.Clean(log))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -415,24 +370,47 @@ func TestDependencyInstallRunsLeavesInGraphOrder(t *testing.T) {
 }
 
 func TestDependencyInstallRegistersRepositoryBeforeApplication(t *testing.T) {
-	exe, provisionDir := cliAt(t)
+	exe := cliAt(t)
 	log := filepath.Join(t.TempDir(), "order")
-	writeScriptAt(t, filepath.Join(provisionDir, "application", "flatpak", "flatpak.sh"), "printf 'flatpak:%s\\n' \"$1\" >> "+log+"\n")
-	writeScriptAt(t, filepath.Join(provisionDir, "repository", "flathub", "flathub.sh"), "printf 'flathub:%s\\n' \"$1\" >> "+log+"\n")
-	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs", "obs.sh"), "printf 'obs:%s\\n' \"$1\" >> "+log+"\n")
-	writeScriptAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "obs-plugins.sh"), "printf 'plugins:%s\\n' \"$1\" >> "+log+"\n")
-	writeDataAt(t, filepath.Join(provisionDir, "repository", "flathub", "dependencies.json"),
-		`{"dependsOn":{"application":["flatpak"]}}`)
-	writeDataAt(t, filepath.Join(provisionDir, "application", "obs", "dependencies.json"),
-		`{"dependsOn":{"repository":["flathub"]}}`)
-	writeDataAt(t, filepath.Join(provisionDir, "application", "obs-plugins", "dependencies.json"),
-		`{"dependsOn":{"application":["obs"]}}`)
+	fsys := manifestFS(map[string]string{
+		"data/repository/flathub/dependencies.json":      `{"dependsOn":{"application":["flatpak"]}}`,
+		"data/application/obs/dependencies.json":         `{"dependsOn":{"repository":["flathub"]}}`,
+		"data/application/obs-plugins/dependencies.json": `{"dependsOn":{"application":["obs"]}}`,
+		"data/application/flatpak/report.tsv":            "",
+	})
 
-	code, _, stderr := invoke([]string{"dependency", "install"}, exe, "")
+	register := func(ctx context.Context, name string) error {
+		if name != "flathub" {
+			return fmt.Errorf("unexpected repository %s", name)
+		}
+		entry, err := os.OpenFile(filepath.Clean(log), os.O_APPEND|os.O_WRONLY, 0o600)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = entry.Close() }()
+		_, err = fmt.Fprintln(entry, "flathub:register")
+		return err
+	}
+	code, _, stderr := invokeWith([]string{"dependency", "install"}, exe, "", func(c *command.Context) {
+		c.ManifestFS = fsys
+		c.Register = register
+		c.InstallApp = func(_ context.Context, name string) error {
+			if name == "obs-plugins" {
+				name = "plugins"
+			}
+			entry, err := os.OpenFile(filepath.Clean(log), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = entry.Close() }()
+			_, err = fmt.Fprintf(entry, "%s:install\n", name)
+			return err
+		}
+	})
 	if code != 0 {
 		t.Fatalf("dependency install exit = %d, stderr = %q", code, stderr)
 	}
-	got, err := os.ReadFile(log)
+	got, err := os.ReadFile(filepath.Clean(log))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -442,11 +420,14 @@ func TestDependencyInstallRegistersRepositoryBeforeApplication(t *testing.T) {
 }
 
 func TestDependencyInstallFailsOnUnknownTarget(t *testing.T) {
-	exe, provisionDir := cliAt(t)
-	writeDataAt(t, filepath.Join(provisionDir, "application", "bun", "dependencies.json"),
-		`{"dependsOn":{"package":["missing"]}}`)
+	exe := cliAt(t)
+	fsys := manifestFS(map[string]string{
+		"data/application/bun/dependencies.json": `{"dependsOn":{"package":["missing"]}}`,
+	})
 
-	code, _, stderr := invoke([]string{"dependency", "install"}, exe, "")
+	code, _, stderr := invokeWith([]string{"dependency", "install"}, exe, "", func(c *command.Context) {
+		c.ManifestFS = fsys
+	})
 	if code == 0 {
 		t.Fatal("dependency install accepted an unknown package")
 	}
@@ -455,24 +436,262 @@ func TestDependencyInstallFailsOnUnknownTarget(t *testing.T) {
 	}
 }
 
-func TestInstallSatisfiesDependenciesBeforeThePhase(t *testing.T) {
-	exe, provisionDir := cliAt(t)
-	log := filepath.Join(t.TempDir(), "order")
-	writeScriptAt(t, filepath.Join(provisionDir, "package", "unzip", "unzip.sh"), "printf 'dependency\\n' >> "+log+"\n")
-	writeDataAt(t, filepath.Join(provisionDir, "application", "bun", "dependencies.json"),
-		`{"dependsOn":{"package":["unzip"]}}`)
-	writePhase(t, provisionDir, "install",
-		"printf 'marker=%s\\n' \"${UW_DEPENDENCIES_SATISFIED:-}\" >> "+log+"\nprintf 'phase\\n' >> "+log+"\n")
+func TestRegisterCommandUsesInjectedRegistry(t *testing.T) {
+	exe := cliAt(t)
+	var got []string
+	code, _, stderr := invokeWith([]string{"register", "flathub"}, exe, "", func(c *command.Context) {
+		c.Register = func(_ context.Context, name string) error {
+			got = append(got, name)
+			return nil
+		}
+	})
+	if code != 0 {
+		t.Fatalf("register exit = %d, stderr = %q", code, stderr)
+	}
+	if !slices.Equal(got, []string{"flathub"}) {
+		t.Errorf("registered=%v want=[flathub]", got)
+	}
+}
 
-	code, _, stderr := invoke([]string{"install"}, exe, "")
+func TestRegisterCommandRejectsBadArguments(t *testing.T) {
+	exe := cliAt(t)
+	for _, args := range [][]string{{"register"}, {"register", "one", "two"}} {
+		code, _, _ := invoke(args, exe, "")
+		if code != 2 {
+			t.Errorf("args=%v exit=%d want=2", args, code)
+		}
+	}
+}
+
+func TestPackageCommandUsesInjectedRegistry(t *testing.T) {
+	exe := cliAt(t)
+	var got []string
+	code, _, stderr := invokeWith([]string{"package", "install", "unzip"}, exe, "", func(c *command.Context) {
+		c.Install = func(_ context.Context, name string) error {
+			got = append(got, name)
+			return nil
+		}
+	})
+	if code != 0 {
+		t.Fatalf("package install exit = %d, stderr = %q", code, stderr)
+	}
+	if !slices.Equal(got, []string{"unzip"}) {
+		t.Errorf("installed=%v want=[unzip]", got)
+	}
+}
+
+func TestPackageCommandRejectsBadArguments(t *testing.T) {
+	exe := cliAt(t)
+	for _, args := range [][]string{
+		{"package"}, {"package", "install"}, {"package", "register", "unzip"}, {"package", "install", "one", "two"},
+	} {
+		code, _, _ := invoke(args, exe, "")
+		if code != 2 {
+			t.Errorf("args=%v exit=%d want=2", args, code)
+		}
+	}
+}
+
+func TestTaskApplyUsesInjectedRegistry(t *testing.T) {
+	exe := cliAt(t)
+	tests := []struct {
+		name      string
+		args      []string
+		wantName  string
+		wantForce bool
+		wantItems []string
+	}{
+		{
+			name:     "plain apply",
+			args:     []string{"task", "apply", "dotfiles"},
+			wantName: "dotfiles",
+		},
+		{
+			name:      "force with selected items",
+			args:      []string{"task", "apply", "credential-sync", "--force", "KILO_API_KEY", "SOFA_API_KEY"},
+			wantName:  "credential-sync",
+			wantForce: true,
+			wantItems: []string{"KILO_API_KEY", "SOFA_API_KEY"},
+		},
+		{
+			name:      "short force flag",
+			args:      []string{"task", "apply", "credential-sync", "-f"},
+			wantName:  "credential-sync",
+			wantForce: true,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var gotName string
+			var gotForce bool
+			var gotItems []string
+			code, _, stderr := invokeWith(tc.args, exe, "", func(c *command.Context) {
+				c.ApplyTask = func(_ context.Context, name string, force bool, items []string) error {
+					gotName, gotForce, gotItems = name, force, items
+					return nil
+				}
+			})
+			if code != 0 || stderr != "" {
+				t.Fatalf("exit=%d stderr=%q", code, stderr)
+			}
+			if gotName != tc.wantName || gotForce != tc.wantForce || !slices.Equal(gotItems, tc.wantItems) {
+				t.Errorf("apply=(%q, %v, %v) want=(%q, %v, %v)",
+					gotName, gotForce, gotItems, tc.wantName, tc.wantForce, tc.wantItems)
+			}
+		})
+	}
+}
+
+func TestTaskGuardUsesInjectedRegistry(t *testing.T) {
+	exe := cliAt(t)
+	var gotName string
+	code, stdout, stderr := invokeWith([]string{"task", "guard", "dotfiles"}, exe, "", func(c *command.Context) {
+		c.GuardTask = func(_ context.Context, name string) (string, error) {
+			gotName = name
+			return "PRESENT\n", nil
+		}
+	})
+	if code != 0 || stderr != "" {
+		t.Fatalf("exit=%d stderr=%q", code, stderr)
+	}
+	if gotName != "dotfiles" {
+		t.Errorf("guard name=%q want dotfiles", gotName)
+	}
+	if stdout != "PRESENT\n" {
+		t.Errorf("stdout=%q want PRESENT", stdout)
+	}
+}
+
+func TestTaskCommandRejectsBadArguments(t *testing.T) {
+	exe := cliAt(t)
+	for _, args := range [][]string{
+		{"task"},
+		{"task", "apply"},
+		{"task", "guard"},
+		{"task", "guard", "one", "two"},
+		{"task", "bogus", "dotfiles"},
+		{"task", "apply", "credential-sync", "KILO_API_KEY"},
+	} {
+		code, _, _ := invoke(args, exe, "")
+		if code != 2 {
+			t.Errorf("args=%v exit=%d want=2", args, code)
+		}
+	}
+}
+
+func TestTaskApplyReportsUsageErrorWithStatusTwo(t *testing.T) {
+	exe := cliAt(t)
+	code, _, stderr := invokeWith([]string{"task", "apply", "credential-sync"}, exe, "", func(c *command.Context) {
+		c.ApplyTask = func(context.Context, string, bool, []string) error {
+			return fmt.Errorf("wrap: %w", capability.ErrTaskUsage)
+		}
+	})
+	if code != 2 || !strings.Contains(stderr, "task usage") {
+		t.Fatalf("exit=%d stderr=%q want status 2 and task usage", code, stderr)
+	}
+}
+
+func TestTaskApplyReportsFailure(t *testing.T) {
+	exe := cliAt(t)
+	code, _, stderr := invokeWith([]string{"task", "apply", "dotfiles"}, exe, "", func(c *command.Context) {
+		c.ApplyTask = func(context.Context, string, bool, []string) error {
+			return errors.New("chezmoi failed")
+		}
+	})
+	if code != 1 || !strings.Contains(stderr, "chezmoi failed") {
+		t.Fatalf("exit=%d stderr=%q want status 1 and cause", code, stderr)
+	}
+}
+
+func TestInstallSatisfiesDependenciesBeforeThePhase(t *testing.T) {
+	exe := cliAt(t)
+	log := filepath.Join(t.TempDir(), "order")
+	fsys := manifestFS(map[string]string{
+		"data/application/bun/dependencies.json": `{"dependsOn":{"package":["unzip"]}}`,
+	})
+	code, _, stderr := invokeWith([]string{"install"}, exe, "", func(c *command.Context) {
+		c.ManifestFS = fsys
+		c.Install = func(_ context.Context, name string) error {
+			if name != "unzip" {
+				return fmt.Errorf("unexpected package %s", name)
+			}
+			return logInstall(t, log, "dependency")
+		}
+		c.RunPhase = func(_ context.Context, _ string) int {
+			// #nosec G304 -- test log path comes from a temporary directory
+			file, err := os.OpenFile(log, os.O_APPEND|os.O_WRONLY, 0o600)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = file.Close() }()
+			_, _ = fmt.Fprintf(file, "phase\n")
+			return 0
+		}
+	})
 	if code != 0 {
 		t.Fatalf("install exit = %d, stderr = %q", code, stderr)
 	}
-	got, err := os.ReadFile(log)
+	got, err := os.ReadFile(filepath.Clean(log))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "dependency\nmarker=1\nphase\n"; string(got) != want {
+	if want := "dependency\nphase\n"; string(got) != want {
 		t.Fatalf("install order = %q, want %q", got, want)
+	}
+}
+
+func TestAppCommandUsesInjectedHooks(t *testing.T) {
+	exe := cliAt(t)
+	var calls []string
+	hooks := func(c *command.Context) {
+		c.InstallApp = func(_ context.Context, name string) error {
+			calls = append(calls, "install:"+name)
+			return nil
+		}
+		c.VersionApp = func(_ context.Context, name string) (string, error) {
+			calls = append(calls, "version:"+name)
+			return "1.2.3", nil
+		}
+		c.ApplyApp = func(_ context.Context, name string) error {
+			calls = append(calls, "apply:"+name)
+			return nil
+		}
+		c.GuardApp = func(_ context.Context, name string) (string, error) {
+			calls = append(calls, "guard:"+name)
+			return "PRESENT\n", nil
+		}
+	}
+
+	if code, _, stderr := invokeWith([]string{"app", "install", "curl"}, exe, "", hooks); code != 0 {
+		t.Fatalf("app install exit=%d stderr=%q", code, stderr)
+	}
+	if code, stdout, stderr := invokeWith([]string{"app", "version", "curl"}, exe, "", hooks); code != 0 || stdout != "1.2.3\n" {
+		t.Fatalf("app version exit=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+	if code, _, stderr := invokeWith([]string{"app", "apply", "zsh"}, exe, "", hooks); code != 0 {
+		t.Fatalf("app apply exit=%d stderr=%q", code, stderr)
+	}
+	if code, stdout, stderr := invokeWith([]string{"app", "guard", "zsh"}, exe, "", hooks); code != 0 || stdout != "PRESENT\n" {
+		t.Fatalf("app guard exit=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+
+	want := []string{"install:curl", "version:curl", "apply:zsh", "guard:zsh"}
+	if !slices.Equal(calls, want) {
+		t.Errorf("calls=%v want=%v", calls, want)
+	}
+}
+
+func TestAppCommandRejectsBadArguments(t *testing.T) {
+	exe := cliAt(t)
+	for _, args := range [][]string{
+		{"app"},
+		{"app", "install"},
+		{"app", "install", "curl", "extra"},
+		{"app", "bogus", "curl"},
+	} {
+		code, _, _ := invoke(args, exe, "")
+		if code != 2 {
+			t.Errorf("args=%v exit=%d want=2", args, code)
+		}
 	}
 }

@@ -5,12 +5,17 @@
 
 ## Which secrets this covers
 
-Every secret in `SECRETS_MAP` at the top of
-`provision/task/credential-sync/credential-sync.sh` — that table is the registry. This
-runbook names no per-service list on purpose: a prose list would be a
-second source of truth churning on every addition. To see what's covered,
-run the script — its `present:`/`pending:` output is the live list.
+Every secret in `secretsMap` in `workstation/internal/capability/task.go` —
+that table is the registry. This runbook names no per-service list on purpose: a
+prose list would be a second source of truth churning on every addition. To see
+what's covered, run `./uw task apply credential-sync` — its `present:`/`pending:`
+output is the live list.
 Per-consumer config wiring stays in chezmoi-managed files, never here.
+
+The conformance report's informational credential-sync status says whether the
+configured entries are present in GNOME Keyring. It does not check whether
+their values are current, accepted by their providers, or usable by consumers.
+Use each consumer's verification steps below to confirm authentication.
 
 ## Bridge a new secret (manual path)
 
@@ -18,11 +23,11 @@ Per-consumer config wiring stays in chezmoi-managed files, never here.
    (type Login is fine, secret in the password field). This is the durable
    copy: sync, backup, and the source for rotation and future machines.
    Provider-side creation can never be automated — copy the value once.
-2. Bridge it into GNOME Keyring — easiest via the sync script (re-runnable,
+2. Bridge it into GNOME Keyring — easiest via the Go task (re-runnable,
    skips what's already stored):
 
    ```sh
-   bash provision/task/credential-sync/credential-sync.sh
+   ./uw task apply credential-sync
    ```
 
    Same thing by hand (secret travels via stdin — never as an argument,
@@ -62,9 +67,10 @@ Per-consumer config wiring stays in chezmoi-managed files, never here.
 ## Rotation (on expiry or any leak suspicion)
 
 1. Create the new credential, update the Bitwarden item.
-2. Re-sync the Keyring with `bash provision/task/credential-sync/credential-sync.sh --force
-   <item>` — a plain re-run skips entries already stored, so without the
-   flag the revoked value stays. Re-run any host-only literal-token wiring
+2. Re-sync the Keyring in a terminal with
+   `uw task apply credential-sync --force <item>` — a plain re-run skips
+   entries already stored, so without the flag the revoked value stays.
+   Re-run any host-only literal-token wiring
    the consumer needs (it does not follow the Keyring automatically).
 3. Open a new shell, re-run that consumer's verification. Revoke the old
    credential on the provider side.

@@ -11,6 +11,6 @@ fetch_verified_tarball() {
 
 # Extract one member of a verified archive into an install directory.
 extract_member() {
-	local tarball=$1 dest=$2 member=$3
-	tar -xzf "$tarball" -C "$dest" "$member"
+	local tarball=$1 dest=$2 member=$3 strip=${4:-0}
+	tar -xzf "$tarball" -C "$dest" --strip-components="$strip" "$member"
 }

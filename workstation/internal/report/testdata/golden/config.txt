@@ -1,0 +1,7 @@
+| Config | Status |
+|---|---|
+| alpha-setting | PRESENT |
+
+| Informational | Status |
+|---|---|
+| sync-setting | NOT VERIFIABLE |

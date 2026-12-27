@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-func TestChecksumsFileCarriesPropertiesAndDownloads(t *testing.T) {
+func TestFileCarriesPropertiesAndDownloads(t *testing.T) {
 	want := []byte("abc  asset.zip\n")
-	cf := ChecksumsFile{
+	cf := File{
 		FileName:    "SHASUMS256.txt",
 		DownloadURL: "https://example.invalid/SHASUMS256.txt",
 		Format:      "sha256sum",
@@ -33,7 +33,7 @@ func TestResolveDigestFindsUniqueChecksumLine(t *testing.T) {
 	asset := []byte("verified artifact")
 	sum := hex.EncodeToString(func() []byte { s := sha256.Sum256(asset); return s[:] }())
 	material := []byte("deadbeef  other.zip\n" + sum + "  asset.zip\n")
-	cf := ChecksumsFile{FileName: "SHASUMS256.txt", Format: "sha256sum"}
+	cf := File{FileName: "SHASUMS256.txt", Format: "sha256sum"}
 	got, err := cf.ResolveDigest(material, "asset.zip")
 	if err != nil {
 		t.Fatalf("resolve digest failed: %v", err)
@@ -46,7 +46,7 @@ func TestResolveDigestFindsUniqueChecksumLine(t *testing.T) {
 func TestResolveDigestRejectsMissingDuplicateOrInvalidLine(t *testing.T) {
 	asset := []byte("verified artifact")
 	sum := hex.EncodeToString(func() []byte { s := sha256.Sum256(asset); return s[:] }())
-	cf := ChecksumsFile{FileName: "SHASUMS256.txt", Format: "sha256sum"}
+	cf := File{FileName: "SHASUMS256.txt", Format: "sha256sum"}
 	for _, material := range []string{
 		"deadbeef  other.zip\n",
 		sum + "  asset.zip\n" + strings.Repeat("a", 64) + "  asset.zip\n",

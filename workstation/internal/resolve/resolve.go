@@ -1,3 +1,5 @@
+// Package resolve turns publisher metadata into the artifact, integrity and
+// checksums-file models.
 package resolve
 
 import (
@@ -14,31 +16,34 @@ import (
 type resolution struct {
 	artifact      artifact.Artifact
 	integrity     integrity.Integrity
-	checksumsFile checksums.ChecksumsFile
+	checksumsFile checksums.File
 }
 
-func FromGitHubRelease(raw []byte, asset string) (artifact.Artifact, integrity.Integrity, checksums.ChecksumsFile, error) {
+// FromGitHubRelease resolves one artifact from GitHub's release description.
+func FromGitHubRelease(raw []byte, asset string) (artifact.Artifact, integrity.Integrity, checksums.File, error) {
 	m, err := metadata.ParseGitHubRelease(raw, asset)
 	if err != nil {
-		return artifact.Artifact{}, integrity.Integrity{}, checksums.ChecksumsFile{}, err
+		return artifact.Artifact{}, integrity.Integrity{}, checksums.File{}, err
 	}
 	r, err := toDomain(m)
 	return r.artifact, r.integrity, r.checksumsFile, err
 }
 
-func FromFormula(raw []byte, asset string) (artifact.Artifact, integrity.Integrity, checksums.ChecksumsFile, error) {
+// FromFormula resolves one artifact from a Homebrew formula.
+func FromFormula(raw []byte, asset string) (artifact.Artifact, integrity.Integrity, checksums.File, error) {
 	m, err := metadata.ParseFormula(raw, asset)
 	if err != nil {
-		return artifact.Artifact{}, integrity.Integrity{}, checksums.ChecksumsFile{}, err
+		return artifact.Artifact{}, integrity.Integrity{}, checksums.File{}, err
 	}
 	r, err := toDomain(m)
 	return r.artifact, r.integrity, r.checksumsFile, err
 }
 
-func FromManifest(raw []byte, asset string) (artifact.Artifact, integrity.Integrity, checksums.ChecksumsFile, error) {
+// FromManifest resolves one artifact from the publisher's manifest.
+func FromManifest(raw []byte, asset string) (artifact.Artifact, integrity.Integrity, checksums.File, error) {
 	m, err := metadata.ParseManifest(raw, asset)
 	if err != nil {
-		return artifact.Artifact{}, integrity.Integrity{}, checksums.ChecksumsFile{}, err
+		return artifact.Artifact{}, integrity.Integrity{}, checksums.File{}, err
 	}
 	r, err := toDomain(m)
 	return r.artifact, r.integrity, r.checksumsFile, err
@@ -61,11 +66,11 @@ func toDomain(m metadata.Metadata) (resolution, error) {
 		MaterialSource: m.Origin,
 		AssetName:      m.ArtifactName,
 	}
-	var cf checksums.ChecksumsFile
+	var cf checksums.File
 	if m.ChecksumsURL != "" {
 		i.MaterialSource = "checksums"
 		i.MaterialURL = m.ChecksumsURL
-		cf = checksums.ChecksumsFile{
+		cf = checksums.File{
 			FileName:    path.Base(m.ChecksumsURL),
 			DownloadURL: m.ChecksumsURL,
 			Format:      "sha256sum",

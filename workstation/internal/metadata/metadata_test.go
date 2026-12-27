@@ -30,6 +30,23 @@ func TestFormulaForm(t *testing.T) {
 	}
 }
 
+func TestFormulaSelectsAssetFromSeveralPairs(t *testing.T) {
+	other := strings.Repeat("a", 64)
+	raw := []byte(fmt.Sprintf(`version "2.6.4"
+url "https://opencode.ai/files/bin/2.6.4/opencode-darwin-arm64.zip"
+sha256 "%s"
+url "https://opencode.ai/files/bin/2.6.4/opencode-linux-x64-baseline.tar.gz"
+sha256 "%s"
+`, other, sha256Digest))
+	m, err := ParseFormula(raw, "opencode-linux-x64-baseline.tar.gz")
+	if err != nil {
+		t.Fatalf("valid multi-asset formula rejected: %v", err)
+	}
+	if m.Digest != sha256Digest {
+		t.Errorf("digest = %q, want %q", m.Digest, sha256Digest)
+	}
+}
+
 func TestPublisherManifestForm(t *testing.T) {
 	digest := strings.Repeat("b", 128)
 	raw := []byte(fmt.Sprintf(`{"version":"1.2.3","url":"https://storage.googleapis.com/antigravity-public/antigravity-cli/agy-linux-x64.zip","sha512":"%s"}`, digest))

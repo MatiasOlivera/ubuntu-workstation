@@ -1,9 +1,9 @@
 # Infrastructure as code
 
-This repository keeps one person's Ubuntu workstation in versioned scripts under
-`provision/` and chezmoi dotfiles under `dotfiles/`: the definition is versioned, the
-configuration is declarative, setup converges on rerun, and a fresh clone
-rebuilds the machine. These are the principles it implements:
+This repository keeps one person's Ubuntu workstation in a versioned Go
+implementation under `workstation/` and chezmoi dotfiles under `dotfiles/`: the
+definition is versioned, the configuration is declarative, setup converges on
+rerun, and a fresh clone rebuilds the machine. These are the principles it implements:
 
 - **Versioned source of truth** — the environment definition lives in git with its
   history, so changes are reviewable and reversible; e.g. adding an app is a commit

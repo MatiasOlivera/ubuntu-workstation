@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,8 +30,8 @@ func TestBunApplicationWithMockedDownloads(t *testing.T) {
 	sum := sha256.Sum256(artifactBytes)
 	digest := hex.EncodeToString(sum[:])
 	meta := filepath.Join(t.TempDir(), "release.json")
-	raw := fmt.Sprintf(`{"tag_name":"bun-v9.9.9","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip"},{"name":"SHASUMS256.txt","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/SHASUMS256.txt"}]}`)
-	if err := os.WriteFile(meta, []byte(raw), 0o644); err != nil {
+	raw := `{"tag_name":"bun-v9.9.9","assets":[{"name":"bun-linux-x64.zip","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/bun-linux-x64.zip"},{"name":"SHASUMS256.txt","browser_download_url":"https://github.com/oven-sh/bun/releases/download/bun-v9.9.9/SHASUMS256.txt"}]}`
+	if err := os.WriteFile(meta, []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -67,7 +66,7 @@ func TestBunApplicationWithMockedDownloads(t *testing.T) {
 	if fetches != 2 {
 		t.Fatalf("fetches = %d, want 2 mocked downloads", fetches)
 	}
-	installed, err := os.ReadFile(location)
+	installed, err := os.ReadFile(filepath.Clean(location))
 	if err != nil {
 		t.Fatalf("bun not installed: %v", err)
 	}

@@ -2,9 +2,9 @@
 
 The Grafana MCP is for agents working in **this** repository. Its entries live in
 repo-scoped project configs (`opencode.json`, `.github/mcp.json`,
-`.kilocode/mcp.json`); nothing is added to chezmoi, `install.sh` or
-`post-install.sh`, so a fresh setup never installs it. Other repositories can opt
-in with their own copy of the same config.
+`.kilocode/mcp.json`); nothing is added to chezmoi or the Go install phases, so a
+fresh setup never installs it. Other repositories can opt in with their own copy
+of the same config.
 
 One shared Grafana service account with the `Editor` role serves all four
 agents. Its token is local development configuration: store it in GNOME Keyring

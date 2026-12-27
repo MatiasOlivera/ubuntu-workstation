@@ -1,0 +1,17 @@
+| Package | Version |
+|---|---|
+| alpha-tool | v1.2.3 |
+| beta | MISSING |
+| gamma | MISSING |
+| Config | Status |
+|---|---|
+| alpha-setting | PRESENT |
+
+| Informational | Status |
+|---|---|
+| sync-setting | NOT VERIFIABLE |
+| Area | Defined | Present | Missing | Not verifiable |
+|---|---|---|---|---|
+| Apps and tools | 3 | 1 | 2 | 0 |
+| Configuration | 1 | 1 | 0 | 0 |
+Defined state: INCOMPLETE: beta, gamma

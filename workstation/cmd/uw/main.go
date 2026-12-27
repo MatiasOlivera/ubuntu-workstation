@@ -1,3 +1,4 @@
+// Command uw runs the workstation install phases and capability commands.
 package main
 
 import (
@@ -12,7 +13,9 @@ import (
 func main() {
 	exe, err := os.Executable()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: cannot locate executable: %v\n", err)
+		if _, writeErr := fmt.Fprintf(os.Stderr, "error: cannot locate executable: %v\n", err); writeErr != nil {
+			os.Exit(1)
+		}
 		os.Exit(1)
 	}
 	os.Exit(run(os.Args[1:], exe, os.Stdin, os.Stdout, os.Stderr))

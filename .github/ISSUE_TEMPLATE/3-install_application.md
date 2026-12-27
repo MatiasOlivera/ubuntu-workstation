@@ -1,6 +1,6 @@
 ---
 name: Install application
-about: Add or update a tool installed by provision/ scripts
+about: Add or update a tool installed by the Go workstation implementation
 title: ''
 labels: installation
 ---

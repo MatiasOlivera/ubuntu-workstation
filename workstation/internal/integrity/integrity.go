@@ -1,3 +1,4 @@
+// Package integrity models the evidence that an artifact's bytes are authentic.
 package integrity
 
 import (
@@ -8,6 +9,7 @@ import (
 	"fmt"
 )
 
+// Integrity is the evidence that an artifact's bytes are authentic.
 type Integrity struct {
 	Algorithm      string
 	Digest         string
@@ -16,6 +18,7 @@ type Integrity struct {
 	AssetName      string
 }
 
+// Verify reports whether the artifact's bytes are authentic.
 func (i Integrity) Verify(artifact []byte) error {
 	expected, err := hex.DecodeString(i.Digest)
 	if err != nil {

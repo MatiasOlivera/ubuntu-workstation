@@ -1,0 +1,19 @@
+# tasks.md - `0227-migrate-legacy-bash-and-python-capabilities-to-go`
+
+| ID  | Done | Task | Depends on | Type      | Verification |
+| --- | ---- | ---- | ---------- | --------- | ------------ |
+| 1   | [x]  | Re-validate live state: issue #227, base tip, related issues and branches | -          | Manual    | Issue body fetched from GitHub, HEAD is `633dacc`, no open PR for #227, #247 read and linked |
+| 2   | [x]  | Settle the approach with the owner: Go-owned phases and reports, staged strangling with a temporary bridge, reports first, all issues filed now | 1          | Manual    | Owner answers recorded in `spec.md` Context and Constraints |
+| 3   | [x]  | Write `spec.md` with user-observable acceptance scenarios and zero open questions | 2          | Manual    | `spec.md` exists; grep finds no `Open questions`, `UNRESOLVED` or template placeholders |
+| 4   | [x]  | Record ADR 0035 (implementation ownership) and ADR 0036 (migration sequencing) | 3          | Manual    | Both records exist with status, decider, date, options and consequences; no placeholders remain |
+| 5   | [x]  | Write `plan.md` with architecture, contracts, sequencing, risks and evidence-backed assumptions | 4          | Manual    | Every load-bearing claim cites a file, command output or the owner's decision |
+| 6   | [x]  | File the six staged follow-up issues, make them sub-issues of #227, comment the sequence on #227 and mark #247 blocked by #227 | 4          | Manual    | #248, #249, #251, #254, #255 and #253 are sub-issues; #227 comment lists them; #247 reports `blockedBy: [227]` |
+| 7   | [x]  | Add idiomatic Go conventions to the spec and plan, and add the explicit Go acceptance criterion to all six follow-up issues | 5, 6       | Manual    | `spec.md` constraint and `plan.md` Go conventions section exist; #248, #249, #251, #254, #255 and #253 each contain the new criterion |
+| 8   | [x]  | Add the Python rule to the spec and plan, and add the Python criterion to the parity-harness and parser-backed follow-up issues | 5, 7       | Manual    | `spec.md` constraint and `plan.md` Python paragraph exist; #248 and #253 each contain the Python criterion |
+| 9   | [x]  | Create `workstation/AGENTS.md` with the durable, non-derivable Go rules for new and changed code | 7          | Manual    | File exists, contains only deltas from current gaps, and does not restate root rules or issue-scoped sequencing |
+| 10  | [x]  | File the prerequisite Go baseline issue (#256), make it block all six migration stages, and add it to the spec, plan and AGENTS.md rationale | 9          | Manual    | #256 is a sub-issue of #227; #248, #249, #251, #254, #255 and #253 report it as `blockedBy`; `workstation/AGENTS.md` no longer states gaps that #256 resolves |
+| 11  | [x]  | Research Go conventions from the official Go docs and update `workstation/AGENTS.md`; remove rules already derivable from the repo | 9          | Manual    | File cites the Go Code Review Comments, Effective Go and Package names pages; no root-rule or repo-derivable statements remain |
+| 12  | [x]  | Refresh the Go rules from current Context7 docs, drop the stale Effective Go reference and re-remove repo-derivable statements | 11         | Manual    | Sources cite current Go docs; rules include `errors.Is`/`As`/`Join`, `t.TempDir`/`t.Context`, and `slices`/`maps` guidance; no stale source remains |
+| 13  | [ ]  | Self-review the planning artifacts against the acceptance scenarios and commit them | 5, 6, 7, 8, 9, 10, 11, 12 | Manual | `git status` shows only the spec folder, ADR 0035/0036 and `workstation/AGENTS.md`; review finds no open questions or stale claims |
+
+Follow-up work is tracked in the issues, not in this ledger: #256 prerequisite Go style baseline (blocks all stages), then #248 parity harness and report port, #249 repositories, #251 packages, #254 tasks, #255 simple applications, #253 parser-backed applications and final cleanup.

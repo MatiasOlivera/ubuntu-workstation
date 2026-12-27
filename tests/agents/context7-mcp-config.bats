@@ -89,12 +89,7 @@ PY
 		diagnose "Context7 MCP config contracts (status=$status): $output"
 }
 
-@test 'install.sh has no Context7 wiring' {
-	! grep -qEi 'context7|CONTEXT7_API_KEY|ctx7' "$ROOT/provision/install.sh" ||
-		diagnose 'provision/install.sh must not wire the docs MCP'
-}
-
-@test 'post-install.sh has no Context7 wiring' {
-	! grep -qEi 'context7|CONTEXT7_API_KEY|ctx7' "$ROOT/provision/post-install.sh" ||
-		diagnose 'provision/post-install.sh must not wire the docs MCP'
+@test 'Go install phases have no Context7 wiring' {
+	! grep -qEi 'context7|CONTEXT7_API_KEY|ctx7' "$ROOT/workstation/internal/phase/phase.go" ||
+		diagnose 'workstation/internal/phase/phase.go must not wire the docs MCP'
 }
