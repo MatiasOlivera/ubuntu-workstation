@@ -469,3 +469,57 @@ func TestPhaseProgressResume(t *testing.T) {
 		t.Run(tc.name, tc.run)
 	}
 }
+
+func TestPrintProgress(t *testing.T) {
+	stateDir := t.TempDir()
+	c := Config{StateDir: stateDir}
+
+	var empty bytes.Buffer
+	if err := PrintProgress(t.Context(), c, "", &empty); err != nil {
+		t.Fatalf("empty PrintProgress: %v", err)
+	}
+	if !strings.Contains(empty.String(), "no progress recorded yet") {
+		t.Errorf("empty output = %q", empty.String())
+	}
+
+	var ran []string
+	rc, _, _ := testConfig(t, &ran)
+	rc.StateDir = stateDir
+	if code := Run(t.Context(), "install", rc, []Step{{Label: "step_a"}}); code != 0 {
+		t.Fatalf("run exit = %d", code)
+	}
+
+	var summary bytes.Buffer
+	if err := PrintProgress(t.Context(), c, "", &summary); err != nil {
+		t.Fatalf("summary PrintProgress: %v", err)
+	}
+	for _, want := range []string{"| install | ok |", "| install | step_a | ok |"} {
+		if !strings.Contains(summary.String(), want) {
+			t.Errorf("summary missing %q:\n%s", want, summary.String())
+		}
+	}
+
+	dbPath, err := StateDBPath(c)
+	if err != nil {
+		t.Fatalf("StateDBPath: %v", err)
+	}
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+	var runID string
+	if err := db.QueryRowContext(t.Context(), `SELECT run_id FROM phase_run LIMIT 1`).Scan(&runID); err != nil {
+		t.Fatalf("query run_id: %v", err)
+	}
+
+	var detail bytes.Buffer
+	if err := PrintProgress(t.Context(), c, runID, &detail); err != nil {
+		t.Fatalf("detail PrintProgress: %v", err)
+	}
+	for _, want := range []string{"Run: " + runID + " (install)", "| step_a | ok |"} {
+		if !strings.Contains(detail.String(), want) {
+			t.Errorf("detail missing %q:\n%s", want, detail.String())
+		}
+	}
+}

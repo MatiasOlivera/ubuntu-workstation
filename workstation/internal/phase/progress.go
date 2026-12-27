@@ -265,3 +265,140 @@ func (s *progressStore) warn(op string, err error) {
 		_, _ = fmt.Fprintf(s.errOut, "warning: progress %s: %v\n", op, err)
 	}
 }
+
+// StateDBPath returns the resolved SQLite progress database path for c.
+func StateDBPath(c Config) (string, error) {
+	dir, err := resolveStateDir(c)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "state.db"), nil
+}
+
+// PrintProgress writes recorded phase runs and step outcomes from the SQLite
+// progress store to w. When runID is non-empty, only that run's details are shown.
+func PrintProgress(ctx context.Context, c Config, runID string, w io.Writer) error {
+	dbPath, err := StateDBPath(c)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(dbPath); os.IsNotExist(err) {
+		_, err = fmt.Fprintln(w, "no progress recorded yet")
+		return err
+	} else if err != nil {
+		return err
+	}
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+
+	if runID != "" {
+		return printRunDetail(ctx, db, runID, w)
+	}
+	return printProgressSummary(ctx, db, w)
+}
+
+func printProgressSummary(ctx context.Context, db *sql.DB, w io.Writer) error {
+	if err := printRecentRuns(ctx, db, w); err != nil {
+		return err
+	}
+	return printLatestSteps(ctx, db, w)
+}
+
+func printRecentRuns(ctx context.Context, db *sql.DB, w io.Writer) error {
+	runs, err := db.QueryContext(ctx, `
+		SELECT pr.run_id, p.name, pr.status, pr.started_at, pr.ended_at
+		FROM phase_run pr
+		JOIN phase p ON p.phase_id = pr.phase_id
+		ORDER BY pr.rowid DESC
+		LIMIT 10
+	`)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = runs.Close() }()
+
+	_, _ = fmt.Fprintln(w, "| Run ID | Phase | Status | Started | Ended |")
+	_, _ = fmt.Fprintln(w, "|---|---|---|---|---|")
+	for runs.Next() {
+		var id, name, status, started, ended string
+		if err := runs.Scan(&id, &name, &status, &started, &ended); err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintf(w, "| %s | %s | %s | %s | %s |\n", id, name, status, started, ended)
+	}
+	return runs.Err()
+}
+
+func printLatestSteps(ctx context.Context, db *sql.DB, w io.Writer) error {
+	steps, err := db.QueryContext(ctx, `
+		SELECT p.name, st.ordinal, st.label, sr.status, sr.recorded_at
+		FROM step st
+		JOIN phase p ON p.phase_id = st.phase_id
+		JOIN step_result sr ON sr.step_id = st.step_id
+		WHERE sr.rowid = (
+			SELECT sr2.rowid
+			FROM step_result sr2
+			WHERE sr2.step_id = st.step_id
+			  AND sr2.status != 'skipped'
+			ORDER BY sr2.rowid DESC
+			LIMIT 1
+		)
+		ORDER BY p.name, st.ordinal
+	`)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = steps.Close() }()
+
+	_, _ = fmt.Fprintln(w, "\n| Phase | Step | Status | Recorded |")
+	_, _ = fmt.Fprintln(w, "|---|---|---|---|")
+	for steps.Next() {
+		var phaseName, label, status, recorded string
+		var ordinal int
+		if err := steps.Scan(&phaseName, &ordinal, &label, &status, &recorded); err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintf(w, "| %s | %s | %s | %s |\n", phaseName, label, status, recorded)
+	}
+	return steps.Err()
+}
+
+func printRunDetail(ctx context.Context, db *sql.DB, runID string, w io.Writer) error {
+	var phaseName, status, started, ended string
+	err := db.QueryRowContext(ctx, `
+		SELECT p.name, pr.status, pr.started_at, pr.ended_at
+		FROM phase_run pr
+		JOIN phase p ON p.phase_id = pr.phase_id
+		WHERE pr.run_id = ?
+	`, runID).Scan(&phaseName, &status, &started, &ended)
+	if err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(w, "Run: %s (%s) status=%s started=%s ended=%s\n", runID, phaseName, status, started, ended)
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT st.label, sr.status, sr.recorded_at
+		FROM step_result sr
+		JOIN step st ON st.step_id = sr.step_id
+		WHERE sr.run_id = ?
+		ORDER BY st.ordinal
+	`, runID)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+
+	_, _ = fmt.Fprintln(w, "| Step | Status | Recorded |")
+	_, _ = fmt.Fprintln(w, "|---|---|---|")
+	for rows.Next() {
+		var label, stepStatus, recorded string
+		if err := rows.Scan(&label, &stepStatus, &recorded); err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintf(w, "| %s | %s | %s |\n", label, stepStatus, recorded)
+	}
+	return rows.Err()
+}

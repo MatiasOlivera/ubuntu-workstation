@@ -62,7 +62,7 @@ func TestHelpListsCommands(t *testing.T) {
 	if stderr != "" {
 		t.Errorf("help stderr = %q, want empty", stderr)
 	}
-	for _, command := range []string{"install", "post-install", "register", "package install", "task apply", "task guard", "report", "gaps", "help"} {
+	for _, command := range []string{"install", "post-install", "register", "package install", "task apply", "task guard", "report", "gaps", "progress", "help"} {
 		if !strings.Contains(stdout, command) {
 			t.Errorf("help output missing %q: %q", command, stdout)
 		}
@@ -85,6 +85,33 @@ func TestGapsCommand(t *testing.T) {
 	}
 	if count := strings.Count(stdout, "none\n"); count != 4 {
 		t.Errorf("gaps none sections = %d, want 4: %q", count, stdout)
+	}
+}
+
+func TestProgressCommand(t *testing.T) {
+	stateHome := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", stateHome)
+	exe := cliAt(t)
+
+	code, stdout, stderr := invoke([]string{"progress", "--path"}, exe, "")
+	if code != 0 || stderr != "" {
+		t.Fatalf("progress --path exit = %d, stderr = %q", code, stderr)
+	}
+	if !strings.HasPrefix(strings.TrimSpace(stdout), stateHome) || !strings.HasSuffix(strings.TrimSpace(stdout), "state.db") {
+		t.Errorf("progress --path = %q, want under %q ending in state.db", stdout, stateHome)
+	}
+
+	code, stdout, stderr = invoke([]string{"progress"}, exe, "")
+	if code != 0 || stderr != "" {
+		t.Fatalf("progress exit = %d, stderr = %q", code, stderr)
+	}
+	if !strings.Contains(stdout, "no progress recorded yet") {
+		t.Errorf("progress empty = %q", stdout)
+	}
+
+	code, _, _ = invoke([]string{"progress", "--bad"}, exe, "")
+	if code != 2 {
+		t.Errorf("progress --bad exit = %d, want 2", code)
 	}
 }
 
