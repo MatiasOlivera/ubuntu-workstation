@@ -210,6 +210,12 @@ run_e2e_phase() {
 	fi
 	phase_end "smoke"
 
+	if db_path="$(multipass exec "$VM_NAME" -- /home/ubuntu/ubuntu-workstation/uw progress --path 2>/dev/null)" && [[ -n $db_path ]]; then
+		obs_dir="${E2E_OBSERVABILITY_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/ubuntu-workstation/observability}/$OBSERVABILITY_RUN_ID"
+		mkdir -p "$obs_dir"
+		multipass transfer "$VM_NAME:$db_path" "$obs_dir/state.db" >/dev/null 2>&1 || true
+	fi
+
 	printf '[+%ds] Multipass e2e total (tip: --reuse skips launch, restore %s.%s resets dirty VM to clean base)\n' "$((SECONDS - vm_start))" "$VM_NAME" "$SNAPSHOT"
 
 	if [[ $KEEP -eq 1 ]]; then
