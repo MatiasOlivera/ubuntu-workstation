@@ -36,6 +36,8 @@
       "shellcheck *.sh": "allow",
       "bats tests/**/*.bats": "allow",
       "bats ./tests/**/*.bats": "allow",
+      "bats observability/**/*.bats": "allow",
+      "bats ./observability/**/*.bats": "allow",
       "cat *.sh": "allow",
       "grep *.sh": "allow",
       "head *.sh": "allow",

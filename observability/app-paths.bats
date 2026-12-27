@@ -4,8 +4,8 @@
 # Stub filesystem only: no installs, no network, no du or dpkg-query.
 # shellcheck disable=SC2016 # declared $HOME paths are literal fixture text
 
-ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-MANIFEST="$ROOT/tests/observability/app-paths.tsv"
+ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+MANIFEST="$ROOT/observability/app-paths.tsv"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2

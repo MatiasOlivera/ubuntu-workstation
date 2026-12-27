@@ -6,7 +6,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-COMPOSE_FILE="$REPO_ROOT/tests/observability/apt-cache/compose.apt-cache.yml"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+COMPOSE_FILE="$REPO_ROOT/tests/apt-cache/compose.apt-cache.yml"
 
 docker compose -f "$COMPOSE_FILE" down --remove-orphans

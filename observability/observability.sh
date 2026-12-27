@@ -12,7 +12,7 @@ OBSERVABILITY_STEP_NET_BEFORE=0
 OBSERVABILITY_NEXT_SPAN_ID=
 
 observability_repo_root() {
-	cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd
+	cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd
 }
 
 observability_json_escape() {

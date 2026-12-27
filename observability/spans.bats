@@ -5,9 +5,9 @@
 
 bats_require_minimum_version 1.5.0
 
-ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-OBSERVABILITY_SRC="$ROOT/tests/observability/observability.sh"
-STEPS_SRC="$ROOT/tests/observability/steps.sh"
+ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+OBSERVABILITY_SRC="$ROOT/observability/observability.sh"
+STEPS_SRC="$ROOT/observability/steps.sh"
 
 diagnose() {
 	printf 'FAIL: %s\n' "$1" >&2
