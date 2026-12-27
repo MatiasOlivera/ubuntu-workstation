@@ -5,9 +5,10 @@
 This is a versioned definition of my Ubuntu workstation. When I reinstall Ubuntu,
 a clone and the setup commands put my apps, tools and configuration back.
 
-It is for my own computers and a fresh install, not for other people's
-environments or upgrading an existing one. Everything is in git, so a change can
-be reviewed and reverted before it reaches a computer.
+It is for my own Ubuntu computers—both fresh installs and converging an
+already-installed machine—not for other people's environments or OS release
+upgrades. Everything is in git, so a change can be reviewed and reverted before
+it reaches a computer.
 
 The [Constitution](specs/constitution.md) records the goal, boundaries and
 constraints; [Infrastructure as code](docs/infrastructure-as-code.md) explains

@@ -1,10 +1,10 @@
 # Ubuntu Workstation
 
-A versioned definition of the owner's workstation, rebuilt from a fresh Ubuntu
-install.
+A versioned definition of the owner's workstation, applied to a fresh or
+already-installed Ubuntu machine.
 
-Two technical definitions live here: what the setup installs on a fresh machine
-(install-time) and how this repository itself is authored, verified and released
+Two technical definitions live here: what the setup converges on an Ubuntu
+machine (install-time) and how this repository itself is authored, verified and released
 (development-time). Install-time choices are documented in live policies and
 decision records; development-time choices are documented in
 [development direction](docs/development-direction.md).

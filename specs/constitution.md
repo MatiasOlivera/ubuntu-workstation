@@ -2,8 +2,8 @@
 
 ## Goal
 
-Rebuild a fresh Ubuntu machine into the owner's workstation from a defined
-source. A reinstall has so far meant rebuilding the workstation by hand, so the
+Rebuild a fresh Ubuntu machine—or converge an already-installed Ubuntu
+machine—into the owner's workstation from a defined source. A reinstall has so far meant rebuilding the workstation by hand, so the
 outcome depends on what the owner remembers to do. This project makes the
 rebuild deliberate: the source can be reviewed before it is trusted, and the
 result is repeatable rather than improvised.
@@ -32,7 +32,7 @@ configuration the owner wants on the machine.
 ### Out of scope
 
 - Other people's environments.
-- Upgrading existing machines (fresh install is the target).
+- OS release upgrades.
 
 ## Team
 
@@ -40,14 +40,14 @@ Owner and sole decider: **Matías Olivera**. No team.
 
 ## Definition of done
 
-- A fresh machine ends up in the defined workstation state, observable through
-  reports.
+- A fresh or already-installed Ubuntu machine ends up in the defined
+  workstation state, observable through reports.
 
 ## High-level design
 
-- **What it does:** defines the desired workstation and applies that definition
-  to a fresh machine.
-- **For whom:** the owner's fresh machines.
+- **What it does:** defines the desired workstation and converges a fresh or
+  already-installed Ubuntu machine to that definition.
+- **For whom:** the owner's Ubuntu machines.
 - **Boundary:** the out-of-scope list above.
 
 ## Trade-offs
