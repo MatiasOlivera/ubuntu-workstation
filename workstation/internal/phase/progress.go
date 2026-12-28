@@ -22,8 +22,7 @@ const progressSchema = `
 PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS phase (
 	phase_id TEXT PRIMARY KEY,
-	name TEXT NOT NULL UNIQUE,
-	description TEXT NOT NULL DEFAULT ''
+	name TEXT NOT NULL UNIQUE
 );
 CREATE TABLE IF NOT EXISTS step (
 	step_id TEXT PRIMARY KEY,
@@ -137,7 +136,7 @@ func machineScope(override string) string {
 func (s *progressStore) initRun(ctx context.Context, phaseName string, steps []Step) error {
 	if _, err := s.db.ExecContext(
 		ctx,
-		`INSERT OR IGNORE INTO phase (phase_id, name, description) VALUES (?, ?, '')`,
+		`INSERT OR IGNORE INTO phase (phase_id, name) VALUES (?, ?)`,
 		randomHex(16), phaseName,
 	); err != nil {
 		return err

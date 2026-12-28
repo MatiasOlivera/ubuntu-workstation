@@ -54,7 +54,7 @@ execution history used as the single source of truth for resumption:
 
 | Table | Columns | Purpose |
 | --- | --- | --- |
-| `phase` | `phase_id` (TEXT PK), `name` (TEXT UNIQUE), `description` (TEXT) | Declared setup phase (`install`, `post-install`) |
+| `phase` | `phase_id` (TEXT PK), `name` (TEXT UNIQUE) | Declared setup phase (`install`, `post-install`) |
 | `step` | `step_id` (TEXT PK), `phase_id` (TEXT FK -> `phase`), `label` (TEXT), `ordinal` (INTEGER); `UNIQUE(phase_id, label)` | Declared step within a phase |
 | `phase_run` | `run_id` (TEXT PK), `phase_id` (TEXT FK -> `phase`), `started_at` (TEXT), `ended_at` (TEXT), `status` (TEXT `CHECK(status IN ('running', 'ok', 'failed'))`) | One row per phase invocation, distinguishing repeat runs |
 | `step_result` | `run_id` (TEXT FK -> `phase_run`), `step_id` (TEXT FK -> `step`), `status` (TEXT `CHECK(status IN ('ok', 'failed', 'advisory_failed', 'skipped'))`), `recorded_at` (TEXT); PK `(run_id, step_id)` | Every step's outcome in each run |
@@ -78,10 +78,12 @@ offline via vendoring or by warming the module cache during `docker build`
 
 ## API contracts
 
-No new CLI commands or public endpoint shapes. One optional field on
-`phase.Config`: `StateDir string` (doc-commented; empty means derive from XDG
-state and machine scope) for hermetic tests. `Run`'s signature and all existing
-`Config` fields are unchanged.
+The CLI gains `uw progress` (`--path`, `--run <run_id>`) to inspect recorded
+phase runs and step outcomes and to resolve the `state.db` path without
+computing the machine scope hash. One optional field on `phase.Config`:
+`StateDir string` (doc-commented; empty means derive from XDG state and machine
+scope) for hermetic tests, plus `MachineID string` for scope tests. `Run`'s
+signature and all existing `Config` fields are unchanged.
 
 One new environment input, `UW_RESET_STEPS=1`, recognized by `phase.Run` to
 ignore prior results for one run without deleting history. Behavior-to-scenario
