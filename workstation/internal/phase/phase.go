@@ -27,6 +27,8 @@ type Step struct {
 // Config supplies the typed verbs a phase's steps call and the streams they use.
 type Config struct {
 	Root           string
+	StateDir       string
+	MachineID      string
 	Out            io.Writer
 	ErrOut         io.Writer
 	Env            []string
@@ -208,21 +210,37 @@ func Run(ctx context.Context, label string, c Config, steps []Step) int {
 	rec.phaseBegin()
 	defer func() { rec.phaseEnd(rec.status) }()
 
+	store := openProgressStore(ctx, label, c, steps)
+	failed := 0
+	defer func() { store.finish(ctx, failed) }()
+
 	stop := startKeepalive(ctx, c)
 	defer stop()
 
-	failed := 0
 	for _, step := range steps {
 		start := time.Now()
 		rec.stepBegin(step.Label)
+		if store.shouldSkip(step.Label) {
+			elapsed := int(time.Since(start).Seconds())
+			_, _ = fmt.Fprintf(c.Out, "[+%ds] %s\n", elapsed, step.Label)
+			store.recordStep(ctx, step.Label, "skipped")
+			rec.stepEnd(step.Label, 0, start)
+			continue
+		}
 		var err error
 		if step.Run != nil {
 			err = step.Run(ctx)
 		}
 		status := 0
+		stepStatus := "ok"
 		if err != nil {
 			status = 1
+			stepStatus = "failed"
+			if step.Advisory {
+				stepStatus = "advisory_failed"
+			}
 		}
+		store.recordStep(ctx, step.Label, stepStatus)
 		elapsed := int(time.Since(start).Seconds())
 		_, _ = fmt.Fprintf(c.Out, "[+%ds] %s\n", elapsed, step.Label)
 		if err != nil {

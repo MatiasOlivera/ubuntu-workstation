@@ -14,7 +14,7 @@ Each choice names the source it was checked against.
 | Release-metadata parsers | **Go, standard library only** | The resolver validates GitHub release, Homebrew formula and publisher manifest metadata at the trust boundary with injected fetches. | Python parsers — retired once their fixtures were ported to Go table-driven tests. | `workstation/internal/metadata`, `workstation/internal/resolve` |
 | Declarative configuration | **chezmoi source state** | Desired config is stated once and rendered from templates. Its apply step is install-time; its source state is developed here. | — | `AGENTS.md`, `docs/dotfiles.md` |
 | Verification | **Layered**: shell syntax checks, shellcheck, `bats` functional tests, hermetic Go tests, Docker isolation, Multipass e2e, file-first observability | Fail-closed and hermetic by default; no host mutation on the static path. Cost: several tiers to keep coherent and one declared runner toolchain. | A new test framework, formal schema linter or task runner without a demonstrated problem — the functional-test exception is recorded in ADR 0022. | `tests/test.sh`, `tests/AGENTS.md`, ADR 0001, ADR 0006, ADR 0009, ADR 0018, ADR 0022 |
-| Data store | **Flat files**: plain text, TSV and JSONL | Git-diffable, append-friendly, already the record contract for the observability stack; no service process. Cost: no cross-run SQL or multi-file transactions. | **SQLite, DuckDB, LMDB and bbolt** — binary diffs, new dependencies and unused concurrency. An embedded query layer stays an option if analysis outgrows grep. | `workstation/internal/manifest/data/`, `observability/`, [SQLite](https://www.sqlite.org/serverless.html), [DuckDB](https://duckdb.org/docs/) |
+| Data store | **Flat files** for versioned manifests and observability records (`TSV`/`JSONL`); **embedded SQLite** for local resumable progress state (ADR 0039) | Git-diffable manifests and append-friendly observability records without a service process; SQLite gives atomic per-step progress and run attribution under `$XDG_STATE_HOME`. | **SQLite, DuckDB, LMDB and bbolt** for manifests/observability; flat files for multi-run progress state (superseded by ADR 0039). | `workstation/internal/manifest/data/`, `observability/`, `docs/decisions/0039-install-progress-persistence.md` |
 | Delivery | **Unchanged**: GitHub Actions on `ubuntu-26.04`, Docker isolation on `ubuntu:26.04`, local Multipass e2e, pinned release tooling | Already recorded, verified and green. Cost: e2e remains a local check. | Changing CI provider or dropping the VM tier — no brief justification and conflicts with ADR 0006. | `.github/workflows/`, ADR 0001, ADR 0006, ADR 0010, ADR 0016, ADR 0017 |
 
 ## Component boundaries
@@ -43,5 +43,4 @@ choice is recorded in [ADR 0024](decisions/0024-development-environment-declarat
 
 ## Deferred work
 
-- Durable, resumable install steps — in scope as a follow-up issue, not
-  implemented here.
+- Durable, resumable install steps — implemented in `workstation/internal/phase` (ADR 0039).

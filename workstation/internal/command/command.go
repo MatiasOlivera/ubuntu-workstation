@@ -47,6 +47,7 @@ Commands:
   app guard <name>   Report an application guard state
   report           Show the conformance report
   gaps             List host-installed apps not declared by capabilities
+  progress         Inspect recorded phase progress
   help             Show this help
 `
 
@@ -127,6 +128,8 @@ func dispatchLeaf(ctx context.Context, c Context, args []string) (int, bool) {
 		return appCommand(ctx, c, args), true
 	case "gaps":
 		return gapsCommand(ctx, c, args), true
+	case "progress":
+		return progressCommand(ctx, c, args), true
 	default:
 		return 0, false
 	}
@@ -413,6 +416,31 @@ func gapsCommand(ctx context.Context, c Context, args []string) int {
 	if err := gaps.Report(ctx, c.Stdout); err != nil {
 		return fail(c.Stderr, "error: gaps: %v\n", err)
 	}
+	return 0
+}
+
+func progressCommand(ctx context.Context, c Context, args []string) int {
+	if len(args) == 2 && args[1] == "--path" {
+		return progressPathCommand(c)
+	}
+	runID := ""
+	if len(args) == 3 && args[1] == "--run" {
+		runID = args[2]
+	} else if len(args) != 1 {
+		return usageError(c.Stderr)
+	}
+	if err := phase.PrintProgress(ctx, phase.Config{}, runID, c.Stdout); err != nil {
+		return fail(c.Stderr, "error: progress: %v\n", err)
+	}
+	return 0
+}
+
+func progressPathCommand(c Context) int {
+	p, err := phase.StateDBPath(phase.Config{})
+	if err != nil {
+		return fail(c.Stderr, "error: progress: %v\n", err)
+	}
+	_, _ = fmt.Fprintln(c.Stdout, p)
 	return 0
 }
 
