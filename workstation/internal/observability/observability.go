@@ -301,6 +301,20 @@ func (r *Recorder) emit(p spanParams) {
 	_, _ = r.spans.Write(append(data, '\n'))
 }
 
+// CommandResource returns the serialized machine resource required by args, or
+// an empty string when the command needs no exclusive facility.
+func CommandResource(args []string) string {
+	kind, name, _, ok := classifyCommand(args)
+	if !ok || kind != "package-manager" {
+		return ""
+	}
+	// apt and apt-get share the same package database lock.
+	if name == "apt-get" {
+		return "apt"
+	}
+	return name
+}
+
 func classifyCommand(args []string) (kind, name, mode string, ok bool) {
 	if len(args) == 0 {
 		return "", "", "", false
