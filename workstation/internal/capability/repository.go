@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/observability"
 	domainrepo "github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/repository"
 )
 
@@ -325,10 +326,15 @@ func writeFlathubState(out io.Writer, available int, message string) error {
 }
 
 func repositoryRun(ctx context.Context, stdin string, args ...string) (string, error) {
-	// #nosec G204 -- command arguments come from the repository catalog
-	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
-	cmd.Stdin = strings.NewReader(stdin)
-	out, err := cmd.Output()
+	var out []byte
+	err := observability.ObserveCommand(ctx, args, func() error {
+		// #nosec G204 -- command arguments come from the repository catalog
+		cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+		cmd.Stdin = strings.NewReader(stdin)
+		var runErr error
+		out, runErr = cmd.Output()
+		return runErr
+	})
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
@@ -340,6 +346,12 @@ func repositoryRun(ctx context.Context, stdin string, args ...string) (string, e
 }
 
 func repositoryFetch(ctx context.Context, rawURL string) ([]byte, error) {
+	return observability.ObserveFetch(ctx, "http", rawURL, func() ([]byte, error) {
+		return repositoryFetchOnce(ctx, rawURL)
+	})
+}
+
+func repositoryFetchOnce(ctx context.Context, rawURL string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("request %s: %w", rawURL, err)
