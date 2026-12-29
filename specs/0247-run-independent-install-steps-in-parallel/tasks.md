@@ -2,7 +2,7 @@
 
 | ID  | Done | Task | Depends on | Type      | Verification |
 | --- | ---- | ---- | ---------- | --------- | ------------ |
-| 1   | [ ]  | Write red table-driven tests in `workstation/internal/observability/observability_test.go` for `CommandResource` classification of apt, apt-get, flatpak, snap, curl, git and empty commands | - | Automated | `go test ./workstation/internal/observability` fails only on the absent `CommandResource` function |
+| 1   | [x]  | Write red table-driven tests in `workstation/internal/observability/observability_test.go` for `CommandResource` classification of apt, apt-get, flatpak, snap, curl, git and empty commands | - | Automated | `go test ./workstation/internal/observability` fails only on the absent `CommandResource` function |
 | 2   | [ ]  | Implement `CommandResource` in `workstation/internal/observability/observability.go` by reusing `classifyCommand` | 1 | Automated | `go test ./workstation/internal/observability` passes |
 | 3   | [ ]  | Write red table-driven tests in `workstation/internal/phase/phase_test.go` for `NewResourceLocker`: one holder per resource, independent resources overlapping, and release on `ctx.Done()` | 2 | Automated | `go test ./workstation/internal/phase` fails only on the absent locker |
 | 4   | [ ]  | Implement `phase.NewResourceLocker` in `workstation/internal/phase` with one-slot channels and `Acquire(ctx, resource)` | 3 | Automated | `go test ./workstation/internal/phase` passes all new and existing tests |
