@@ -23,6 +23,7 @@ import (
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/gaps"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/integrity"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/manifest"
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/observability"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/phase"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/report"
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/resolve"
@@ -489,13 +490,15 @@ func runPhase(ctx context.Context, c Context, args []string) int {
 }
 
 func runPhaseCommand(ctx context.Context, c Context, args ...string) error {
-	// #nosec G204 -- phase commands are declared by the step list
-	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
-	cmd.Stdin = c.Stdin
-	cmd.Stdout = c.Stdout
-	cmd.Stderr = c.Stderr
-	cmd.Env = append(os.Environ(), c.Env...)
-	return cmd.Run()
+	return observability.ObserveCommand(ctx, args, func() error {
+		// #nosec G204 -- phase commands are declared by the step list
+		cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+		cmd.Stdin = c.Stdin
+		cmd.Stdout = c.Stdout
+		cmd.Stderr = c.Stderr
+		cmd.Env = append(os.Environ(), c.Env...)
+		return cmd.Run()
+	})
 }
 
 func dependencyInstall(ctx context.Context, c Context) int {
@@ -696,17 +699,19 @@ func fetch(ctx context.Context, c Context, url string) ([]byte, error) {
 	if c.Fetch != nil {
 		return c.Fetch(ctx, url)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("fetch %s: status %d", url, resp.StatusCode)
-	}
-	return io.ReadAll(resp.Body)
+	return observability.ObserveFetch(ctx, "http", url, func() ([]byte, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("fetch %s: status %d", url, resp.StatusCode)
+		}
+		return io.ReadAll(resp.Body)
+	})
 }

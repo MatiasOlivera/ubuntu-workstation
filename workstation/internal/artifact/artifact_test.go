@@ -2,8 +2,17 @@ package artifact
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/observability"
 )
 
 func TestArtifactCarriesSelectionFacts(t *testing.T) {
@@ -43,5 +52,46 @@ func TestDownloadPropagatesFetchError(t *testing.T) {
 	})
 	if _, err := a.Download(context.Background()); !errors.Is(err, want) {
 		t.Fatalf("error = %v, want %v", err, want)
+	}
+}
+
+func TestDownloadEmitsChildSpan(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("OBSERVABILITY_RECORD_DIR", dir)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("asset"))
+	}))
+	defer srv.Close()
+
+	rec := observability.New("install.sh")
+	defer rec.Close()
+	stepStart := time.Now()
+	netBefore := rec.NetBytes()
+	ctx, stepID := rec.StepBegin(t.Context(), "install_bun")
+	if _, err := (Artifact{DownloadURL: srv.URL + "/bun.zip"}).Download(ctx); err != nil {
+		t.Fatalf("download: %v", err)
+	}
+	rec.StepEnd("install_bun", stepID, stepStart, 0, netBefore)
+
+	// #nosec G304 -- record dir is a temporary test directory
+	raw, err := os.ReadFile(filepath.Join(dir, "spans.jsonl"))
+	if err != nil {
+		t.Fatalf("read spans.jsonl: %v", err)
+	}
+	var parent string
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		var s struct {
+			Kind         string `json:"kind"`
+			ParentSpanID string `json:"parent_span_id"`
+		}
+		if err := json.Unmarshal([]byte(line), &s); err != nil {
+			t.Fatalf("unmarshal %q: %v", line, err)
+		}
+		if s.Kind == "download" {
+			parent = s.ParentSpanID
+		}
+	}
+	if parent != stepID {
+		t.Fatalf("download parent_span_id = %q, want %q\n%s", parent, stepID, raw)
 	}
 }

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/observability"
 )
 
 // Artifact is a concrete downloadable file published for an application
@@ -34,7 +36,13 @@ func (a Artifact) Download(ctx context.Context) ([]byte, error) {
 	if a.DownloadURL == "" {
 		return nil, fmt.Errorf("artifact %s has no download URL", a.FileName)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.DownloadURL, nil)
+	return observability.ObserveFetch(ctx, "http", a.DownloadURL, func() ([]byte, error) {
+		return downloadHTTP(ctx, a.DownloadURL)
+	})
+}
+
+func downloadHTTP(ctx context.Context, rawURL string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +52,7 @@ func (a Artifact) Download(ctx context.Context) ([]byte, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("download %s: status %d", a.DownloadURL, resp.StatusCode)
+		return nil, fmt.Errorf("download %s: status %d", rawURL, resp.StatusCode)
 	}
 	return io.ReadAll(resp.Body)
 }
