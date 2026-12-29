@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	_ "modernc.org/sqlite"
 
@@ -569,5 +570,101 @@ func TestStepRunnerLinksChildSpansToStep(t *testing.T) {
 	}
 	if stepID == "" || childParent != stepID {
 		t.Fatalf("child parent_span_id = %q, step span_id = %q\n%s", childParent, stepID, raw)
+	}
+}
+
+func TestResourceLocker(t *testing.T) {
+	tests := []struct {
+		name string
+		run  func(t *testing.T, locker *ResourceLocker)
+	}{
+		{
+			name: "one holder per resource",
+			run: func(t *testing.T, locker *ResourceLocker) {
+				release, err := locker.Acquire(t.Context(), "apt")
+				if err != nil {
+					t.Fatalf("first Acquire(apt) error = %v", err)
+				}
+				got := make(chan error, 1)
+				go func() {
+					_, err := locker.Acquire(t.Context(), "apt")
+					got <- err
+				}()
+				select {
+				case err := <-got:
+					t.Fatalf("second Acquire(apt) while held = %v, want blocked", err)
+				case <-time.After(30 * time.Millisecond):
+				}
+				release()
+				select {
+				case err := <-got:
+					if err != nil {
+						t.Fatalf("second Acquire(apt) after release = %v", err)
+					}
+				case <-time.After(time.Second):
+					t.Fatal("second Acquire(apt) did not unblock after release")
+				}
+			},
+		},
+		{
+			name: "different resources overlap",
+			run: func(t *testing.T, locker *ResourceLocker) {
+				aptRelease, err := locker.Acquire(t.Context(), "apt")
+				if err != nil {
+					t.Fatalf("Acquire(apt) error = %v", err)
+				}
+				defer aptRelease()
+				flatpakRelease, err := locker.Acquire(t.Context(), "flatpak")
+				if err != nil {
+					t.Fatalf("Acquire(flatpak) while apt held = %v", err)
+				}
+				flatpakRelease()
+			},
+		},
+		{
+			name: "empty resource is never serialized",
+			run: func(t *testing.T, locker *ResourceLocker) {
+				first, err := locker.Acquire(t.Context(), "")
+				if err != nil {
+					t.Fatalf("first Acquire(\"\") error = %v", err)
+				}
+				defer first()
+				second, err := locker.Acquire(t.Context(), "")
+				if err != nil {
+					t.Fatalf("second Acquire(\"\") while first held = %v", err)
+				}
+				second()
+			},
+		},
+		{
+			name: "cancellation unblocks waiter",
+			run: func(t *testing.T, locker *ResourceLocker) {
+				release, err := locker.Acquire(t.Context(), "snap")
+				if err != nil {
+					t.Fatalf("Acquire(snap) error = %v", err)
+				}
+				defer release()
+				ctx, cancel := context.WithCancel(t.Context())
+				got := make(chan error, 1)
+				go func() {
+					_, err := locker.Acquire(ctx, "snap")
+					got <- err
+				}()
+				cancel()
+				select {
+				case err := <-got:
+					if !errors.Is(err, context.Canceled) {
+						t.Fatalf("Acquire(snap) on cancel = %v, want context.Canceled", err)
+					}
+				case <-time.After(time.Second):
+					t.Fatal("Acquire(snap) did not unblock on cancellation")
+				}
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.run(t, NewResourceLocker())
+		})
 	}
 }
