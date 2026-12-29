@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/observability"
 	domaintask "github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/task"
 )
 
@@ -108,28 +109,35 @@ func (r Registry) GuardApp(ctx context.Context, name string) (domaintask.GuardRe
 }
 
 func appExec(ctx context.Context, spec Exec) (string, error) {
-	// #nosec G204 -- command and arguments come from the application catalog
-	cmd := exec.CommandContext(ctx, spec.Args[0], spec.Args[1:]...)
-	if spec.Stdin != "" {
-		cmd.Stdin = strings.NewReader(spec.Stdin)
-	}
-	if len(spec.Env) > 0 {
-		cmd.Env = append(os.Environ(), spec.Env...)
-	}
-	if spec.Out != nil || spec.Err != nil {
-		cmd.Stdout = spec.Out
-		cmd.Stderr = spec.Err
-		return "", cmd.Run()
-	}
 	var out bytes.Buffer
-	cmd.Stdout = &out
-	err := cmd.Run()
+	err := observability.ObserveCommand(ctx, spec.Args, func() error {
+		// #nosec G204 -- command and arguments come from the application catalog
+		cmd := exec.CommandContext(ctx, spec.Args[0], spec.Args[1:]...)
+		if spec.Stdin != "" {
+			cmd.Stdin = strings.NewReader(spec.Stdin)
+		}
+		if len(spec.Env) > 0 {
+			cmd.Env = append(os.Environ(), spec.Env...)
+		}
+		if spec.Out != nil || spec.Err != nil {
+			cmd.Stdout = spec.Out
+			cmd.Stderr = spec.Err
+			return cmd.Run()
+		}
+		cmd.Stdout = &out
+		return cmd.Run()
+	})
 	return out.String(), err
 }
 
 func appFetch(ctx context.Context, url string) ([]byte, error) {
-	// Large release artifacts can exceed a fixed timeout; ctx bounds the request.
-	client := &http.Client{}
+	return observability.ObserveFetch(ctx, "http", url, func() ([]byte, error) {
+		// Large release artifacts can exceed a fixed timeout; ctx bounds the request.
+		return appFetchWithRetry(ctx, &http.Client{}, url)
+	})
+}
+
+func appFetchWithRetry(ctx context.Context, client *http.Client, url string) ([]byte, error) {
 	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
 		if err := waitRetry(ctx, attempt); err != nil {
