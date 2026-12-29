@@ -14,6 +14,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite" // Register the pure-Go SQLite driver for progress persistence.
+
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/observability"
 )
 
 const machineScopeKey = "ubuntu-workstation/phase-progress/v1"
@@ -137,7 +139,7 @@ func (s *progressStore) initRun(ctx context.Context, phaseName string, steps []S
 	if _, err := s.db.ExecContext(
 		ctx,
 		`INSERT OR IGNORE INTO phase (phase_id, name) VALUES (?, ?)`,
-		randomHex(16), phaseName,
+		observability.RandomHex(16), phaseName,
 	); err != nil {
 		return err
 	}
@@ -151,7 +153,7 @@ func (s *progressStore) initRun(ctx context.Context, phaseName string, steps []S
 	if err := s.syncSteps(ctx, steps); err != nil {
 		return err
 	}
-	s.runID = randomHex(16)
+	s.runID = observability.RandomHex(16)
 	_, err := s.db.ExecContext(
 		ctx,
 		`INSERT INTO phase_run (run_id, phase_id, started_at, status) VALUES (?, ?, ?, 'running')`,
@@ -166,7 +168,7 @@ func (s *progressStore) syncSteps(ctx context.Context, steps []Step) error {
 			ctx,
 			`INSERT INTO step (step_id, phase_id, label, ordinal) VALUES (?, ?, ?, ?)
 			 ON CONFLICT(phase_id, label) DO UPDATE SET ordinal = excluded.ordinal`,
-			randomHex(16), s.phaseID, step.Label, i,
+			observability.RandomHex(16), s.phaseID, step.Label, i,
 		); err != nil {
 			return err
 		}

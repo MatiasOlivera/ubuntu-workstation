@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -12,6 +13,8 @@ import (
 	"testing"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/observability"
 )
 
 func testConfig(t *testing.T, calls *[]string) (Config, *bytes.Buffer, *bytes.Buffer) {
@@ -521,5 +524,50 @@ func TestPrintProgress(t *testing.T) {
 		if !strings.Contains(detail.String(), want) {
 			t.Errorf("detail missing %q:\n%s", want, detail.String())
 		}
+	}
+}
+
+func TestStepRunnerLinksChildSpansToStep(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("OBSERVABILITY_RECORD_DIR", dir)
+	t.Setenv("OBSERVABILITY_RUN_ID", "test-run")
+	var calls []string
+	c, _, _ := testConfig(t, &calls)
+	steps := []Step{{
+		Label: "install_uv",
+		Run: func(ctx context.Context) error {
+			_, err := observability.ObserveFetch(ctx, "http", "https://example.invalid/uv.tar.gz", func() ([]byte, error) {
+				return []byte("uv"), nil
+			})
+			return err
+		},
+	}}
+	if code := Run(t.Context(), "install.sh", c, steps); code != 0 {
+		t.Fatalf("exit = %d", code)
+	}
+	// #nosec G304 -- record dir is a temporary test directory
+	raw, err := os.ReadFile(filepath.Join(dir, "spans.jsonl"))
+	if err != nil {
+		t.Fatalf("read spans: %v", err)
+	}
+	var stepID, childParent string
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		var s struct {
+			SpanID       string `json:"span_id"`
+			ParentSpanID string `json:"parent_span_id"`
+			Kind         string `json:"kind"`
+		}
+		if err := json.Unmarshal([]byte(line), &s); err != nil {
+			t.Fatalf("unmarshal %q: %v", line, err)
+		}
+		if s.Kind == "step" {
+			stepID = s.SpanID
+		}
+		if s.Kind == "download" {
+			childParent = s.ParentSpanID
+		}
+	}
+	if stepID == "" || childParent != stepID {
+		t.Fatalf("child parent_span_id = %q, step span_id = %q\n%s", childParent, stepID, raw)
 	}
 }
