@@ -222,4 +222,24 @@ record `20270101T045042Z-716388`, static gate including `go test -race` green,
 For context only, spec 078 recorded a single clean 4 CPU / 8 G install of 520s
 and ADR 0034 recorded ~681s for a cold 2 CPU / 4 G install; neither shares both
 the hardware and the no-cache conditions of this run, so they are not strict
-before/after pairs. No same-hardware cold sequential baseline was measured.
+before/after pairs.
+
+### Strict before/after on 4 CPU / 8 GB with warm apt cache
+
+Two fresh VMs with identical hardware and the same host apt-cacher-ng cache,
+one on the pre-change tip `f6c813e` and one on this branch, both green
+(`Defined state: PRESENT (59/59)`):
+
+| Measure | Sequential (`f6c813e`) | Parallel (cap 4) | Ratio |
+| --- | ---: | ---: | ---: |
+| Install phase span | 580.7s | 300.1s | 1.93x faster (−48.3%) |
+| Harness install phase | 737s | 377s | 1.96x faster (−48.8%) |
+| Full e2e total | 783s | 430s | 1.82x faster (−45.1%) |
+| Sum of step durations | 580.4s (max 1 concurrent) | 1075.7s (max 4) | 1.85x more work in flight |
+| Package-manager child spans | 433.9s | 427.6s | ~unchanged |
+| Download child spans | 67.6s | 172.5s | 2.55x (overlapped) |
+
+On this hardware package-manager time did not inflate under overlap, while
+download step durations grew from bandwidth contention yet overlapped enough
+to nearly halve the install phase. The measured 48.3% reduction falls within
+the 45–61% modeled range from the recorded historical spans.
