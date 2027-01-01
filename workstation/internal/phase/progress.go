@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite" // Register the pure-Go SQLite driver for progress persistence.
@@ -22,6 +23,7 @@ const machineScopeKey = "ubuntu-workstation/phase-progress/v1"
 
 const progressSchema = `
 PRAGMA foreign_keys = ON;
+PRAGMA busy_timeout = 5000;
 CREATE TABLE IF NOT EXISTS phase (
 	phase_id TEXT PRIMARY KEY,
 	name TEXT NOT NULL UNIQUE
@@ -56,6 +58,7 @@ type progressStore struct {
 	runID   string
 	stepIDs map[string]string
 	resume  map[string]bool
+	mu      sync.Mutex
 }
 
 func openProgressStore(ctx context.Context, phaseName string, c Config, steps []Step) *progressStore {
@@ -97,6 +100,7 @@ func openProgressDB(ctx context.Context, c Config) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
+	db.SetMaxOpenConns(1)
 	if _, err := db.ExecContext(ctx, progressSchema); err != nil {
 		_ = db.Close()
 		return nil, err
@@ -226,6 +230,8 @@ func (s *progressStore) shouldSkip(label string) bool {
 }
 
 func (s *progressStore) recordStep(ctx context.Context, label, status string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.db == nil {
 		return
 	}

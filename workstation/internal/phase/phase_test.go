@@ -21,7 +21,7 @@ import (
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/observability"
 )
 
-func testConfig(t *testing.T, calls *[]string) (Config, *bytes.Buffer, *bytes.Buffer) {
+func testConfig(t *testing.T, calls *recordingCalls) (Config, *bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
 	var out, errOut bytes.Buffer
 	c := Config{
@@ -31,32 +31,32 @@ func testConfig(t *testing.T, calls *[]string) (Config, *bytes.Buffer, *bytes.Bu
 		Out:       &out,
 		ErrOut:    &errOut,
 		Register: func(_ context.Context, name string) error {
-			*calls = append(*calls, "register:"+name)
+			calls.add("register:" + name)
 			return nil
 		},
 		InstallPackage: func(_ context.Context, name string) error {
-			*calls = append(*calls, "package:"+name)
+			calls.add("package:" + name)
 			return nil
 		},
 		InstallApp: func(_ context.Context, name string) error {
-			*calls = append(*calls, "app:"+name)
+			calls.add("app:" + name)
 			return nil
 		},
 		ApplyApp: func(_ context.Context, name string) error {
-			*calls = append(*calls, "apply-app:"+name)
+			calls.add("apply-app:" + name)
 			return nil
 		},
 		ApplyTask: func(_ context.Context, name string, _ []string) error {
-			*calls = append(*calls, "task:"+name)
+			calls.add("task:" + name)
 			return nil
 		},
 		Run: func(_ context.Context, args ...string) error {
-			*calls = append(*calls, "run:"+strings.Join(args, " "))
+			calls.add("run:" + strings.Join(args, " "))
 			return nil
 		},
 		Capture: func(context.Context, ...string) (string, error) { return "", nil },
 		Report: func(context.Context) error {
-			*calls = append(*calls, "report")
+			calls.add("report")
 			return nil
 		},
 	}
@@ -72,8 +72,8 @@ func labels(steps []Step) []string {
 }
 
 func TestInstallStepOrder(t *testing.T) {
-	var calls []string
-	c, _, _ := testConfig(t, &calls)
+	calls := &recordingCalls{}
+	c, _, _ := testConfig(t, calls)
 	got := labels(c.InstallSteps())
 	want := []string{
 		"install_make", "install_curl", "install_chezmoi", "register_flathub",
@@ -99,15 +99,15 @@ func TestInstallStepOrder(t *testing.T) {
 	if err := Run(t.Context(), "install", c, c.InstallSteps()); err != 0 {
 		t.Fatalf("install phase exit = %d", err)
 	}
-	if calls[len(calls)-1] != "report" {
-		t.Errorf("last call = %q, want report", calls[len(calls)-1])
+	if got := calls.snapshot(); len(got) == 0 || got[len(got)-1] != "report" {
+		t.Errorf("last call = %q, want report", got)
 	}
 }
 
 func TestPostInstallStepOrder(t *testing.T) {
 	t.Setenv("SKIP_UPGRADE", "1")
-	var calls []string
-	c, _, _ := testConfig(t, &calls)
+	calls := &recordingCalls{}
+	c, _, _ := testConfig(t, calls)
 	got := labels(c.PostInstallSteps())
 	want := []string{
 		"install_oh_my_zsh", "install_oh_my_zsh_plugins", "install_powerlevel10k",
@@ -159,8 +159,8 @@ func TestStepRunnerFailurePolicy(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			var calls []string
-			c, _, errOut := testConfig(t, &calls)
+			calls := &recordingCalls{}
+			c, _, errOut := testConfig(t, calls)
 			c.FailFast = tc.failFast
 			if code := Run(t.Context(), "install", c, tc.steps); code != tc.wantCode {
 				t.Errorf("exit = %d, want %d", code, tc.wantCode)
@@ -176,8 +176,8 @@ func TestStepRunnerRecordsSpans(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("OBSERVABILITY_RECORD_DIR", dir)
 	t.Setenv("OBSERVABILITY_RUN_ID", "test-run")
-	var calls []string
-	c, _, _ := testConfig(t, &calls)
+	calls := &recordingCalls{}
+	c, _, _ := testConfig(t, calls)
 	steps := []Step{{Label: "install_uv"}}
 	if code := Run(t.Context(), "install.sh", c, steps); code != 0 {
 		t.Fatalf("exit = %d", code)
@@ -205,18 +205,18 @@ func TestPhaseProgressResume(t *testing.T) {
 		{
 			name: "fresh install runs all steps and report",
 			run: func(t *testing.T) {
-				var ran []string
-				c, _, _ := testConfig(t, &ran)
+				ran := &recordingCalls{}
+				c, _, _ := testConfig(t, ran)
 				steps := []Step{
-					{Label: "step_a", Run: func(context.Context) error { ran = append(ran, "step_a"); return nil }},
-					{Label: "report", Run: func(context.Context) error { ran = append(ran, "report"); return nil }},
+					{Label: "step_a", Run: func(context.Context) error { ran.add("step_a"); return nil }},
+					{Label: "report", Run: func(context.Context) error { ran.add("report"); return nil }},
 				}
 				if code := Run(t.Context(), "install", c, steps); code != 0 {
 					t.Fatalf("exit = %d, want 0", code)
 				}
 				want := []string{"step_a", "report"}
-				if !reflect.DeepEqual(ran, want) {
-					t.Errorf("ran = %v, want %v", ran, want)
+				if !reflect.DeepEqual(ran.snapshot(), want) {
+					t.Errorf("ran = %v, want %v", ran.snapshot(), want)
 				}
 			},
 		},
@@ -225,37 +225,37 @@ func TestPhaseProgressResume(t *testing.T) {
 			run: func(t *testing.T) {
 				stateDir := t.TempDir()
 				failB := true
-				var ran1 []string
-				c1, _, _ := testConfig(t, &ran1)
+				ran1 := &recordingCalls{}
+				c1, _, _ := testConfig(t, ran1)
 				c1.StateDir = stateDir
-				mkSteps := func(ran *[]string) []Step {
+				mkSteps := func(ran *recordingCalls) []Step {
 					return []Step{
-						{Label: "step_a", Run: func(context.Context) error { *ran = append(*ran, "step_a"); return nil }},
+						{Label: "step_a", Run: func(context.Context) error { ran.add("step_a"); return nil }},
 						{Label: "step_b", Run: func(context.Context) error {
-							*ran = append(*ran, "step_b")
+							ran.add("step_b")
 							if failB {
 								return errors.New("boom")
 							}
 							return nil
 						}},
-						{Label: "step_c", Run: func(context.Context) error { *ran = append(*ran, "step_c"); return nil }},
-						{Label: "report", Run: func(context.Context) error { *ran = append(*ran, "report"); return nil }},
+						{Label: "step_c", Run: func(context.Context) error { ran.add("step_c"); return nil }},
+						{Label: "report", Run: func(context.Context) error { ran.add("report"); return nil }},
 					}
 				}
-				if code := Run(t.Context(), "install", c1, mkSteps(&ran1)); code != 1 {
+				if code := Run(t.Context(), "install", c1, mkSteps(ran1)); code != 1 {
 					t.Fatalf("run 1 exit = %d, want 1", code)
 				}
 
 				failB = false
-				var ran2 []string
-				c2, _, _ := testConfig(t, &ran2)
+				ran2 := &recordingCalls{}
+				c2, _, _ := testConfig(t, ran2)
 				c2.StateDir = stateDir
-				if code := Run(t.Context(), "install", c2, mkSteps(&ran2)); code != 0 {
+				if code := Run(t.Context(), "install", c2, mkSteps(ran2)); code != 0 {
 					t.Fatalf("run 2 exit = %d, want 0", code)
 				}
 				want := []string{"step_b", "report"}
-				if !reflect.DeepEqual(ran2, want) {
-					t.Errorf("run 2 ran = %v, want %v", ran2, want)
+				if !reflect.DeepEqual(ran2.snapshot(), want) {
+					t.Errorf("run 2 ran = %v, want %v", ran2.snapshot(), want)
 				}
 			},
 		},
@@ -264,30 +264,30 @@ func TestPhaseProgressResume(t *testing.T) {
 			run: func(t *testing.T) {
 				t.Setenv("FLATHUB_AVAILABLE", "")
 				stateDir := t.TempDir()
-				mkSteps := func(ran *[]string, c Config) []Step {
+				mkSteps := func(ran *recordingCalls, c Config) []Step {
 					return []Step{
 						c.flathubStep(),
-						{Label: "step_a", Run: func(context.Context) error { *ran = append(*ran, "step_a"); return nil }},
-						{Label: "report", Run: func(context.Context) error { *ran = append(*ran, "report"); return nil }},
+						{Label: "step_a", Run: func(context.Context) error { ran.add("step_a"); return nil }},
+						{Label: "report", Run: func(context.Context) error { ran.add("report"); return nil }},
 					}
 				}
-				var ran1 []string
-				c1, _, _ := testConfig(t, &ran1)
+				ran1 := &recordingCalls{}
+				c1, _, _ := testConfig(t, ran1)
 				c1.StateDir = stateDir
-				if code := Run(t.Context(), "install", c1, mkSteps(&ran1, c1)); code != 0 {
+				if code := Run(t.Context(), "install", c1, mkSteps(ran1, c1)); code != 0 {
 					t.Fatalf("run 1 exit = %d", code)
 				}
 
 				t.Setenv("FLATHUB_AVAILABLE", "")
-				var ran2 []string
-				c2, out2, _ := testConfig(t, &ran2)
+				ran2 := &recordingCalls{}
+				c2, out2, _ := testConfig(t, ran2)
 				c2.StateDir = stateDir
-				if code := Run(t.Context(), "install", c2, mkSteps(&ran2, c2)); code != 0 {
+				if code := Run(t.Context(), "install", c2, mkSteps(ran2, c2)); code != 0 {
 					t.Fatalf("run 2 exit = %d", code)
 				}
 				want := []string{"register:flathub", "report"}
-				if !reflect.DeepEqual(ran2, want) {
-					t.Errorf("run 2 ran = %v, want %v", ran2, want)
+				if !reflect.DeepEqual(ran2.snapshot(), want) {
+					t.Errorf("run 2 ran = %v, want %v", ran2.snapshot(), want)
 				}
 				if got := os.Getenv("FLATHUB_AVAILABLE"); got != "1" {
 					t.Errorf("FLATHUB_AVAILABLE = %q, want 1", got)
@@ -301,29 +301,29 @@ func TestPhaseProgressResume(t *testing.T) {
 			name: "machine ID change invalidates prior progress",
 			run: func(t *testing.T) {
 				t.Setenv("XDG_STATE_HOME", t.TempDir())
-				var ran1 []string
-				c1, _, _ := testConfig(t, &ran1)
+				ran1 := &recordingCalls{}
+				c1, _, _ := testConfig(t, ran1)
 				c1.StateDir = ""
 				c1.MachineID = "machine-one"
 				steps1 := []Step{
-					{Label: "step_a", Run: func(context.Context) error { ran1 = append(ran1, "step_a"); return nil }},
+					{Label: "step_a", Run: func(context.Context) error { ran1.add("step_a"); return nil }},
 				}
 				if code := Run(t.Context(), "install", c1, steps1); code != 0 {
 					t.Fatalf("run 1 exit = %d", code)
 				}
 
-				var ran2 []string
-				c2, _, _ := testConfig(t, &ran2)
+				ran2 := &recordingCalls{}
+				c2, _, _ := testConfig(t, ran2)
 				c2.StateDir = ""
 				c2.MachineID = "machine-two"
 				steps2 := []Step{
-					{Label: "step_a", Run: func(context.Context) error { ran2 = append(ran2, "step_a"); return nil }},
+					{Label: "step_a", Run: func(context.Context) error { ran2.add("step_a"); return nil }},
 				}
 				if code := Run(t.Context(), "install", c2, steps2); code != 0 {
 					t.Fatalf("run 2 exit = %d", code)
 				}
-				if !reflect.DeepEqual(ran2, []string{"step_a"}) {
-					t.Errorf("run 2 ran = %v, want [step_a]", ran2)
+				if !reflect.DeepEqual(ran2.snapshot(), []string{"step_a"}) {
+					t.Errorf("run 2 ran = %v, want [step_a]", ran2.snapshot())
 				}
 			},
 		},
@@ -331,26 +331,26 @@ func TestPhaseProgressResume(t *testing.T) {
 			name: "UW_RESET_STEPS=1 forces full rerun without erasing history",
 			run: func(t *testing.T) {
 				stateDir := t.TempDir()
-				var ran1 []string
-				c1, _, _ := testConfig(t, &ran1)
+				ran1 := &recordingCalls{}
+				c1, _, _ := testConfig(t, ran1)
 				c1.StateDir = stateDir
 				if code := Run(t.Context(), "install", c1, []Step{
-					{Label: "step_a", Run: func(context.Context) error { ran1 = append(ran1, "step_a"); return nil }},
+					{Label: "step_a", Run: func(context.Context) error { ran1.add("step_a"); return nil }},
 				}); code != 0 {
 					t.Fatalf("run 1 exit = %d", code)
 				}
 
 				t.Setenv("UW_RESET_STEPS", "1")
-				var ran2 []string
-				c2, _, _ := testConfig(t, &ran2)
+				ran2 := &recordingCalls{}
+				c2, _, _ := testConfig(t, ran2)
 				c2.StateDir = stateDir
 				if code := Run(t.Context(), "install", c2, []Step{
-					{Label: "step_a", Run: func(context.Context) error { ran2 = append(ran2, "step_a"); return nil }},
+					{Label: "step_a", Run: func(context.Context) error { ran2.add("step_a"); return nil }},
 				}); code != 0 {
 					t.Fatalf("run 2 exit = %d", code)
 				}
-				if !reflect.DeepEqual(ran2, []string{"step_a"}) {
-					t.Errorf("run 2 ran = %v, want [step_a]", ran2)
+				if !reflect.DeepEqual(ran2.snapshot(), []string{"step_a"}) {
+					t.Errorf("run 2 ran = %v, want [step_a]", ran2.snapshot())
 				}
 
 				db, err := sql.Open("sqlite", filepath.Join(stateDir, "state.db"))
@@ -372,13 +372,13 @@ func TestPhaseProgressResume(t *testing.T) {
 			run: func(t *testing.T) {
 				stateDir := t.TempDir()
 				failAdv := true
-				var ran1 []string
-				c1, _, _ := testConfig(t, &ran1)
+				ran1 := &recordingCalls{}
+				c1, _, _ := testConfig(t, ran1)
 				c1.StateDir = stateDir
-				mkSteps := func(ran *[]string) []Step {
+				mkSteps := func(ran *recordingCalls) []Step {
 					return []Step{
 						{Label: "adv", Advisory: true, Run: func(context.Context) error {
-							*ran = append(*ran, "adv")
+							ran.add("adv")
 							if failAdv {
 								return errors.New("adv err")
 							}
@@ -386,19 +386,19 @@ func TestPhaseProgressResume(t *testing.T) {
 						}},
 					}
 				}
-				if code := Run(t.Context(), "install", c1, mkSteps(&ran1)); code != 0 {
+				if code := Run(t.Context(), "install", c1, mkSteps(ran1)); code != 0 {
 					t.Fatalf("run 1 exit = %d, want 0", code)
 				}
 
 				failAdv = false
-				var ran2 []string
-				c2, _, _ := testConfig(t, &ran2)
+				ran2 := &recordingCalls{}
+				c2, _, _ := testConfig(t, ran2)
 				c2.StateDir = stateDir
-				if code := Run(t.Context(), "install", c2, mkSteps(&ran2)); code != 0 {
+				if code := Run(t.Context(), "install", c2, mkSteps(ran2)); code != 0 {
 					t.Fatalf("run 2 exit = %d, want 0", code)
 				}
-				if !reflect.DeepEqual(ran2, []string{"adv"}) {
-					t.Errorf("run 2 ran = %v, want [adv]", ran2)
+				if !reflect.DeepEqual(ran2.snapshot(), []string{"adv"}) {
+					t.Errorf("run 2 ran = %v, want [adv]", ran2.snapshot())
 				}
 			},
 		},
@@ -409,16 +409,16 @@ func TestPhaseProgressResume(t *testing.T) {
 				if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
 					t.Fatal(err)
 				}
-				var ran []string
-				c, _, errOut := testConfig(t, &ran)
+				ran := &recordingCalls{}
+				c, _, errOut := testConfig(t, ran)
 				c.StateDir = blocker
 				if code := Run(t.Context(), "install", c, []Step{
-					{Label: "step_a", Run: func(context.Context) error { ran = append(ran, "step_a"); return nil }},
+					{Label: "step_a", Run: func(context.Context) error { ran.add("step_a"); return nil }},
 				}); code != 0 {
 					t.Fatalf("exit = %d, want 0", code)
 				}
-				if !reflect.DeepEqual(ran, []string{"step_a"}) {
-					t.Errorf("ran = %v, want [step_a]", ran)
+				if !reflect.DeepEqual(ran.snapshot(), []string{"step_a"}) {
+					t.Errorf("ran = %v, want [step_a]", ran.snapshot())
 				}
 				if errOut.Len() == 0 {
 					t.Errorf("expected diagnostic warning on ErrOut, got empty")
@@ -429,8 +429,8 @@ func TestPhaseProgressResume(t *testing.T) {
 			name: "distinct run_id and per-step outcomes persisted in 4-table schema",
 			run: func(t *testing.T) {
 				stateDir := t.TempDir()
-				var ran1 []string
-				c1, _, _ := testConfig(t, &ran1)
+				ran1 := &recordingCalls{}
+				c1, _, _ := testConfig(t, ran1)
 				c1.StateDir = stateDir
 				steps := []Step{
 					{Label: "step_a", Run: func(context.Context) error { return nil }},
@@ -489,8 +489,8 @@ func TestPrintProgress(t *testing.T) {
 		t.Errorf("empty output = %q", empty.String())
 	}
 
-	var ran []string
-	rc, _, _ := testConfig(t, &ran)
+	ran := &recordingCalls{}
+	rc, _, _ := testConfig(t, ran)
 	rc.StateDir = stateDir
 	if code := Run(t.Context(), "install", rc, []Step{{Label: "step_a"}}); code != 0 {
 		t.Fatalf("run exit = %d", code)
@@ -535,8 +535,8 @@ func TestStepRunnerLinksChildSpansToStep(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("OBSERVABILITY_RECORD_DIR", dir)
 	t.Setenv("OBSERVABILITY_RUN_ID", "test-run")
-	var calls []string
-	c, _, _ := testConfig(t, &calls)
+	calls := &recordingCalls{}
+	c, _, _ := testConfig(t, calls)
 	steps := []Step{{
 		Label: "install_uv",
 		Run: func(ctx context.Context) error {
@@ -769,7 +769,7 @@ func TestWaveExecution(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := &recordingCalls{}
-			c, out, errOut := testConfig(t, &[]string{})
+			c, out, errOut := testConfig(t, &recordingCalls{})
 			t.Setenv("OBSERVABILITY_RECORD_DIR", "")
 			want := 0
 			if tc.name == "collect all failures and ignore advisory" || tc.name == "fail fast cancels remaining steps" {
@@ -784,7 +784,7 @@ func TestWaveExecution(t *testing.T) {
 
 func TestWaveProgressResume(t *testing.T) {
 	calls := &recordingCalls{}
-	c, _, errOut := testConfig(t, &[]string{})
+	c, _, errOut := testConfig(t, &recordingCalls{})
 	steps := []Step{
 		{Label: "install_a", Run: func(context.Context) error { calls.add("a"); return nil }},
 		{Label: "install_b", Run: func(context.Context) error { return errors.New("boom") }},
@@ -793,7 +793,7 @@ func TestWaveProgressResume(t *testing.T) {
 		t.Fatalf("first run exit = %d, want 1", code)
 	}
 	calls = &recordingCalls{}
-	c2, _, errOut2 := testConfig(t, &[]string{})
+	c2, _, errOut2 := testConfig(t, &recordingCalls{})
 	c2.StateDir = c.StateDir
 	steps[1].Run = func(context.Context) error { calls.add("b"); return nil }
 	if code := Run(t.Context(), "install", c2, steps); code != 0 {
@@ -812,7 +812,7 @@ func TestWaveSpans(t *testing.T) {
 	t.Setenv("OBSERVABILITY_RECORD_DIR", dir)
 	t.Setenv("OBSERVABILITY_RUN_ID", "wave-run")
 	calls := &recordingCalls{}
-	c, _, _ := testConfig(t, &[]string{})
+	c, _, _ := testConfig(t, &recordingCalls{})
 	steps := []Step{
 		{Label: "install_a", Run: func(context.Context) error { calls.add("a"); return nil }},
 		{Label: "install_b", Run: func(context.Context) error { calls.add("b"); return nil }},
