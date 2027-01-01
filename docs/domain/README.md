@@ -13,6 +13,8 @@ appear. The code owns what a term does, these files own what we call it.
 - [Checksums file](checksums-file.md) — a file holding expected digests
 - [Integrity](integrity.md) — evidence that an artifact's bytes are authentic
 - [Metadata](metadata.md) — the description fetched before an artifact, with its three forms
+- [Step](step.md) — one declared unit of work in the Install process
+- [Wave](wave.md) — steps with no dependency between them whose work may overlap
 
 ## Relationships
 
@@ -33,7 +35,11 @@ flowchart LR
     Repo -->|depends on| Pkg
     Step -->|depends on| Pkg
     Proc[Install process] -->|installs| App
-    Proc -->|runs| Step[Task]
+    Proc -->|runs| Wave
+    Wave -->|contains| Step
+    Step -->|depends on| OtherStep[Step]
+    Step -->|uses install method of| App
+    Method[Install method] -->|determines| Res[Serialized resource]
 ```
 
 The three metadata forms are documented in [Metadata](metadata.md#forms); the
@@ -60,6 +66,10 @@ diagram shows the family only.
 | Publisher manifest → GitHub release | fallback when the manifest carries no integrity material |
 | Install process → Application | installs it |
 | Install process → Task | runs it |
+| Install process → Wave | one to many over a phase |
+| Wave → Step | one to many independent steps |
+| Step → Step | zero or more dependencies |
+| Install method → Serialized resource | zero or one shared machine facility |
 
 The checksums-file relationship is asymmetric: an artifact may take its digest
 from a companion file, but a single published file can hold digests for several

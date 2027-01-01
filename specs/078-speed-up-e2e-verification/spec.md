@@ -202,14 +202,16 @@ Scenario: static gate stays green
 - [ ] The stream fix applies to every setup run, while the measured win is
       largest on repeat runs; fresh `--vm` runs keep launch, cloud-init,
       snapshot, install and all repository/release validation.
-- [ ] The `[+Ns]` phase markers, `fail`/`pass` accounting, lock guard, and record
+- [ ] The `[+Ns]` harness phase markers (not Go step timings, spec 0247),
+      `fail`/`pass` accounting, lock guard, and record
       copying on success and failure must behave exactly as before.
 - [ ] No new dependency, no VM snapshot change, no new secrets; the static gate
       remains zero-dependency and offline.
 - [ ] No persistent mount: the measured data movement is under a second for both
       paths, and `native` mounts require a stopped VM.
-- [ ] VM defaults stay at 2 CPUs / 4 G / 50 G until more than one sizing sample
-      justifies a change.
+- [ ] VM defaults are 4 CPUs / 8 G / 50 G, after the original 4/8 sample and
+      the larger-machine concurrency experiment in spec 0247 added a second
+      sizing sample.
 - [ ] A before/after timing for a warm --reuse run must be recorded, along with
       the mount/transfer and resource-size comparison data.
 - [ ] The dev-only iteration helper changes no full-verification behaviour;

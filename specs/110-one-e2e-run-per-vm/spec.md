@@ -109,7 +109,9 @@ Scenario: static gate stays green
 - [ ] Ownership is released by the operating system when the owning process ends,
       including abnormal termination.
 - [ ] The guard adds no dependency on Docker, networking, Grafana, or a collector,
-      and does not change the existing per-phase timing or `[+Ns]` output format.
+      and does not change the existing per-phase timing or step output format
+      (the Go phase runner reports step timing in observability spans,
+      spec 0247).
 - [ ] New logic is covered by a hermetic test that fails when two contenders can
       own the same VM at once; no live Multipass, sudo, apt or downloads on host.
 - [ ] `README.md` (Testing section) and the `run-tests` skill describe the guard

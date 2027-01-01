@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/MatiasOlivera/ubuntu-workstation/workstation/internal/app"
@@ -41,10 +42,10 @@ func TestBunApplicationWithMockedDownloads(t *testing.T) {
 	}
 
 	location := filepath.Join(t.TempDir(), "bun")
-	var fetches int
+	var fetches atomic.Int32
 	var out, errOut bytes.Buffer
 	c := Context{Exe: "uw", Stdout: &out, Stderr: &errOut, Fetch: func(_ context.Context, url string) ([]byte, error) {
-		fetches++
+		fetches.Add(1)
 		if strings.HasSuffix(url, "SHASUMS256.txt") {
 			return []byte(digest + "  bun-linux-x64.zip\n"), nil
 		}
@@ -63,8 +64,8 @@ func TestBunApplicationWithMockedDownloads(t *testing.T) {
 	if code := v2Install(context.Background(), c, meta, "bun-linux-x64.zip", location, "false"); code != 0 {
 		t.Fatalf("v2-install exit = %d", code)
 	}
-	if fetches != 2 {
-		t.Fatalf("fetches = %d, want 2 mocked downloads", fetches)
+	if got := fetches.Load(); got != 2 {
+		t.Fatalf("fetches = %d, want 2 mocked downloads", got)
 	}
 	installed, err := os.ReadFile(filepath.Clean(location))
 	if err != nil {

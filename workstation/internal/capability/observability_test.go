@@ -1,11 +1,14 @@
 package capability
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -86,5 +89,91 @@ func TestCapabilitiesEmitChildSpans(t *testing.T) {
 	}
 	if downloads != 3 || pkgManagers != 2 {
 		t.Fatalf("got downloads=%d pkgManagers=%d, want 3 and 2\n%s", downloads, pkgManagers, raw)
+	}
+}
+
+func TestRegistryWithCommandLock(t *testing.T) {
+	wantErr := errors.New("boom")
+	tests := []struct {
+		name      string
+		args      []string
+		lockErr   error
+		runErr    error
+		wantLocks []string
+		wantRuns  int
+		wantErr   error
+	}{
+		{
+			name:      "apt acquires apt",
+			args:      []string{"sudo", "apt", "install", "-y", "make"},
+			wantLocks: []string{"acquire:apt", "release:apt"},
+			wantRuns:  1,
+		},
+		{
+			name:      "apt-get shares apt",
+			args:      []string{"sudo", "apt-get", "install", "-y", "git"},
+			wantLocks: []string{"acquire:apt", "release:apt"},
+			wantRuns:  1,
+		},
+		{
+			name:      "flatpak acquires flatpak",
+			args:      []string{"sudo", "flatpak", "install", "flathub", "-y"},
+			wantLocks: []string{"acquire:flatpak", "release:flatpak"},
+			wantRuns:  1,
+		},
+		{
+			name:      "snap acquires snap",
+			args:      []string{"sudo", "snap", "install", "gitkraken"},
+			wantLocks: []string{"acquire:snap", "release:snap"},
+			wantRuns:  1,
+		},
+		{
+			name:     "download runs without a lock",
+			args:     []string{"curl", "-fsSL", "https://example.invalid"},
+			wantRuns: 1,
+		},
+		{
+			name:      "lock error stops the command",
+			args:      []string{"sudo", "apt", "install", "-y", "make"},
+			lockErr:   wantErr,
+			wantLocks: []string{"acquire:apt"},
+			wantRuns:  0,
+			wantErr:   wantErr,
+		},
+		{
+			name:      "release happens on command error",
+			args:      []string{"sudo", "apt", "install", "-y", "make"},
+			runErr:    wantErr,
+			wantLocks: []string{"acquire:apt", "release:apt"},
+			wantRuns:  1,
+			wantErr:   wantErr,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var locks, runs []string
+			r := New("").WithAppDeps(AppDeps{
+				Run: func(_ context.Context, spec Exec) (string, error) {
+					runs = append(runs, strings.Join(spec.Args, " "))
+					return "", tc.runErr
+				},
+			}).WithCommandLock(func(_ context.Context, resource string) (func(), error) {
+				locks = append(locks, "acquire:"+resource)
+				if tc.lockErr != nil {
+					return nil, tc.lockErr
+				}
+				return func() { locks = append(locks, "release:"+resource) }, nil
+			})
+			_, err := r.appDeps.Run(t.Context(), Exec{Args: tc.args})
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("Run(%q) error = %v, want %v", tc.args, err, tc.wantErr)
+			}
+			if !reflect.DeepEqual(locks, tc.wantLocks) {
+				t.Errorf("Run(%q) locks = %q, want %q", tc.args, locks, tc.wantLocks)
+			}
+			if len(runs) != tc.wantRuns {
+				t.Errorf("Run(%q) command calls = %d, want %d", tc.args, len(runs), tc.wantRuns)
+			}
+		})
 	}
 }

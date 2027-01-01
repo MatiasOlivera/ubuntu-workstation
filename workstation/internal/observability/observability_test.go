@@ -178,3 +178,27 @@ func TestObserveNoopWithoutContextRecorder(t *testing.T) {
 		t.Fatalf("ObserveFetch without recorder = (%q, %v, %v)", data, err, called)
 	}
 }
+
+func TestCommandResource(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "apt", args: []string{"sudo", "apt", "install", "-y", "make"}, want: "apt"},
+		{name: "apt get", args: []string{"sudo", "apt-get", "install", "-y", "git"}, want: "apt"},
+		{name: "flatpak", args: []string{"sudo", "flatpak", "install", "flathub", "-y"}, want: "flatpak"},
+		{name: "snap", args: []string{"sudo", "snap", "install", "gitkraken"}, want: "snap"},
+		{name: "sudo curl is not serialized", args: []string{"sudo", "curl", "-fsSL", "https://example.invalid"}, want: ""},
+		{name: "git is not serialized", args: []string{"git", "clone", "https://example.invalid"}, want: ""},
+		{name: "sudo alone", args: []string{"sudo"}, want: ""},
+		{name: "empty", args: nil, want: ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := CommandResource(tc.args); got != tc.want {
+				t.Errorf("CommandResource(%q) = %q, want %q", tc.args, got, tc.want)
+			}
+		})
+	}
+}

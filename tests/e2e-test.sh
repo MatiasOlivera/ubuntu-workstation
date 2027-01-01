@@ -61,7 +61,7 @@ run_e2e_phase() {
 
 		phase_begin
 		cloud_init=""
-		launch_args=(--name "$VM_NAME" --cpus 2 --memory 4G --disk 50G)
+		launch_args=(--name "$VM_NAME" --cpus 4 --memory 8G --disk 50G)
 		if [[ ${apt_cache_started:-0} -eq 1 ]]; then
 			cloud_init="$(bash "$ROOT/tests/apt-cache/e2e-apt-cache.sh" cloud-init "$apt_cache_host_ip" 2>/dev/null)"
 		fi

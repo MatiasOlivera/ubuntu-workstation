@@ -24,6 +24,9 @@ var ErrUnknownApplication = errors.New("unknown application")
 // requested for an application that does not define configuration state.
 var ErrUnsupportedAppVerb = errors.New("unsupported application verb")
 
+// CommandLock grants exclusive use of resource until its release function runs.
+type CommandLock func(context.Context, string) (func(), error)
+
 // AppDeps carries the external operations used by application capabilities.
 // Tests replace them to assert the commands, downloads and checks produced.
 type AppDeps struct {
@@ -64,6 +67,28 @@ func defaultAppDeps() AppDeps {
 		Arch:     func() string { return runtime.GOARCH },
 		OS:       func() string { return runtime.GOOS },
 	}
+}
+
+// WithCommandLock returns a registry whose package-manager commands acquire
+// their serialized resource through lock before running.
+func (r Registry) WithCommandLock(lock CommandLock) Registry {
+	run := r.appDeps.Run
+	if run == nil || lock == nil {
+		return r
+	}
+	r.appDeps.Run = func(ctx context.Context, spec Exec) (string, error) {
+		resource := observability.CommandResource(spec.Args)
+		if resource == "" {
+			return run(ctx, spec)
+		}
+		release, err := lock(ctx, resource)
+		if err != nil {
+			return "", err
+		}
+		defer release()
+		return run(ctx, spec)
+	}
+	return r
 }
 
 // InstallApp installs the named application capability.

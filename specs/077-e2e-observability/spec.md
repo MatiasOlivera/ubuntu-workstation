@@ -174,9 +174,10 @@ Scenario: static checks stay green
       running collector to the e2e gate.
 - [ ] The chosen option and its rejected alternatives are recorded in an MADR
       decision record under `docs/decisions/`.
-- [ ] The existing `[+Ns] <label>` and `FAILED: <label> (status n)` console
-      output of `provision/shared/steps.sh` keeps its exact format; specs 030 and
-      082 depend on it and the functional tests assert it.
+- [ ] The shared setup instrumentation keeps its `[+Ns] <label>` and
+      `FAILED: <label> (status n)` console format for functional tests; the Go
+      phase runner reports step timing only in observability spans and omits
+      `[+Ns]` lines (spec 0247).
 - [ ] Instrumentation is source-only where it lives in setup helpers, stays
       shellcheck-clean, and does not disturb the sudo keepalive or EXIT traps.
 - [ ] No host metadata, no CPU/RSS accounting, no syscall tracing, and no
