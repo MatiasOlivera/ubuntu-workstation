@@ -25,9 +25,10 @@ A new file in `phase` owns a small SQLite-backed progress store:
    empty set (existing behavior), so progress storage faults cannot block a
    setup run.
 4. In the existing step loop (`phase.go:215`), skip `step.Run` when the label is
-   in the set, while still emitting the `[+Ns] <label>` timing line and the
-   observability span (`rec.stepBegin`/`rec.stepEnd`) so record shape stays
-   unchanged; record a `skipped` `step_result` for `(run_id, step_id)`. Two
+   in the set, while still printing the step label and the observability span
+   (`rec.StepBegin`/`rec.StepEnd`) so record shape stays unchanged; per-step
+   `[+Ns]` timing lines were removed in spec 0247. Record a `skipped`
+   `step_result` for `(run_id, step_id)`. Two
    steps are exempt from skipping: `report` (observation, not work) and
    `register_flathub` (sets `FLATHUB_AVAILABLE` at `phase.go:198`, read by
    `application_flatpak.go:79`).

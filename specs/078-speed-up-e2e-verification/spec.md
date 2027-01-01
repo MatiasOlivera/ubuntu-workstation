@@ -202,7 +202,8 @@ Scenario: static gate stays green
 - [ ] The stream fix applies to every setup run, while the measured win is
       largest on repeat runs; fresh `--vm` runs keep launch, cloud-init,
       snapshot, install and all repository/release validation.
-- [ ] The `[+Ns]` phase markers, `fail`/`pass` accounting, lock guard, and record
+- [ ] The `[+Ns]` harness phase markers (not Go step timings, spec 0247),
+      `fail`/`pass` accounting, lock guard, and record
       copying on success and failure must behave exactly as before.
 - [ ] No new dependency, no VM snapshot change, no new secrets; the static gate
       remains zero-dependency and offline.

@@ -1,5 +1,10 @@
 # spec.md - `030-surface-failed-install-steps`
 
+> Later decision: the Go phase runner (spec 0247) prints each step label without
+> `[+Ns]` elapsed time, because step durations are recorded in observability
+> spans. `FAILED:` diagnostics, the failed-step summary, collect-all-failures,
+> advisory policy and opt-in fail-fast remain as specified here.
+
 ## Context
 
 Issue: [#30](https://github.com/MatiasOlivera/ubuntu-config/issues/30), milestone

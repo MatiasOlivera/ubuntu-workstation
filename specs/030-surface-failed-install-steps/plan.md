@@ -1,5 +1,8 @@
 # plan.md - `030-surface-failed-install-steps`
 
+> Later decision: the Go phase runner (spec 0247) prints step labels without
+> `[+Ns]` elapsed time; step durations live in observability spans.
+
 ## Architecture
 
 Two entry points share one source-only runner; no other component changes.

@@ -47,7 +47,7 @@ and `README.md` describes fresh install only and must be updated to match.
 Scenario: A fresh install installs everything
   Given no install progress has been recorded for this operating system
   When setup runs for the first time
-  Then every declared step is executed in its declared order
+  Then every declared step is executed, respecting its declared dependencies
   And the conformance report is printed
 
 Scenario: A re-run after failure resumes from the incomplete steps
@@ -121,9 +121,11 @@ Scenario: The full test gate stays green
       root or sudo required to read or write it.
 - [ ] Progress is scoped to the OS instance using a keyed hash of the machine
       identifier; the raw machine identifier is not written into the store.
-- [ ] Step order, `[+Ns] <label>` timing lines, `FAILED:` diagnostics, the
-      failed-step summary, advisory policy and the default collect-all-failures
-      policy from spec 030 stay unchanged.
+- [ ] Declared step dependencies, `FAILED:` diagnostics, the failed-step
+      summary, advisory policy and the default collect-all-failures policy from
+      spec 030 stay unchanged. Per-step `[+Ns] <label>` timing lines are removed
+      from the Go phase runner; step durations live in observability spans
+      (spec 0247).
 - [ ] `register_flathub` still establishes `FLATHUB_AVAILABLE` for later steps
       when it runs.
 - [ ] The `report` step always runs, including on a fully converged rerun.
