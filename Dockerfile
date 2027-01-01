@@ -7,7 +7,7 @@ ARG GOLANGCI_LINT_VERSION=2.16.0
 # Bump ARG and digest together from the release checksums file.
 ARG GOLANGCI_LINT_SHA256=9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends bats shellcheck python3 git curl ca-certificates \
+  && apt-get install -y --no-install-recommends bats shellcheck python3 git curl ca-certificates gcc libc6-dev \
   && rm -rf /var/lib/apt/lists/*
 COPY go.mod go.sum /tmp/
 COPY tests/docker/install-tool.sh /tmp/install-tool.sh
