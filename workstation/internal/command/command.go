@@ -451,7 +451,12 @@ func runPhase(ctx context.Context, c Context, args []string) int {
 		return c.RunPhase(ctx, name)
 	}
 	root := filepath.Dir(c.Exe)
-	registry := capability.New(root).WithOutput(c.Stdout).WithErrorOutput(c.Stderr).WithInput(c.Stdin)
+	locker := phase.NewResourceLocker()
+	registry := capability.New(root).
+		WithOutput(c.Stdout).
+		WithErrorOutput(c.Stderr).
+		WithInput(c.Stdin).
+		WithCommandLock(locker.Acquire)
 	for _, kv := range c.Env {
 		if key, value, ok := strings.Cut(kv, "="); ok {
 			_ = os.Setenv(key, value)
@@ -470,6 +475,11 @@ func runPhase(ctx context.Context, c Context, args []string) int {
 			return registry.Apply(ctx, name, false, items...)
 		},
 		Run: func(ctx context.Context, cmdArgs ...string) error {
+			release, err := locker.Acquire(ctx, observability.CommandResource(cmdArgs))
+			if err != nil {
+				return err
+			}
+			defer release()
 			return runPhaseCommand(ctx, c, cmdArgs...)
 		},
 		Capture: func(ctx context.Context, cmdArgs ...string) (string, error) {
