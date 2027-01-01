@@ -310,7 +310,6 @@ func Run(ctx context.Context, label string, c Config, steps []Step) int {
 		if step.Barrier || c.FailFast || step.Label == "report" || step.Label == "register_flathub" {
 			wg.Wait()
 			failed += flush(startIdx, i)
-			startIdx = i
 			runOne(i, step)
 			failed += flush(i, i+1)
 			startIdx = i + 1
