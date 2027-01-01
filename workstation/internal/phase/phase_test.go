@@ -6,10 +6,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -570,6 +573,275 @@ func TestStepRunnerLinksChildSpansToStep(t *testing.T) {
 	}
 	if stepID == "" || childParent != stepID {
 		t.Fatalf("child parent_span_id = %q, step span_id = %q\n%s", childParent, stepID, raw)
+	}
+}
+
+type recordingCalls struct {
+	mu    sync.Mutex
+	calls []string
+}
+
+func (r *recordingCalls) add(call string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.calls = append(r.calls, call)
+}
+
+func (r *recordingCalls) snapshot() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.calls...)
+}
+
+func TestWaveExecution(t *testing.T) {
+	tests := []struct {
+		name string
+		run  func(t *testing.T, c Config, out, errOut *bytes.Buffer, calls *recordingCalls) int
+	}{
+		{
+			name: "independent steps overlap",
+			run: func(t *testing.T, c Config, _, _ *bytes.Buffer, _ *recordingCalls) int {
+				arrived := make(chan string, 2)
+				wait := func(label string) func(context.Context) error {
+					return func(ctx context.Context) error {
+						arrived <- label
+						seen := []string{label}
+						for len(seen) < 2 {
+							select {
+							case other := <-arrived:
+								seen = append(seen, other)
+							case <-ctx.Done():
+								return ctx.Err()
+							case <-time.After(time.Second):
+								return errors.New("steps did not overlap")
+							}
+						}
+						return nil
+					}
+				}
+				steps := []Step{
+					{Label: "install_a", Run: wait("install_a")},
+					{Label: "install_b", Run: wait("install_b")},
+				}
+				return Run(t.Context(), "install", c, steps)
+			},
+		},
+		{
+			name: "concurrent steps are capped at four",
+			run: func(t *testing.T, c Config, _, _ *bytes.Buffer, calls *recordingCalls) int {
+				var active, max atomic.Int32
+				steps := make([]Step, 6)
+				for i := range steps {
+					label := fmt.Sprintf("install_%d", i)
+					steps[i] = Step{Label: label, Run: func(context.Context) error {
+						current := active.Add(1)
+						for {
+							seen := max.Load()
+							if current <= seen || max.CompareAndSwap(seen, current) {
+								break
+							}
+						}
+						time.Sleep(15 * time.Millisecond)
+						calls.add(label)
+						active.Add(-1)
+						return nil
+					}}
+				}
+				code := Run(t.Context(), "install", c, steps)
+				if got := max.Load(); got != 4 {
+					t.Errorf("max concurrent steps = %d, want 4", got)
+				}
+				if got := len(calls.snapshot()); got != 6 {
+					t.Errorf("completed steps = %d, want 6", got)
+				}
+				return code
+			},
+		},
+		{
+			name: "barrier waits for the wave",
+			run: func(t *testing.T, c Config, _, _ *bytes.Buffer, calls *recordingCalls) int {
+				doneA := make(chan struct{})
+				steps := []Step{
+					{Label: "install_a", Run: func(context.Context) error {
+						time.Sleep(20 * time.Millisecond)
+						calls.add("a")
+						close(doneA)
+						return nil
+					}},
+					{Label: "apt_update", Barrier: true, Run: func(context.Context) error {
+						select {
+						case <-doneA:
+							calls.add("barrier")
+							return nil
+						default:
+							return errors.New("barrier ran before the wave finished")
+						}
+					}},
+					{Label: "install_c", Run: func(context.Context) error {
+						calls.add("c")
+						return nil
+					}},
+				}
+				return Run(t.Context(), "install", c, steps)
+			},
+		},
+		{
+			name: "After waits for its dependency",
+			run: func(t *testing.T, c Config, _, _ *bytes.Buffer, calls *recordingCalls) int {
+				doneA := make(chan struct{})
+				steps := []Step{
+					{Label: "install_a", Run: func(context.Context) error {
+						time.Sleep(20 * time.Millisecond)
+						calls.add("a")
+						close(doneA)
+						return nil
+					}},
+					{Label: "apply_a", After: "install_a", Run: func(context.Context) error {
+						select {
+						case <-doneA:
+							calls.add("apply")
+							return nil
+						default:
+							return errors.New("apply ran before install")
+						}
+					}},
+				}
+				return Run(t.Context(), "install", c, steps)
+			},
+		},
+		{
+			name: "collect all failures and ignore advisory",
+			run: func(t *testing.T, c Config, _, errOut *bytes.Buffer, calls *recordingCalls) int {
+				steps := []Step{
+					{Label: "first", Run: func(context.Context) error { return errors.New("boom") }},
+					{Label: "advisory", Advisory: true, Run: func(context.Context) error { return errors.New("boom") }},
+					{Label: "third", Run: func(context.Context) error { calls.add("third"); return nil }},
+				}
+				code := Run(t.Context(), "install", c, steps)
+				if got := errOut.String(); !strings.Contains(got, "1 step(s) failed") || !strings.Contains(got, "FAILED: first (status 1)") {
+					t.Errorf("diagnostics = %q, want failed step and 1 step(s) failed", got)
+				}
+				if !reflect.DeepEqual(calls.snapshot(), []string{"third"}) {
+					t.Errorf("completed steps = %q, want [third]", calls.snapshot())
+				}
+				return code
+			},
+		},
+		{
+			name: "fail fast cancels remaining steps",
+			run: func(t *testing.T, c Config, _, _ *bytes.Buffer, calls *recordingCalls) int {
+				c.FailFast = true
+				started := make(chan struct{})
+				steps := []Step{
+					{Label: "first", Run: func(context.Context) error {
+						calls.add("first")
+						close(started)
+						return errors.New("boom")
+					}},
+					{Label: "second", Run: func(ctx context.Context) error {
+						select {
+						case <-started:
+							return errors.New("second ran after fail fast")
+						case <-ctx.Done():
+							return ctx.Err()
+						}
+					}},
+				}
+				return Run(t.Context(), "install", c, steps)
+			},
+		},
+		{
+			name: "console omits per-step timing lines",
+			run: func(t *testing.T, c Config, out, _ *bytes.Buffer, _ *recordingCalls) int {
+				steps := []Step{{Label: "install_a"}, {Label: "install_b"}}
+				code := Run(t.Context(), "install", c, steps)
+				got := out.String()
+				if strings.Contains(got, "[+") {
+					t.Errorf("output = %q, want no [+Ns] timing line", got)
+				}
+				if !strings.Contains(got, "install_a") || !strings.Contains(got, "install_b") {
+					t.Errorf("output = %q, want both step labels", got)
+				}
+				return code
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := &recordingCalls{}
+			c, out, errOut := testConfig(t, &[]string{})
+			t.Setenv("OBSERVABILITY_RECORD_DIR", "")
+			want := 0
+			if tc.name == "collect all failures and ignore advisory" || tc.name == "fail fast cancels remaining steps" {
+				want = 1
+			}
+			if code := tc.run(t, c, out, errOut, calls); code != want {
+				t.Errorf("exit = %d, want %d (errOut=%q)", code, want, errOut.String())
+			}
+		})
+	}
+}
+
+func TestWaveProgressResume(t *testing.T) {
+	calls := &recordingCalls{}
+	c, _, errOut := testConfig(t, &[]string{})
+	steps := []Step{
+		{Label: "install_a", Run: func(context.Context) error { calls.add("a"); return nil }},
+		{Label: "install_b", Run: func(context.Context) error { return errors.New("boom") }},
+	}
+	if code := Run(t.Context(), "install", c, steps); code != 1 {
+		t.Fatalf("first run exit = %d, want 1", code)
+	}
+	calls = &recordingCalls{}
+	c2, _, errOut2 := testConfig(t, &[]string{})
+	c2.StateDir = c.StateDir
+	steps[1].Run = func(context.Context) error { calls.add("b"); return nil }
+	if code := Run(t.Context(), "install", c2, steps); code != 0 {
+		t.Fatalf("resume exit = %d, want 0 (errOut=%q)", code, errOut2.String())
+	}
+	if got := errOut.String() + errOut2.String(); strings.Contains(got, "warning: progress") {
+		t.Errorf("progress warnings = %q, want none", got)
+	}
+	if got := calls.snapshot(); !reflect.DeepEqual(got, []string{"b"}) {
+		t.Errorf("resumed calls = %q, want [b]", got)
+	}
+}
+
+func TestWaveSpans(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("OBSERVABILITY_RECORD_DIR", dir)
+	t.Setenv("OBSERVABILITY_RUN_ID", "wave-run")
+	calls := &recordingCalls{}
+	c, _, _ := testConfig(t, &[]string{})
+	steps := []Step{
+		{Label: "install_a", Run: func(context.Context) error { calls.add("a"); return nil }},
+		{Label: "install_b", Run: func(context.Context) error { calls.add("b"); return nil }},
+	}
+	if code := Run(t.Context(), "install", c, steps); code != 0 {
+		t.Fatalf("exit = %d, want 0", code)
+	}
+	// #nosec G304 -- record dir is a temporary test directory
+	raw, err := os.ReadFile(filepath.Join(dir, "spans.jsonl"))
+	if err != nil {
+		t.Fatalf("read spans.jsonl: %v", err)
+	}
+	seen := map[string]bool{}
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		var span struct {
+			Kind string `json:"kind"`
+			Name string `json:"name"`
+		}
+		if err := json.Unmarshal([]byte(line), &span); err != nil {
+			t.Fatalf("unmarshal %q: %v", line, err)
+		}
+		if span.Kind == "step" {
+			seen[span.Name] = true
+		}
+	}
+	for _, want := range []string{"install_a", "install_b"} {
+		if !seen[want] {
+			t.Errorf("spans missing step %q", want)
+		}
 	}
 }
 
