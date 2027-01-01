@@ -166,9 +166,8 @@ larger machine".
 - Package managers serialize on the machine's own locks, so one slot per
   serialized method is sufficient. Verify no lock-wait failures on the
   post-change e2e run.
-- `go test -race` runs on the local toolchain (Go 1.27.4, `CGO_ENABLED=1`,
-  `/usr/bin/gcc`); it is a local verification step, not part of the offline
-  Docker static gate, whose image does not declare a C compiler.
+- `go test -race` runs in the declared Docker image (which declares `gcc` and
+  `libc6-dev`) and therefore in CI via `tests/go-test.sh`.
 
 ## Measurement
 

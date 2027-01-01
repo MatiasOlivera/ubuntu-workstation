@@ -126,9 +126,8 @@ Scenario: Concurrency bound experiment on a larger machine
       while downloading or verifying an artifact, so downloads of mixed steps
       still overlap serialized installations.
 - [ ] At most four independent steps progress together by default, bounding
-      in-memory artifacts and bandwidth on the declared 4 GB test virtual
-      machine; an experiment with no bound on a larger virtual machine is
-      recorded separately at the end of the work.
+      in-memory artifacts and bandwidth; an experiment with no bound on a
+      larger virtual machine is recorded separately at the end of the work.
 - [ ] Per-step `[+Ns] <label>` console timing lines are removed; `FAILED:`
       diagnostics, the failed-step summary and phase-level gate timings remain.
 - [ ] No development toolchain or new runtime is added to the installed
@@ -151,10 +150,9 @@ Scenario: Concurrency bound experiment on a larger machine
   install method must not run at the same time. Verify on the post-change e2e
   run that no lock-wait failures appear.
 - A cap of four simultaneous independent steps avoids memory and bandwidth
-  saturation on the 4 GB test virtual machine. On the recorded runs, removing
-  the cap adds about 1% on the highest-variance run and nothing on the typical
-  runs, while `appFetch` holds each whole artifact in memory (recorded
-  `bytes_net_approx` reaches ~984 MB on `install_anythingllm` and ~353 MB on
-  `install_fonts`). Verify that post-change step durations do not inflate
-  compared with the recorded baseline, and record a separate unbounded
-  experiment on a larger virtual machine.
+  saturation. On the recorded runs, removing the cap adds about 1% on the
+  highest-variance run and nothing on the typical runs, while `appFetch` holds
+  each whole artifact in memory (recorded `bytes_net_approx` reaches ~984 MB on
+  `install_anythingllm` and ~353 MB on `install_fonts`). Verify that post-change
+  step durations do not inflate compared with the recorded baseline, and record
+  a separate unbounded experiment on a larger virtual machine.
