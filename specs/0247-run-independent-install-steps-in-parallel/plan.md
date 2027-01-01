@@ -169,3 +169,23 @@ larger machine".
 - `go test -race` runs on the local toolchain (Go 1.27.4, `CGO_ENABLED=1`,
   `/usr/bin/gcc`); it is a local verification step, not part of the offline
   Docker static gate, whose image does not declare a C compiler.
+
+## Measurement
+
+Post-change warm-cache e2e run `20270101T004632Z-167314` (2 CPUs, 4 GB RAM
+Multipass VM, static gate green, `Defined state: PRESENT (59/59)`):
+
+| Measure | Recorded baseline | Post-change |
+| --- | ---: | ---: |
+| Install phase wall-clock | 511.1s / 587.6s / 620.7s | 528.7s |
+| Sum of step durations | ≈ phase duration (sequential) | 1776.7s (max 4 concurrent) |
+| Step / child spans | 64 / 0 (pre-#284) | 64 / 71 (41 download, 30 package-manager) |
+
+No two package-manager child spans for the same resource overlap, confirming
+serialization. However, step durations inflated under contention on the small
+VM: package-manager child spans sum to 607.6s (baseline ~329s) and download
+child spans to 265.2s, so the modeled 45–61% reduction did not materialize.
+The run is 10% faster than the most recent baseline (587.6s) and 15% faster
+than the median (620.7s), but 3.5% slower than the fastest recorded baseline
+(511.1s). This motivates the larger-machine experiment in task 13 and keeping
+package-manager coalescing as a separate follow-up.
