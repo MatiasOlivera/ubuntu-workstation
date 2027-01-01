@@ -205,3 +205,21 @@ Unbounded concurrency was slightly slower and did not raise peak memory;
 bandwidth and package-manager serialization dominate even with more hardware.
 The cap of four stays as the default, and coalescing package-manager calls
 remains the next optimization candidate.
+
+### Cold run on the 4 CPU / 8 GB default VM
+
+`E2E_APT_CACHE=0 ./tests/test.sh --vm` (no apt proxy, fresh 4 CPU / 8 GB VM,
+record `20270101T045042Z-716388`, static gate including `go test -race` green,
+`Defined state: PRESENT (59/59)`):
+
+| Measure | Result |
+| --- | ---: |
+| Install phase span | 397.9s |
+| Sum of step durations | 1285.2s (max 4 concurrent) |
+| Harness install phase / total | 541s / 600s |
+| Package-manager / download child spans | 446.8s / 219.1s |
+
+For context only, spec 078 recorded a single clean 4 CPU / 8 G install of 520s
+and ADR 0034 recorded ~681s for a cold 2 CPU / 4 G install; neither shares both
+the hardware and the no-cache conditions of this run, so they are not strict
+before/after pairs. No same-hardware cold sequential baseline was measured.
