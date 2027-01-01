@@ -189,3 +189,20 @@ The run is 10% faster than the most recent baseline (587.6s) and 15% faster
 than the median (620.7s), but 3.5% slower than the fastest recorded baseline
 (511.1s). This motivates the larger-machine experiment in task 13 and keeping
 package-manager coalescing as a separate follow-up.
+
+### Larger-machine unbounded experiment
+
+Two fresh `26.04` virtual machines with 8 CPUs and 16 GB RAM, identical except
+for the step concurrency bound, running `uw install` under `/usr/bin/time -v`
+(no apt-cacher-ng proxy, so comparable to each other rather than to the
+proxy-backed baselines):
+
+| Variant | Wall-clock | Peak RSS | Max concurrent steps |
+| --- | ---: | ---: | ---: |
+| Bounded (4) | 551.94s | 2746212 KB (~2.62 GiB) | 4 |
+| Unbounded (64) | 565.15s | 2399500 KB (~2.29 GiB) | 36 |
+
+Unbounded concurrency was slightly slower and did not raise peak memory;
+bandwidth and package-manager serialization dominate even with more hardware.
+The cap of four stays as the default, and coalescing package-manager calls
+remains the next optimization candidate.
